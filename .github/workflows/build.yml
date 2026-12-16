@@ -16,6 +16,19 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Restore saved signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: clipforge-debug-keystore-v1
+
+      - name: Create signing key if missing
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
