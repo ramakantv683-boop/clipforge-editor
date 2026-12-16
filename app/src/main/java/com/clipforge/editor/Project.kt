@@ -11,11 +11,14 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
+class ClipEdit(val startMs: Long, val endMs: Long)
+
 class Project(
     val id: String,
     val name: String,
     val dir: File,
-    val clipNames: List<String>
+    val clipNames: List<String>,
+    val edits: Map<String, ClipEdit> = emptyMap()
 ) {
     fun clipFiles(): List<File> {
         val media = File(dir, "media")
@@ -29,13 +32,26 @@ fun projectsRoot(context: Context): File {
     return d
 }
 
-fun writeProject(dir: File, name: String, clips: List<String>) {
+fun writeProject(
+    dir: File,
+    name: String,
+    clips: List<String>,
+    edits: Map<String, ClipEdit> = emptyMap()
+) {
     val o = JSONObject()
-    o.put("version", 1)
+    o.put("version", 2)
     o.put("name", name)
     val arr = JSONArray()
     for (c in clips) arr.put(c)
     o.put("clips", arr)
+    val eo = JSONObject()
+    for ((k, v) in edits) {
+        val one = JSONObject()
+        one.put("start", v.startMs)
+        one.put("end", v.endMs)
+        eo.put(k, one)
+    }
+    o.put("edits", eo)
     val tmp = File(dir, "project.json.part")
     tmp.writeText(o.toString())
     val target = File(dir, "project.json")
@@ -48,6 +64,7 @@ fun readProject(dir: File): Project? {
     val jsonFile = File(dir, "project.json")
     var name = if (dir.name == "project1") "Project 1" else dir.name
     val ordered = ArrayList<String>()
+    val edits = HashMap<String, ClipEdit>()
     if (jsonFile.exists()) {
         try {
             val o = JSONObject(jsonFile.readText())
@@ -55,6 +72,17 @@ fun readProject(dir: File): Project? {
             val arr = o.optJSONArray("clips")
             if (arr != null) {
                 for (i in 0 until arr.length()) ordered.add(arr.getString(i))
+            }
+            val eo = o.optJSONObject("edits")
+            if (eo != null) {
+                val keys = eo.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val one = eo.optJSONObject(k)
+                    if (one != null) {
+                        edits[k] = ClipEdit(one.optLong("start", 0L), one.optLong("end", 0L))
+                    }
+                }
             }
         } catch (e: Exception) {
         }
@@ -70,9 +98,18 @@ fun readProject(dir: File): Project? {
     }
     if (!jsonFile.exists()) {
         if (result.isEmpty()) return null
-        writeProject(dir, name, result)
+        writeProject(dir, name, result, edits)
     }
-    return Project(dir.name, name, dir, result)
+    return Project(dir.name, name, dir, result, edits)
+}
+
+fun loadEdits(dir: File): Map<String, ClipEdit> {
+    return readProject(dir)?.edits ?: emptyMap()
+}
+
+fun saveEdits(dir: File, edits: Map<String, ClipEdit>) {
+    val p = readProject(dir) ?: return
+    writeProject(dir, p.name, p.clipNames, edits)
 }
 
 fun listProjects(context: Context): List<Project> {
@@ -115,5 +152,5 @@ fun copyToProject(context: Context, p: Project, uri: Uri): File? {
 fun addClip(p: Project, fileName: String) {
     val list = ArrayList<String>(p.clipNames)
     if (!list.contains(fileName)) list.add(fileName)
-    writeProject(p.dir, p.name, list)
+    writeProject(p.dir, p.name, list, p.edits)
 }
