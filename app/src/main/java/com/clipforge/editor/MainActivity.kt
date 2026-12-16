@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -33,14 +34,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,9 +58,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object Theme {
@@ -137,6 +147,24 @@ fun loadThumb(file: File, size: Int): Bitmap? {
     }
 }
 
+fun driveCheck(token: String): String {
+    return try {
+        val url = URL("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,name)")
+        val c = url.openConnection() as HttpURLConnection
+        c.setRequestProperty("Authorization", "Bearer " + token)
+        val code = c.responseCode
+        val stream = if (code in 200..299) c.inputStream else c.errorStream
+        val body = stream?.bufferedReader()?.readText() ?: ""
+        if (code in 200..299) {
+            "Signed in. Google Drive connected OK."
+        } else {
+            "Drive error " + code + ": " + body.take(150)
+        }
+    } catch (e: Exception) {
+        "Drive check failed: " + e.message
+    }
+}
+
 @Composable
 fun MediaThumb(file: File, size: Int, modifier: Modifier, fit: ContentScale) {
     val bmp by produceState<Bitmap?>(initialValue = null, file) {
@@ -162,8 +190,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var screen by remember { mutableStateOf("home") }
     var files by remember { mutableStateOf(listCopiedFiles(context)) }
+    var backupStatus by remember { mutableStateOf("Not signed in") }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia()
@@ -183,20 +213,76 @@ fun App() {
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
     }
 
+    val onToken: (String?) -> Unit = { token ->
+        if (token == null) {
+            backupStatus = "Sign-in failed: no access token"
+        } else {
+            backupStatus = "Signed in. Checking Google Drive..."
+            scope.launch {
+                backupStatus = withContext(Dispatchers.IO) { driveCheck(token) }
+            }
+        }
+    }
+
+    val authLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { res ->
+        try {
+            val r = Identity.getAuthorizationClient(context)
+                .getAuthorizationResultFromIntent(res.data)
+            onToken(r.accessToken)
+        } catch (e: Exception) {
+            backupStatus = "Sign-in cancelled or failed: " + e.message
+        }
+    }
+
+    val signIn = {
+        backupStatus = "Opening Google sign-in..."
+        val request = AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.appdata")))
+            .build()
+        Identity.getAuthorizationClient(context).authorize(request)
+            .addOnSuccessListener { result ->
+                val pi = result.pendingIntent
+                if (result.hasResolution() && pi != null) {
+                    authLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                } else {
+                    onToken(result.accessToken)
+                }
+            }
+            .addOnFailureListener { e ->
+                backupStatus = "Sign-in failed: " + e.message
+            }
+        Unit
+    }
+
     if (screen == "editor") {
         BackHandler { screen = "home" }
         EditorScreen(files, onBack = { screen = "home" }, onAdd = pickAction)
     } else {
-        HomeScreen(files.size, onNew = pickAction, onOpen = { screen = "editor" })
+        HomeScreen(
+            files.size,
+            backupStatus,
+            onNew = pickAction,
+            onOpen = { screen = "editor" },
+            onSignIn = signIn
+        )
     }
 }
 
 @Composable
-fun HomeScreen(count: Int, onNew: () -> Unit, onOpen: () -> Unit) {
+fun HomeScreen(
+    count: Int,
+    backupStatus: String,
+    onNew: () -> Unit,
+    onOpen: () -> Unit,
+    onSignIn: () -> Unit
+) {
     Column(
         Modifier
             .fillMaxSize()
             .background(Theme.bg)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
     ) {
         Spacer(Modifier.height(48.dp))
@@ -240,6 +326,29 @@ fun HomeScreen(count: Int, onNew: () -> Unit, onOpen: () -> Unit) {
                 Text("No project yet. Tap VIDEO or PHOTO to start.", color = Theme.sub)
             }
         }
+        Spacer(Modifier.height(28.dp))
+        Text("Cloud Backup (Google Drive)", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Theme.surface)
+                .padding(16.dp)
+        ) {
+            Text(backupStatus, color = Color.White, fontSize = 14.sp)
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Theme.gradient)
+                    .clickable { onSignIn() }
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+            ) {
+                Text("Sign in with Google", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(40.dp))
     }
 }
 
