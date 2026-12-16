@@ -1,6 +1,9 @@
 package com.clipforge.editor
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.MimeTypeMap
@@ -11,7 +14,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,12 +32,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 object Theme {
     val bg = Color(0xFF0B0B0F)
@@ -96,6 +107,48 @@ fun copyToProject(context: Context, uri: Uri): File? {
         if (out.exists() && out.length() > 0) out else null
     } catch (e: Exception) {
         null
+    }
+}
+
+fun isVideoFile(f: File): Boolean {
+    return f.extension.lowercase() in listOf("mp4", "3gp", "mkv", "webm")
+}
+
+fun loadThumb(file: File, size: Int): Bitmap? {
+    return try {
+        if (isVideoFile(file)) {
+            val r = MediaMetadataRetriever()
+            r.setDataSource(file.absolutePath)
+            val bmp = r.getFrameAtTime(0)
+            r.release()
+            bmp
+        } else {
+            val opts = BitmapFactory.Options()
+            opts.inJustDecodeBounds = true
+            BitmapFactory.decodeFile(file.absolutePath, opts)
+            var sample = 1
+            while (opts.outWidth / sample > size * 2) sample *= 2
+            val o2 = BitmapFactory.Options()
+            o2.inSampleSize = sample
+            BitmapFactory.decodeFile(file.absolutePath, o2)
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+@Composable
+fun MediaThumb(file: File, size: Int, modifier: Modifier, fit: ContentScale) {
+    val bmp by produceState<Bitmap?>(initialValue = null, file) {
+        value = withContext(Dispatchers.IO) { loadThumb(file, size) }
+    }
+    val b = bmp
+    if (b != null) {
+        Image(b.asImageBitmap(), null, modifier, contentScale = fit)
+    } else {
+        Box(modifier.background(Theme.surface2), contentAlignment = Alignment.Center) {
+            Text("...", color = Theme.sub)
+        }
     }
 }
 
@@ -255,6 +308,8 @@ fun ToolItem(emoji: String, name: String, onClick: () -> Unit) {
 @Composable
 fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val context = LocalContext.current
+    var selected by remember { mutableStateOf(0) }
+    val sel = if (selected < files.size) selected else 0
     val soon = { name: String ->
         Toast.makeText(context, name + ": coming in a later step", Toast.LENGTH_SHORT).show()
     }
@@ -296,11 +351,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                "Preview\n" + files.size + " media file(s) in project",
-                color = Theme.sub,
-                textAlign = TextAlign.Center
-            )
+            if (files.isNotEmpty()) {
+                MediaThumb(files[sel], 1080, Modifier.fillMaxSize(), ContentScale.Fit)
+            } else {
+                Text("No media yet", color = Theme.sub, textAlign = TextAlign.Center)
+            }
         }
 
         Row(
@@ -333,7 +388,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 .padding(vertical = 10.dp)
         ) {
             Text(
-                "Timeline",
+                "Timeline  •  " + files.size + " file(s)",
                 color = Theme.sub,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
@@ -342,16 +397,20 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(files) { f ->
-                    val isVideo = f.extension in listOf("mp4", "3gp", "mkv", "webm")
+                itemsIndexed(files) { i, f ->
+                    val border = if (i == sel) {
+                        Modifier.border(2.dp, Theme.accent, RoundedCornerShape(8.dp))
+                    } else {
+                        Modifier
+                    }
                     Box(
                         Modifier
                             .size(width = 72.dp, height = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Theme.surface2),
-                        contentAlignment = Alignment.Center
+                            .then(border)
+                            .clickable { selected = i }
                     ) {
-                        Text(if (isVideo) "🎬" else "🖼️", fontSize = 20.sp)
+                        MediaThumb(f, 200, Modifier.fillMaxSize(), ContentScale.Crop)
                     }
                 }
                 item {
