@@ -39,6 +39,11 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug
 
+      - name: Show signature inside the built APK
+        run: |
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -n 1)
+          $APKSIGNER verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep SHA-1
+
       - uses: actions/upload-artifact@v4
         with:
           name: ClipForge-debug-apk
