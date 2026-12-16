@@ -1,12 +1,9 @@
 package com.clipforge.editor
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
-import android.net.Uri
 import android.os.Bundle
-import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -55,7 +52,6 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import java.io.File
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -68,33 +64,6 @@ object Theme {
     val accent2 = Color(0xFFFF7A3D)
     val sub = Color(0xFF8E8E9A)
     val gradient = Brush.horizontalGradient(listOf(accent, accent2))
-}
-
-fun mediaDir(context: Context): File {
-    val dir = File(context.filesDir, "projects/project1/media")
-    dir.mkdirs()
-    return dir
-}
-
-fun listCopiedFiles(context: Context): List<File> {
-    return mediaDir(context).listFiles()
-        ?.filter { !it.name.endsWith(".part") }
-        ?.sortedBy { it.name } ?: emptyList()
-}
-
-fun copyToProject(context: Context, uri: Uri): File? {
-    val resolver = context.contentResolver
-    val mime = resolver.getType(uri)
-    val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "bin"
-    val out = File(mediaDir(context), UUID.randomUUID().toString() + "." + ext)
-    return try {
-        resolver.openInputStream(uri)?.use { input ->
-            out.outputStream().use { output -> input.copyTo(output) }
-        }
-        if (out.exists() && out.length() > 0) out else null
-    } catch (e: Exception) {
-        null
-    }
 }
 
 fun isVideoFile(f: File): Boolean {
@@ -151,26 +120,53 @@ fun App() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var screen by remember { mutableStateOf("home") }
-    var files by remember { mutableStateOf(listCopiedFiles(context)) }
+    var projects by remember { mutableStateOf(listProjects(context)) }
+    var currentId by remember { mutableStateOf<String?>(null) }
+    var pickTarget by remember { mutableStateOf<String?>(null) }
     var backupStatus by remember { mutableStateOf("Not backed up yet") }
     val pending = remember { mutableStateOf<((String) -> Unit)?>(null) }
+
+    val current = projects.firstOrNull { it.id == currentId }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
-        var ok = 0
-        for (uri in uris) {
-            if (copyToProject(context, uri) != null) ok++
+        val target = listProjects(context).firstOrNull { it.id == pickTarget }
+        if (target != null) {
+            var ok = 0
+            for (uri in uris) {
+                val f = copyToProject(context, target, uri)
+                if (f != null) {
+                    val fresh = readProject(target.dir) ?: target
+                    addClip(fresh, f.name)
+                    ok++
+                }
+            }
+            if (ok == 0 && target.clipNames.isEmpty()) {
+                deleteProject(target)
+            } else if (ok > 0) {
+                Toast.makeText(context, "$ok file(s) copied into the project", Toast.LENGTH_SHORT).show()
+                currentId = target.id
+                screen = "editor"
+            }
         }
-        files = listCopiedFiles(context)
-        if (ok > 0) {
-            Toast.makeText(context, "$ok file(s) copied into the app", Toast.LENGTH_SHORT).show()
-            screen = "editor"
-        }
+        projects = listProjects(context)
     }
 
-    val pickAction = {
+    val launchPicker = {
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+    }
+
+    val startNew = {
+        val p = createProject(context)
+        pickTarget = p.id
+        projects = listProjects(context)
+        launchPicker()
+    }
+
+    val addToCurrent = {
+        pickTarget = currentId
+        launchPicker()
     }
 
     val authLauncher = rememberLauncherForActivityResult(
@@ -233,21 +229,38 @@ fun App() {
                 val msg = withContext(Dispatchers.IO) {
                     restoreAll(context, token) { p -> backupStatus = p }
                 }
-                files = listCopiedFiles(context)
+                projects = listProjects(context)
                 backupStatus = msg
             }
         }
     }
 
-    if (screen == "editor") {
-        BackHandler { screen = "home" }
-        EditorScreen(files, onBack = { screen = "home" }, onAdd = pickAction)
+    if (screen == "editor" && current != null) {
+        BackHandler {
+            projects = listProjects(context)
+            screen = "home"
+        }
+        EditorScreen(
+            current.clipFiles(),
+            onBack = {
+                projects = listProjects(context)
+                screen = "home"
+            },
+            onAdd = addToCurrent
+        )
     } else {
         HomeScreen(
-            files.size,
+            projects,
             backupStatus,
-            onNew = pickAction,
-            onOpen = { screen = "editor" },
+            onNew = startNew,
+            onOpen = { p ->
+                currentId = p.id
+                screen = "editor"
+            },
+            onDelete = { p ->
+                deleteProject(p)
+                projects = listProjects(context)
+            },
             onBackup = doBackup,
             onRestore = doRestore
         )
@@ -269,13 +282,16 @@ fun GradientButton(text: String, onClick: () -> Unit) {
 
 @Composable
 fun HomeScreen(
-    count: Int,
+    projects: List<Project>,
     backupStatus: String,
     onNew: () -> Unit,
-    onOpen: () -> Unit,
+    onOpen: (Project) -> Unit,
+    onDelete: (Project) -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit
 ) {
+    var toDelete by remember { mutableStateOf<Project?>(null) }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -310,21 +326,76 @@ fun HomeScreen(
         Spacer(Modifier.height(32.dp))
         Text("My Projects", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Theme.surface)
-                .clickable { if (count > 0) onOpen() else onNew() }
-                .padding(16.dp)
-        ) {
-            if (count > 0) {
-                Text("Project 1  •  $count media file(s) inside the app", color = Color.White)
-            } else {
+
+        if (projects.isEmpty()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Theme.surface)
+                    .padding(16.dp)
+            ) {
                 Text("No project yet. Tap VIDEO or PHOTO to start.", color = Theme.sub)
             }
         }
-        Spacer(Modifier.height(28.dp))
+
+        for (p in projects) {
+            val asking = toDelete?.id == p.id
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Theme.surface)
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clickable { onOpen(p) }
+                    ) {
+                        Text(p.name, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(p.clipNames.size.toString() + " media file(s)", color = Theme.sub, fontSize = 12.sp)
+                    }
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable { toDelete = p },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("🗑️", fontSize = 18.sp)
+                    }
+                }
+                if (asking) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Delete this project from the phone? This cannot be undone. A copy already in Google Drive is not removed.",
+                        color = Theme.sub,
+                        fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GradientButton("Delete") {
+                            toDelete = null
+                            onDelete(p)
+                        }
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(Theme.surface2)
+                                .clickable { toDelete = null }
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                        ) {
+                            Text("Cancel", color = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
         Text("Cloud Backup (Google Drive)", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Column(
