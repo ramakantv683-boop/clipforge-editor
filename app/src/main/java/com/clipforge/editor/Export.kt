@@ -72,24 +72,24 @@ fun saveVideoToGallery(context: Context, src: File): String {
 @androidx.annotation.OptIn(UnstableApi::class)
 fun startExport(
     context: Context,
-    files: List<File>,
-    edits: Map<String, ClipEdit>,
+    clips: List<Pair<File, ClipEdit?>>,
     height: Int,
     onDone: (String) -> Unit
 ): Transformer? {
-    if (files.isEmpty()) {
+    if (clips.isEmpty()) {
         onDone("Nothing to export. Add a clip first.")
         return null
     }
     val width = height * 16 / 9
     val items = ArrayList<EditedMediaItem>()
-    for (f in files) {
+    for (pair in clips) {
+        val f = pair.first
+        val t = pair.second
         val fit: List<Effect> = listOf(
             Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
         )
         val fx = Effects(emptyList(), fit)
         if (isVideoFile(f)) {
-            val t = edits[f.name]
             val clip = MediaItem.ClippingConfiguration.Builder()
             if (t != null) {
                 clip.setStartPositionMs(t.startMs)
@@ -147,7 +147,7 @@ fun startExport(
 }
 
 @Composable
-fun ExportPanel(files: List<File>, edits: Map<String, ClipEdit>) {
+fun ExportPanel(clips: List<Pair<File, ClipEdit?>>) {
     val context = LocalContext.current
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0) }
@@ -174,7 +174,7 @@ fun ExportPanel(files: List<File>, edits: Map<String, ClipEdit>) {
         message = ""
         progress = 0
         exporting = true
-        val t = startExport(context, files, edits, h) { msg ->
+        val t = startExport(context, clips, h) { msg ->
             exporting = false
             job = null
             message = msg
