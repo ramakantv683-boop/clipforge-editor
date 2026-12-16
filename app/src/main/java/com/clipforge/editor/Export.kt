@@ -1,0 +1,214 @@
+package com.clipforge.editor
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.Effect
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Presentation
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
+import androidx.media3.transformer.Transformer
+import java.io.File
+import kotlinx.coroutines.delay
+
+fun saveVideoToGallery(context: Context, src: File): String {
+    if (Build.VERSION.SDK_INT < 29) {
+        return "Saving to gallery needs Android 10 or newer."
+    }
+    return try {
+        val values = ContentValues()
+        values.put(MediaStore.Video.Media.DISPLAY_NAME, "ClipForge_" + System.currentTimeMillis() + ".mp4")
+        values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        values.put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/ClipForge")
+        values.put(MediaStore.Video.Media.IS_PENDING, 1)
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return "Could not create the file in the gallery."
+        resolver.openOutputStream(uri)?.use { out ->
+            src.inputStream().use { it.copyTo(out) }
+        }
+        values.clear()
+        values.put(MediaStore.Video.Media.IS_PENDING, 0)
+        resolver.update(uri, values, null, null)
+        src.delete()
+        "Done! Saved in your gallery: Movies/ClipForge"
+    } catch (e: Exception) {
+        "Save failed: " + e.message
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+fun startExport(
+    context: Context,
+    files: List<File>,
+    edits: Map<String, ClipEdit>,
+    height: Int,
+    onDone: (String) -> Unit
+): Transformer? {
+    if (files.isEmpty()) {
+        onDone("Nothing to export. Add a clip first.")
+        return null
+    }
+    val width = height * 16 / 9
+    val items = ArrayList<EditedMediaItem>()
+    for (f in files) {
+        val fit: List<Effect> = listOf(
+            Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
+        )
+        val fx = Effects(emptyList(), fit)
+        if (isVideoFile(f)) {
+            val t = edits[f.name]
+            val clip = MediaItem.ClippingConfiguration.Builder()
+            if (t != null) {
+                clip.setStartPositionMs(t.startMs)
+                if (t.endMs > 0) clip.setEndPositionMs(t.endMs)
+            }
+            val mi = MediaItem.Builder()
+                .setUri(Uri.fromFile(f))
+                .setClippingConfiguration(clip.build())
+                .build()
+            items.add(EditedMediaItem.Builder(mi).setEffects(fx).build())
+        } else {
+            val mi = MediaItem.fromUri(Uri.fromFile(f))
+            items.add(
+                EditedMediaItem.Builder(mi)
+                    .setDurationUs(3_000_000L)
+                    .setFrameRate(30)
+                    .setEffects(fx)
+                    .build()
+            )
+        }
+    }
+
+    val sb = EditedMediaItemSequence.Builder()
+    for (i in items) sb.addItem(i)
+    val composition = Composition.Builder(sb.build()).build()
+
+    val out = File(context.cacheDir, "export_" + System.currentTimeMillis() + ".mp4")
+
+    return try {
+        val transformer = Transformer.Builder(context)
+            .addListener(object : Transformer.Listener {
+                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                    Thread {
+                        val msg = saveVideoToGallery(context, out)
+                        Handler(Looper.getMainLooper()).post { onDone(msg) }
+                    }.start()
+                }
+
+                override fun onError(
+                    composition: Composition,
+                    exportResult: ExportResult,
+                    exportException: ExportException
+                ) {
+                    out.delete()
+                    onDone("Export failed: " + exportException.errorCodeName + " " + exportException.message)
+                }
+            })
+            .build()
+        transformer.start(composition, out.absolutePath)
+        transformer
+    } catch (e: Exception) {
+        onDone("Export could not start: " + e.message)
+        null
+    }
+}
+
+@Composable
+fun ExportPanel(files: List<File>, edits: Map<String, ClipEdit>) {
+    val context = LocalContext.current
+    var exporting by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0) }
+    var message by remember { mutableStateOf("") }
+    var job by remember { mutableStateOf<Transformer?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose { job?.cancel() }
+    }
+
+    LaunchedEffect(exporting) {
+        val holder = ProgressHolder()
+        while (exporting) {
+            val tr = job
+            if (tr != null) {
+                tr.getProgress(holder)
+                progress = holder.progress
+            }
+            delay(300)
+        }
+    }
+
+    val run = { h: Int ->
+        message = ""
+        progress = 0
+        exporting = true
+        val t = startExport(context, files, edits, h) { msg ->
+            exporting = false
+            job = null
+            message = msg
+        }
+        if (t == null) {
+            exporting = false
+        } else {
+            job = t
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Theme.surface2)
+            .padding(16.dp)
+    ) {
+        Text(
+            "Export video (each photo is shown for 3 seconds)",
+            color = Color.White,
+            fontSize = 13.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        if (exporting) {
+            Text("Exporting... " + progress + "%   (please stay on this screen)", color = Color.White, fontSize = 14.sp)
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GradientButton("720p HD") { run(720) }
+                GradientButton("1080p Full HD") { run(1080) }
+            }
+        }
+        if (message.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(message, color = Color.White, fontSize = 13.sp)
+        }
+    }
+}
