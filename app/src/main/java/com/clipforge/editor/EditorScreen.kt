@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -31,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +88,7 @@ fun IconBtn(symbol: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun ToolItem(emoji: String, name: String, onClick: () -> Unit) {
+fun ToolItem(emoji: String, name: String, active: Boolean, onClick: () -> Unit) {
     Column(
         Modifier
             .clickable { onClick() }
@@ -96,7 +99,7 @@ fun ToolItem(emoji: String, name: String, onClick: () -> Unit) {
             Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(Theme.surface2),
+                .background(if (active) Theme.accent else Theme.surface2),
             contentAlignment = Alignment.Center
         ) {
             Text(emoji, fontSize = 22.sp)
@@ -106,6 +109,7 @@ fun ToolItem(emoji: String, name: String, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val context = LocalContext.current
@@ -113,11 +117,20 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val sel = if (selected < files.size) selected else 0
     val current: File? = if (files.isNotEmpty()) files[sel] else null
     val currentIsVideo = current != null && isVideoFile(current)
+    val projectDir: File? = files.firstOrNull()?.parentFile?.parentFile
+
+    var edits by remember(projectDir) {
+        mutableStateOf(if (projectDir != null) loadEdits(projectDir) else emptyMap())
+    }
+    var activeTool by remember { mutableStateOf<String?>(null) }
 
     val exo = remember { ExoPlayer.Builder(context).build() }
     var isPlaying by remember { mutableStateOf(false) }
     var pos by remember { mutableStateOf(0L) }
     var dur by remember { mutableStateOf(0L) }
+
+    val currentState = rememberUpdatedState(current)
+    val editsState = rememberUpdatedState(edits)
 
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
@@ -137,6 +150,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(current)))
             exo.prepare()
             exo.playWhenReady = false
+            val t = editsState.value[current.name]
+            if (t != null) exo.seekTo(t.startMs)
         } else {
             exo.stop()
             exo.clearMediaItems()
@@ -147,7 +162,18 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         while (true) {
             pos = exo.currentPosition
             dur = if (exo.duration > 0) exo.duration else 0L
-            delay(200)
+            val cur = currentState.value
+            if (cur != null && exo.isPlaying) {
+                val t = editsState.value[cur.name]
+                if (t != null) {
+                    val endMs = if (t.endMs > 0) t.endMs else dur
+                    if (endMs > 0 && pos >= endMs) {
+                        exo.pause()
+                        exo.seekTo(t.startMs)
+                    }
+                }
+            }
+            delay(80)
         }
     }
 
@@ -245,12 +271,82 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                             exo.pause()
                         } else {
                             if (exo.playbackState == Player.STATE_ENDED) exo.seekTo(0)
+                            val t = if (current != null) edits[current.name] else null
+                            if (t != null) {
+                                val endMs = if (t.endMs > 0) t.endMs else dur
+                                val p = exo.currentPosition
+                                if (p < t.startMs || (endMs > 0 && p >= endMs - 50)) {
+                                    exo.seekTo(t.startMs)
+                                }
+                            }
                             exo.play()
                         }
                     },
                 contentAlignment = Alignment.Center
             ) {
                 Text(if (isPlaying) "⏸" else "▶", color = Color.White, fontSize = 18.sp)
+            }
+        }
+
+        if (activeTool == "Trim") {
+            val t = if (current != null) edits[current.name] else null
+            val startMs0 = t?.startMs ?: 0L
+            val endMs0 = if (t != null && t.endMs > 0) t.endMs else dur
+            var range by remember(current, dur, startMs0, endMs0) {
+                val a = if (dur > 0) (startMs0.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
+                val b = if (dur > 0) (endMs0.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 1f
+                mutableStateOf(a..b)
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                if (current != null && currentIsVideo && dur > 0) {
+                    val sMs = (range.start * dur).toLong()
+                    val eMs = (range.endInclusive * dur).toLong()
+                    Text(
+                        "Trim: " + fmtTime(sMs) + " - " + fmtTime(eMs) +
+                            "   (length " + fmtTime(eMs - sMs) + ")",
+                        color = Color.White,
+                        fontSize = 13.sp
+                    )
+                    RangeSlider(
+                        value = range,
+                        onValueChange = { range = it },
+                        onValueChangeFinished = {
+                            var s = (range.start * dur).toLong()
+                            var e = (range.endInclusive * dur).toLong()
+                            if (e - s < 500) {
+                                e = minOf(dur, s + 500)
+                                if (e - s < 500) s = maxOf(0L, e - 500)
+                            }
+                            val full = s <= 0L && e >= dur
+                            val newMap = if (full) {
+                                edits - current.name
+                            } else {
+                                edits + (current.name to ClipEdit(s, e))
+                            }
+                            edits = newMap
+                            if (projectDir != null) saveEdits(projectDir, newMap)
+                            exo.seekTo(s)
+                        },
+                        colors = SliderDefaults.colors(
+                            thumbColor = Theme.accent,
+                            activeTrackColor = Theme.accent
+                        )
+                    )
+                    GradientButton("Reset") {
+                        val newMap = edits - current.name
+                        edits = newMap
+                        if (projectDir != null) saveEdits(projectDir, newMap)
+                        range = 0f..1f
+                        exo.seekTo(0)
+                    }
+                } else {
+                    Text("Select a video clip to trim it.", color = Theme.sub, fontSize = 13.sp)
+                }
             }
         }
 
@@ -284,6 +380,13 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                             .clickable { selected = i }
                     ) {
                         MediaThumb(f, 200, Modifier.fillMaxSize(), ContentScale.Crop)
+                        if (edits[f.name] != null) {
+                            Text(
+                                "✂️",
+                                fontSize = 12.sp,
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                            )
+                        }
                     }
                 }
                 item {
@@ -309,7 +412,13 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             contentPadding = PaddingValues(horizontal = 8.dp)
         ) {
             items(toolList) { t ->
-                ToolItem(t.first, t.second) { soon(t.second) }
+                ToolItem(t.first, t.second, activeTool == t.second) {
+                    if (t.second == "Trim") {
+                        activeTool = if (activeTool == "Trim") null else "Trim"
+                    } else {
+                        soon(t.second)
+                    }
+                }
             }
         }
         Spacer(Modifier.height(24.dp))
