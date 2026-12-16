@@ -123,6 +123,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         mutableStateOf(if (projectDir != null) loadEdits(projectDir) else emptyMap())
     }
     var activeTool by remember { mutableStateOf<String?>(null) }
+    var exportOpen by remember { mutableStateOf(false) }
 
     val exo = remember { ExoPlayer.Builder(context).build() }
     var isPlaying by remember { mutableStateOf(false) }
@@ -202,7 +203,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 Modifier
                     .clip(RoundedCornerShape(20.dp))
                     .background(Theme.gradient)
-                    .clickable { soon("Export") }
+                    .clickable { exportOpen = !exportOpen }
                     .padding(horizontal = 18.dp, vertical = 8.dp)
             ) {
                 Text("Export", color = Color.White, fontWeight = FontWeight.Bold)
@@ -286,6 +287,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             ) {
                 Text(if (isPlaying) "⏸" else "▶", color = Color.White, fontSize = 18.sp)
             }
+        }
+
+        if (exportOpen) {
+            ExportPanel(files, edits)
         }
 
         if (activeTool == "Trim") {
