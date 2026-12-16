@@ -4,33 +4,75 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.MimeTypeMap
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import java.util.UUID
+
+object Theme {
+    val bg = Color(0xFF0B0B0F)
+    val surface = Color(0xFF16161C)
+    val surface2 = Color(0xFF22222B)
+    val accent = Color(0xFFFF2D55)
+    val accent2 = Color(0xFFFF7A3D)
+    val sub = Color(0xFF8E8E9A)
+    val gradient = Brush.horizontalGradient(listOf(accent, accent2))
+}
+
+val toolList = listOf(
+    "✂️" to "Trim",
+    "🔪" to "Split",
+    "🔲" to "Crop",
+    "🔄" to "Rotate",
+    "🎵" to "Music",
+    "🔤" to "Text",
+    "😀" to "Sticker",
+    "🖼️" to "Overlay",
+    "🎨" to "Filter",
+    "✨" to "Effects",
+    "🔀" to "Transition",
+    "📐" to "Canvas",
+    "🌄" to "Background"
+)
 
 fun mediaDir(context: Context): File {
     val dir = File(context.filesDir, "projects/project1/media")
@@ -60,15 +102,15 @@ fun copyToProject(context: Context, uri: Uri): File? {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MediaScreen() }
+        setContent { App() }
     }
 }
 
 @Composable
-fun MediaScreen() {
+fun App() {
     val context = LocalContext.current
+    var screen by remember { mutableStateOf("home") }
     var files by remember { mutableStateOf(listCopiedFiles(context)) }
-    var message by remember { mutableStateOf("") }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia()
@@ -77,35 +119,267 @@ fun MediaScreen() {
         for (uri in uris) {
             if (copyToProject(context, uri) != null) ok++
         }
-        message = "$ok file(s) copied into the app"
         files = listCopiedFiles(context)
+        if (ok > 0) {
+            Toast.makeText(context, "$ok file(s) copied into the app", Toast.LENGTH_SHORT).show()
+            screen = "editor"
+        }
+    }
+
+    val pickAction = {
+        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+    }
+
+    if (screen == "editor") {
+        BackHandler { screen = "home" }
+        EditorScreen(files, onBack = { screen = "home" }, onAdd = pickAction)
+    } else {
+        HomeScreen(files.size, onNew = pickAction, onOpen = { screen = "editor" })
+    }
+}
+
+@Composable
+fun HomeScreen(count: Int, onNew: () -> Unit, onOpen: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Theme.bg)
+            .padding(horizontal = 20.dp)
+    ) {
+        Spacer(Modifier.height(48.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "ClipForge",
+                color = Color.White,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Theme.surface),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("⚙️", fontSize = 18.sp)
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigCard("🎬", "VIDEO", "Start a video project", true, Modifier.weight(1f), onNew)
+            BigCard("🖼️", "PHOTO", "Start a photo project", false, Modifier.weight(1f), onNew)
+        }
+        Spacer(Modifier.height(32.dp))
+        Text("My Projects", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Theme.surface)
+                .clickable { if (count > 0) onOpen() else onNew() }
+                .padding(16.dp)
+        ) {
+            if (count > 0) {
+                Text("Project 1  •  $count media file(s) inside the app", color = Color.White)
+            } else {
+                Text("No project yet. Tap VIDEO or PHOTO to start.", color = Theme.sub)
+            }
+        }
+    }
+}
+
+@Composable
+fun BigCard(
+    emoji: String,
+    title: String,
+    sub: String,
+    gradient: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    val bg = if (gradient) Modifier.background(Theme.gradient) else Modifier.background(Theme.surface)
+    Column(
+        modifier
+            .height(130.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .then(bg)
+            .clickable { onClick() }
+            .padding(16.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(emoji, fontSize = 32.sp)
+        Column {
+            Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(sub, color = if (gradient) Color.White else Theme.sub, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+fun IconBtn(symbol: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, color = Color.White, fontSize = 20.sp)
+    }
+}
+
+@Composable
+fun ToolItem(emoji: String, name: String, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Theme.surface2),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(emoji, fontSize = 22.sp)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(name, color = Color.White, fontSize = 11.sp)
+    }
+}
+
+@Composable
+fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
+    val context = LocalContext.current
+    val soon = { name: String ->
+        Toast.makeText(context, name + ": coming in a later step", Toast.LENGTH_SHORT).show()
     }
 
     Column(
-        modifier = Modifier
+        Modifier
             .fillMaxSize()
-            .background(Color(0xFF121212))
-            .padding(16.dp)
+            .background(Theme.bg)
     ) {
-        Spacer(Modifier.height(32.dp))
-        Text("ClipForge", color = Color.White, fontSize = 28.sp)
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = {
-            picker.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-            )
-        }) {
-            Text("Import photos / videos")
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(message, color = Color.LightGray)
-        Spacer(Modifier.height(16.dp))
-        Text("Files saved inside the app: " + files.size, color = Color.White)
-        Spacer(Modifier.height(8.dp))
-        LazyColumn {
-            items(files) { f ->
-                Text(f.name.take(8) + "...  " + f.extension + "  " + (f.length() / 1024) + " KB", color = Color.White)
+        Spacer(Modifier.height(40.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconBtn("←") { onBack() }
+            Spacer(Modifier.weight(1f))
+            IconBtn("↶") { soon("Undo") }
+            IconBtn("↷") { soon("Redo") }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Theme.gradient)
+                    .clickable { soon("Export") }
+                    .padding(horizontal = 18.dp, vertical = 8.dp)
+            ) {
+                Text("Export", color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(12.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.Black),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                "Preview\n" + files.size + " media file(s) in project",
+                color = Theme.sub,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("00:00", color = Theme.sub, fontSize = 12.sp)
+            Spacer(Modifier.width(16.dp))
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Theme.gradient)
+                    .clickable { soon("Play") },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("▶", color = Color.White, fontSize = 18.sp)
+            }
+            Spacer(Modifier.width(16.dp))
+            Text("00:00", color = Theme.sub, fontSize = 12.sp)
+        }
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Theme.surface)
+                .padding(vertical = 10.dp)
+        ) {
+            Text(
+                "Timeline",
+                color = Theme.sub,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(files) { f ->
+                    val isVideo = f.extension in listOf("mp4", "3gp", "mkv", "webm")
+                    Box(
+                        Modifier
+                            .size(width = 72.dp, height = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Theme.surface2),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(if (isVideo) "🎬" else "🖼️", fontSize = 20.sp)
+                    }
+                }
+                item {
+                    Box(
+                        Modifier
+                            .size(width = 48.dp, height = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Theme.gradient)
+                            .clickable { onAdd() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("+", color = Color.White, fontSize = 24.sp)
+                    }
+                }
+            }
+        }
+
+        LazyRow(
+            Modifier
+                .fillMaxWidth()
+                .background(Theme.bg)
+                .padding(vertical = 4.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp)
+        ) {
+            items(toolList) { t ->
+                ToolItem(t.first, t.second) { soon(t.second) }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }
