@@ -17,12 +17,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,10 +28,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,7 +49,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -78,22 +71,6 @@ object Theme {
     val sub = Color(0xFF8E8E9A)
     val gradient = Brush.horizontalGradient(listOf(accent, accent2))
 }
-
-val toolList = listOf(
-    "✂️" to "Trim",
-    "🔪" to "Split",
-    "🔲" to "Crop",
-    "🔄" to "Rotate",
-    "🎵" to "Music",
-    "🔤" to "Text",
-    "😀" to "Sticker",
-    "🖼️" to "Overlay",
-    "🎨" to "Filter",
-    "✨" to "Effects",
-    "🔀" to "Transition",
-    "📐" to "Canvas",
-    "🌄" to "Background"
-)
 
 fun mediaDir(context: Context): File {
     val dir = File(context.filesDir, "projects/project1/media")
@@ -376,178 +353,5 @@ fun BigCard(
             Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(sub, color = if (gradient) Color.White else Theme.sub, fontSize = 12.sp)
         }
-    }
-}
-
-@Composable
-fun IconBtn(symbol: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(symbol, color = Color.White, fontSize = 20.sp)
-    }
-}
-
-@Composable
-fun ToolItem(emoji: String, name: String, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(Theme.surface2),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(emoji, fontSize = 22.sp)
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(name, color = Color.White, fontSize = 11.sp)
-    }
-}
-
-@Composable
-fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
-    val context = LocalContext.current
-    var selected by remember { mutableStateOf(0) }
-    val sel = if (selected < files.size) selected else 0
-    val soon = { name: String ->
-        Toast.makeText(context, name + ": coming in a later step", Toast.LENGTH_SHORT).show()
-    }
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Theme.bg)
-    ) {
-        Spacer(Modifier.height(40.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconBtn("←") { onBack() }
-            Spacer(Modifier.weight(1f))
-            IconBtn("↶") { soon("Undo") }
-            IconBtn("↷") { soon("Redo") }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Theme.gradient)
-                    .clickable { soon("Export") }
-                    .padding(horizontal = 18.dp, vertical = 8.dp)
-            ) {
-                Text("Export", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(12.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.Black),
-            contentAlignment = Alignment.Center
-        ) {
-            if (files.isNotEmpty()) {
-                MediaThumb(files[sel], 1080, Modifier.fillMaxSize(), ContentScale.Fit)
-            } else {
-                Text("No media yet", color = Theme.sub, textAlign = TextAlign.Center)
-            }
-        }
-
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("00:00", color = Theme.sub, fontSize = 12.sp)
-            Spacer(Modifier.width(16.dp))
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Theme.gradient)
-                    .clickable { soon("Play") },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("▶", color = Color.White, fontSize = 18.sp)
-            }
-            Spacer(Modifier.width(16.dp))
-            Text("00:00", color = Theme.sub, fontSize = 12.sp)
-        }
-
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(Theme.surface)
-                .padding(vertical = 10.dp)
-        ) {
-            Text(
-                "Timeline  •  " + files.size + " file(s)",
-                color = Theme.sub,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
-            )
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                itemsIndexed(files) { i, f ->
-                    val border = if (i == sel) {
-                        Modifier.border(2.dp, Theme.accent, RoundedCornerShape(8.dp))
-                    } else {
-                        Modifier
-                    }
-                    Box(
-                        Modifier
-                            .size(width = 72.dp, height = 48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .then(border)
-                            .clickable { selected = i }
-                    ) {
-                        MediaThumb(f, 200, Modifier.fillMaxSize(), ContentScale.Crop)
-                    }
-                }
-                item {
-                    Box(
-                        Modifier
-                            .size(width = 48.dp, height = 48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Theme.gradient)
-                            .clickable { onAdd() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("+", color = Color.White, fontSize = 24.sp)
-                    }
-                }
-            }
-        }
-
-        LazyRow(
-            Modifier
-                .fillMaxWidth()
-                .background(Theme.bg)
-                .padding(vertical = 4.dp),
-            contentPadding = PaddingValues(horizontal = 8.dp)
-        ) {
-            items(toolList) { t ->
-                ToolItem(t.first, t.second) { soon(t.second) }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
     }
 }
