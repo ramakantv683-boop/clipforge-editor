@@ -55,8 +55,6 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -79,7 +77,9 @@ fun mediaDir(context: Context): File {
 }
 
 fun listCopiedFiles(context: Context): List<File> {
-    return mediaDir(context).listFiles()?.sortedBy { it.name } ?: emptyList()
+    return mediaDir(context).listFiles()
+        ?.filter { !it.name.endsWith(".part") }
+        ?.sortedBy { it.name } ?: emptyList()
 }
 
 fun copyToProject(context: Context, uri: Uri): File? {
@@ -124,24 +124,6 @@ fun loadThumb(file: File, size: Int): Bitmap? {
     }
 }
 
-fun driveCheck(token: String): String {
-    return try {
-        val url = URL("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,name)")
-        val c = url.openConnection() as HttpURLConnection
-        c.setRequestProperty("Authorization", "Bearer " + token)
-        val code = c.responseCode
-        val stream = if (code in 200..299) c.inputStream else c.errorStream
-        val body = stream?.bufferedReader()?.readText() ?: ""
-        if (code in 200..299) {
-            "Signed in. Google Drive connected OK."
-        } else {
-            "Drive error " + code + ": " + body.take(150)
-        }
-    } catch (e: Exception) {
-        "Drive check failed: " + e.message
-    }
-}
-
 @Composable
 fun MediaThumb(file: File, size: Int, modifier: Modifier, fit: ContentScale) {
     val bmp by produceState<Bitmap?>(initialValue = null, file) {
@@ -170,7 +152,8 @@ fun App() {
     val scope = rememberCoroutineScope()
     var screen by remember { mutableStateOf("home") }
     var files by remember { mutableStateOf(listCopiedFiles(context)) }
-    var backupStatus by remember { mutableStateOf("Not signed in") }
+    var backupStatus by remember { mutableStateOf("Not backed up yet") }
+    val pending = remember { mutableStateOf<((String) -> Unit)?>(null) }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia()
@@ -190,30 +173,26 @@ fun App() {
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
     }
 
-    val onToken: (String?) -> Unit = { token ->
-        if (token == null) {
-            backupStatus = "Sign-in failed: no access token"
-        } else {
-            backupStatus = "Signed in. Checking Google Drive..."
-            scope.launch {
-                backupStatus = withContext(Dispatchers.IO) { driveCheck(token) }
-            }
-        }
-    }
-
     val authLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { res ->
         try {
             val r = Identity.getAuthorizationClient(context)
                 .getAuthorizationResultFromIntent(res.data)
-            onToken(r.accessToken)
+            val t = r.accessToken
+            val action = pending.value
+            if (t != null && action != null) {
+                action(t)
+            } else {
+                backupStatus = "Sign-in failed: no access token"
+            }
         } catch (e: Exception) {
             backupStatus = "Sign-in cancelled or failed: " + e.message
         }
     }
 
-    val signIn = {
+    val withToken: ((String) -> Unit) -> Unit = { action ->
+        pending.value = action
         backupStatus = "Opening Google sign-in..."
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.appdata")))
@@ -221,16 +200,43 @@ fun App() {
         Identity.getAuthorizationClient(context).authorize(request)
             .addOnSuccessListener { result ->
                 val pi = result.pendingIntent
+                val t = result.accessToken
                 if (result.hasResolution() && pi != null) {
                     authLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                } else if (t != null) {
+                    action(t)
                 } else {
-                    onToken(result.accessToken)
+                    backupStatus = "Sign-in failed: no access token"
                 }
             }
             .addOnFailureListener { e ->
                 backupStatus = "Sign-in failed: " + e.message
             }
-        Unit
+    }
+
+    val doBackup = {
+        withToken { token ->
+            scope.launch {
+                backupStatus = "Backing up..."
+                val msg = withContext(Dispatchers.IO) {
+                    backupAll(context, token) { p -> backupStatus = p }
+                }
+                backupStatus = msg
+            }
+        }
+    }
+
+    val doRestore = {
+        withToken { token ->
+            scope.launch {
+                backupStatus = "Restoring..."
+                val msg = withContext(Dispatchers.IO) {
+                    restoreAll(context, token) { p -> backupStatus = p }
+                }
+                files = listCopiedFiles(context)
+                backupStatus = msg
+            }
+        }
     }
 
     if (screen == "editor") {
@@ -242,8 +248,22 @@ fun App() {
             backupStatus,
             onNew = pickAction,
             onOpen = { screen = "editor" },
-            onSignIn = signIn
+            onBackup = doBackup,
+            onRestore = doRestore
         )
+    }
+}
+
+@Composable
+fun GradientButton(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Theme.gradient)
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 10.dp)
+    ) {
+        Text(text, color = Color.White, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -253,7 +273,8 @@ fun HomeScreen(
     backupStatus: String,
     onNew: () -> Unit,
     onOpen: () -> Unit,
-    onSignIn: () -> Unit
+    onBackup: () -> Unit,
+    onRestore: () -> Unit
 ) {
     Column(
         Modifier
@@ -315,14 +336,9 @@ fun HomeScreen(
         ) {
             Text(backupStatus, color = Color.White, fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Theme.gradient)
-                    .clickable { onSignIn() }
-                    .padding(horizontal = 18.dp, vertical = 10.dp)
-            ) {
-                Text("Sign in with Google", color = Color.White, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GradientButton("Back up now", onBackup)
+                GradientButton("Restore", onRestore)
             }
         }
         Spacer(Modifier.height(40.dp))
