@@ -13,13 +13,17 @@ import org.json.JSONObject
 
 class ClipEdit(val startMs: Long, val endMs: Long)
 
+class Clip(val id: String, val file: String, val startMs: Long, val endMs: Long)
+
 class Project(
     val id: String,
     val name: String,
     val dir: File,
-    val clipNames: List<String>,
-    val edits: Map<String, ClipEdit> = emptyMap()
+    val clips: List<Clip>
 ) {
+    val clipNames: List<String>
+        get() = clips.map { it.file }.distinct()
+
     fun clipFiles(): List<File> {
         val media = File(dir, "media")
         return clipNames.map { File(media, it) }
@@ -32,26 +36,20 @@ fun projectsRoot(context: Context): File {
     return d
 }
 
-fun writeProject(
-    dir: File,
-    name: String,
-    clips: List<String>,
-    edits: Map<String, ClipEdit> = emptyMap()
-) {
+fun writeProject(dir: File, name: String, clips: List<Clip>) {
     val o = JSONObject()
-    o.put("version", 2)
+    o.put("version", 3)
     o.put("name", name)
     val arr = JSONArray()
-    for (c in clips) arr.put(c)
-    o.put("clips", arr)
-    val eo = JSONObject()
-    for ((k, v) in edits) {
+    for (c in clips) {
         val one = JSONObject()
-        one.put("start", v.startMs)
-        one.put("end", v.endMs)
-        eo.put(k, one)
+        one.put("id", c.id)
+        one.put("file", c.file)
+        one.put("start", c.startMs)
+        one.put("end", c.endMs)
+        arr.put(one)
     }
-    o.put("edits", eo)
+    o.put("clips", arr)
     val tmp = File(dir, "project.json.part")
     tmp.writeText(o.toString())
     val target = File(dir, "project.json")
@@ -63,16 +61,14 @@ fun readProject(dir: File): Project? {
     if (!dir.isDirectory) return null
     val jsonFile = File(dir, "project.json")
     var name = if (dir.name == "project1") "Project 1" else dir.name
-    val ordered = ArrayList<String>()
-    val edits = HashMap<String, ClipEdit>()
+    val clips = ArrayList<Clip>()
+    var migrated = false
+    var broken = false
     if (jsonFile.exists()) {
         try {
             val o = JSONObject(jsonFile.readText())
             name = o.optString("name", name)
-            val arr = o.optJSONArray("clips")
-            if (arr != null) {
-                for (i in 0 until arr.length()) ordered.add(arr.getString(i))
-            }
+            val oldEdits = HashMap<String, ClipEdit>()
             val eo = o.optJSONObject("edits")
             if (eo != null) {
                 val keys = eo.keys()
@@ -80,36 +76,68 @@ fun readProject(dir: File): Project? {
                     val k = keys.next()
                     val one = eo.optJSONObject(k)
                     if (one != null) {
-                        edits[k] = ClipEdit(one.optLong("start", 0L), one.optLong("end", 0L))
+                        oldEdits[k] = ClipEdit(one.optLong("start", 0L), one.optLong("end", 0L))
+                    }
+                }
+            }
+            val arr = o.optJSONArray("clips")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val item = arr.get(i)
+                    if (item is JSONObject) {
+                        clips.add(
+                            Clip(
+                                item.optString("id", UUID.randomUUID().toString()),
+                                item.getString("file"),
+                                item.optLong("start", 0L),
+                                item.optLong("end", 0L)
+                            )
+                        )
+                    } else {
+                        val fname = item.toString()
+                        val old = oldEdits[fname]
+                        clips.add(
+                            Clip(
+                                UUID.randomUUID().toString(),
+                                fname,
+                                old?.startMs ?: 0L,
+                                old?.endMs ?: 0L
+                            )
+                        )
+                        migrated = true
                     }
                 }
             }
         } catch (e: Exception) {
+            broken = true
+            clips.clear()
         }
     }
     val media = File(dir, "media")
     val onDisk = media.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") } ?: emptyList()
-    val result = ArrayList<String>()
-    for (n in ordered) {
-        if (onDisk.any { it.name == n } && !result.contains(n)) result.add(n)
+    val valid = ArrayList<Clip>()
+    for (c in clips) {
+        if (File(media, c.file).exists()) valid.add(c)
     }
-    for (f in onDisk.sortedBy { it.lastModified() }) {
-        if (!result.contains(f.name)) result.add(f.name)
+    if (!jsonFile.exists() || broken) {
+        for (f in onDisk.sortedBy { it.lastModified() }) {
+            valid.add(Clip(UUID.randomUUID().toString(), f.name, 0L, 0L))
+        }
+        if (valid.isEmpty()) return null
+        writeProject(dir, name, valid)
+    } else if (migrated) {
+        writeProject(dir, name, valid)
     }
-    if (!jsonFile.exists()) {
-        if (result.isEmpty()) return null
-        writeProject(dir, name, result, edits)
-    }
-    return Project(dir.name, name, dir, result, edits)
+    return Project(dir.name, name, dir, valid)
 }
 
-fun loadEdits(dir: File): Map<String, ClipEdit> {
-    return readProject(dir)?.edits ?: emptyMap()
+fun loadClips(dir: File): List<Clip> {
+    return readProject(dir)?.clips ?: emptyList()
 }
 
-fun saveEdits(dir: File, edits: Map<String, ClipEdit>) {
+fun saveClips(dir: File, clips: List<Clip>) {
     val p = readProject(dir) ?: return
-    writeProject(dir, p.name, p.clipNames, edits)
+    writeProject(dir, p.name, clips)
 }
 
 fun listProjects(context: Context): List<Project> {
@@ -150,7 +178,8 @@ fun copyToProject(context: Context, p: Project, uri: Uri): File? {
 }
 
 fun addClip(p: Project, fileName: String) {
-    val list = ArrayList<String>(p.clipNames)
-    if (!list.contains(fileName)) list.add(fileName)
-    writeProject(p.dir, p.name, list, p.edits)
+    if (p.clips.any { it.file == fileName }) return
+    val list = ArrayList<Clip>(p.clips)
+    list.add(Clip(UUID.randomUUID().toString(), fileName, 0L, 0L))
+    writeProject(p.dir, p.name, list)
 }
