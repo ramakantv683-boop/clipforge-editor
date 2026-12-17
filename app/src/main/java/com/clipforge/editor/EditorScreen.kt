@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,17 +83,28 @@ val toolList = listOf(
     "🔄" to "Rotate",
     "📐" to "Canvas",
     "🔲" to "Crop",
+    "🎨" to "Filter",
     "🎵" to "Music",
     "🔤" to "Text",
     "😀" to "Sticker",
     "🖼️" to "Overlay",
-    "🎨" to "Filter",
     "✨" to "Effects",
     "🔀" to "Transition",
     "🌄" to "Background"
 )
 
 val canvasOptions = listOf("16:9", "9:16", "1:1", "4:5", "4:3")
+
+val filterOptions = listOf(
+    "None" to "",
+    "B&W" to "bw",
+    "Sepia" to "sepia",
+    "Warm" to "warm",
+    "Cool" to "cool",
+    "Vivid" to "vivid",
+    "Fade" to "fade",
+    "Drama" to "drama"
+)
 
 val emojiList = listOf(
     "😀", "😂", "😍", "😎", "🔥", "❤️", "⭐", "🎉",
@@ -109,6 +121,54 @@ val textColors = listOf(
 )
 
 class Snap(val clips: List<Clip>, val settings: Settings)
+
+fun filterMatrix(name: String): FloatArray? {
+    return when (name) {
+        "bw" -> floatArrayOf(
+            0.2126f, 0.7152f, 0.0722f, 0f, 0f,
+            0.2126f, 0.7152f, 0.0722f, 0f, 0f,
+            0.2126f, 0.7152f, 0.0722f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f
+        )
+        "sepia" -> floatArrayOf(
+            0.393f, 0.769f, 0.189f, 0f, 0f,
+            0.349f, 0.686f, 0.168f, 0f, 0f,
+            0.272f, 0.534f, 0.131f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f
+        )
+        "warm" -> floatArrayOf(
+            1.12f, 0f, 0f, 0f, 0f,
+            0f, 1f, 0f, 0f, 0f,
+            0f, 0f, 0.88f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f
+        )
+        "cool" -> floatArrayOf(
+            0.88f, 0f, 0f, 0f, 0f,
+            0f, 1f, 0f, 0f, 0f,
+            0f, 0f, 1.12f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f
+        )
+        "vivid" -> floatArrayOf(
+            1.3148f, -0.286f, -0.0288f, 0f, 0f,
+            -0.0852f, 1.114f, -0.0288f, 0f, 0f,
+            -0.0852f, -0.286f, 1.3712f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f
+        )
+        "fade" -> floatArrayOf(
+            0.85f, 0f, 0f, 0f, 25f,
+            0f, 0.85f, 0f, 0f, 25f,
+            0f, 0f, 0.85f, 0f, 25f,
+            0f, 0f, 0f, 1f, 0f
+        )
+        "drama" -> floatArrayOf(
+            1.3f, 0f, 0f, 0f, -38f,
+            0f, 1.3f, 0f, 0f, -38f,
+            0f, 0f, 1.3f, 0f, -38f,
+            0f, 0f, 0f, 1f, 0f
+        )
+        else -> null
+    }
+}
 
 fun fmtTime(ms: Long): String {
     val s = ms / 1000
@@ -217,6 +277,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val sel = if (selected < clips.size) selected else maxOf(0, clips.size - 1)
     val cur: Clip? = clips.getOrNull(sel)
     val mediaFolder: File? = if (projectDir != null) File(projectDir, "media") else null
+    val overlayDir: File? = if (projectDir != null) File(projectDir, "overlays") else null
     val curFile: File? = if (cur != null && mediaFolder != null) File(mediaFolder, cur.file) else null
     val currentIsVideo = curFile != null && isVideoFile(curFile)
     val musicFile: File? = if (projectDir != null && settings.musicFile.isNotEmpty()) {
@@ -228,6 +289,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
     val exo = remember { ExoPlayer.Builder(context).build() }
     val musicPlayer = remember { ExoPlayer.Builder(context).build() }
+    val pvRef = remember { arrayOfNulls<PlayerView>(1) }
     var isPlaying by remember { mutableStateOf(false) }
     var pos by remember { mutableStateOf(0L) }
     var dur by remember { mutableStateOf(0L) }
@@ -236,6 +298,21 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val photoSize = remember(curFile?.path) { photoDims(curFile) }
 
     val curState = rememberUpdatedState(cur)
+    val filterName = cur?.filter ?: ""
+
+    SideEffect {
+        val tv = pvRef[0]?.videoSurfaceView as? android.view.TextureView
+        if (tv != null) {
+            val m = filterMatrix(filterName)
+            if (m == null) {
+                tv.setLayerPaint(null)
+            } else {
+                val p = android.graphics.Paint()
+                p.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(m))
+                tv.setLayerPaint(p)
+            }
+        }
+    }
 
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
@@ -362,7 +439,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             Color.White.toArgb(),
             size,
             0.3f,
-            0.4f
+            0.4f,
+            ""
         )
         commit(clips, settings.copy(overlays = settings.overlays + ov))
         selOv = ov.id
@@ -388,9 +466,35 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
+    val overlayPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null && projectDir != null) {
+            scope.launch {
+                val name = withContext(Dispatchers.IO) { copyOverlayImage(context, projectDir, uri) }
+                if (name == null) {
+                    toast("Could not add this photo")
+                } else {
+                    val ov = Overlay(
+                        UUID.randomUUID().toString(),
+                        "",
+                        Color.White.toArgb(),
+                        0.35f,
+                        0.3f,
+                        0.3f,
+                        name
+                    )
+                    commit(clips, settings.copy(overlays = settings.overlays + ov))
+                    selOv = ov.id
+                }
+            }
+        }
+    }
+
     fun onTool(name: String) {
         if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop" ||
-            name == "Music" || name == "Text" || name == "Sticker"
+            name == "Music" || name == "Text" || name == "Sticker" ||
+            name == "Filter" || name == "Overlay"
         ) {
             activeTool = if (activeTool == name) null else name
         } else if (name == "Rotate") {
@@ -438,8 +542,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         clips.map { c ->
             Pair(
                 File(mediaFolder, c.file),
-                if (c.startMs > 0 || c.endMs > 0 || c.rotation != 0 || c.fill) {
-                    ClipEdit(c.startMs, c.endMs, c.rotation, c.fill)
+                if (c.startMs > 0 || c.endMs > 0 || c.rotation != 0 || c.fill || c.filter.isNotEmpty()) {
+                    ClipEdit(c.startMs, c.endMs, c.rotation, c.fill, c.filter)
                 } else {
                     null
                 }
@@ -491,6 +595,14 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 val fillMode = cur?.fill == true
                 val contentSize = if (currentIsVideo) vidSize else photoSize
                 val rel = previewScale(boxSize, contentSize, rot, fillMode)
+                val photoMatrix = if (currentIsVideo) null else filterMatrix(filterName)
+                val photoFilter: androidx.compose.ui.graphics.ColorFilter? = if (photoMatrix != null) {
+                    androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+                        androidx.compose.ui.graphics.ColorMatrix(photoMatrix)
+                    )
+                } else {
+                    null
+                }
                 Box(
                     Modifier
                         .aspectRatio(canvasRatio(canvas))
@@ -502,7 +614,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .graphicsLayer(rotationZ = rot.toFloat(), scaleX = rel, scaleY = rel),
+                            .graphicsLayer {
+                                rotationZ = rot.toFloat()
+                                scaleX = rel
+                                scaleY = rel
+                                colorFilter = photoFilter
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         if (currentIsVideo) {
@@ -511,6 +628,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                                     val v = LayoutInflater.from(ctx)
                                         .inflate(R.layout.player_texture, null, false) as PlayerView
                                     v.player = exo
+                                    pvRef[0] = v
                                     v
                                 },
                                 modifier = Modifier.fillMaxSize()
@@ -523,52 +641,67 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                         val live = liveOv[ov.id]
                         val ox = live?.first ?: ov.x
                         val oy = live?.second ?: ov.y
-                        val sizePx = ov.size * boxSize.height
                         val isSel = selOv == ov.id
-                        Text(
-                            ov.text,
-                            color = Color(ov.color),
-                            fontSize = with(density) { sizePx.toSp() },
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .offset {
-                                    IntOffset(
-                                        (ox * boxSize.width).toInt(),
-                                        (oy * boxSize.height).toInt()
-                                    )
-                                }
-                                .then(
-                                    if (isSel) {
-                                        Modifier.border(1.dp, Color.White)
-                                    } else {
-                                        Modifier
-                                    }
+                        val common: Modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    (ox * boxSize.width).toInt(),
+                                    (oy * boxSize.height).toInt()
                                 )
-                                .clickable { selOv = ov.id }
-                                .pointerInput(ov.id, boxSize) {
-                                    detectDragGestures(
-                                        onDragEnd = {
-                                            val l = liveOv[ov.id]
-                                            if (l != null) {
-                                                val moved = settings.overlays.map {
-                                                    if (it.id == ov.id) it.copy(x = l.first, y = l.second) else it
-                                                }
-                                                liveOv = liveOv - ov.id
-                                                commit(clips, settings.copy(overlays = moved))
-                                                selOv = ov.id
+                            }
+                            .then(
+                                if (isSel) {
+                                    Modifier.border(1.dp, Color.White)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .clickable { selOv = ov.id }
+                            .pointerInput(ov.id, boxSize) {
+                                detectDragGestures(
+                                    onDragEnd = {
+                                        val l = liveOv[ov.id]
+                                        if (l != null) {
+                                            val moved = settings.overlays.map {
+                                                if (it.id == ov.id) it.copy(x = l.first, y = l.second) else it
                                             }
-                                        }
-                                    ) { change, drag ->
-                                        change.consume()
-                                        if (boxSize.width > 0 && boxSize.height > 0) {
-                                            val base = liveOv[ov.id] ?: Pair(ov.x, ov.y)
-                                            val nx = (base.first + drag.x / boxSize.width).coerceIn(0f, 0.95f)
-                                            val ny = (base.second + drag.y / boxSize.height).coerceIn(0f, 0.95f)
-                                            liveOv = liveOv + (ov.id to Pair(nx, ny))
+                                            liveOv = liveOv - ov.id
+                                            commit(clips, settings.copy(overlays = moved))
+                                            selOv = ov.id
                                         }
                                     }
+                                ) { change, drag ->
+                                    change.consume()
+                                    if (boxSize.width > 0 && boxSize.height > 0) {
+                                        val base = liveOv[ov.id] ?: Pair(ov.x, ov.y)
+                                        val nx = (base.first + drag.x / boxSize.width).coerceIn(0f, 0.95f)
+                                        val ny = (base.second + drag.y / boxSize.height).coerceIn(0f, 0.95f)
+                                        liveOv = liveOv + (ov.id to Pair(nx, ny))
+                                    }
                                 }
-                        )
+                            }
+                        if (ov.image.isEmpty()) {
+                            val sizePx = ov.size * boxSize.height
+                            Text(
+                                ov.text,
+                                color = Color(ov.color),
+                                fontSize = with(density) { sizePx.toSp() },
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .then(common)
+                            )
+                        } else if (overlayDir != null) {
+                            val wDp = with(density) { (ov.size * boxSize.width).toDp() }
+                            MediaThumb(
+                                File(overlayDir, ov.image),
+                                800,
+                                Modifier
+                                    .align(Alignment.TopStart)
+                                    .width(wDp)
+                                    .then(common),
+                                ContentScale.Fit
+                            )
+                        }
                     }
                 }
             }
@@ -626,11 +759,91 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
 
         if (exportOpen) {
-            ExportPanel(exportItems, settings, if (hasMusic) musicFile else null)
+            ExportPanel(exportItems, settings, if (hasMusic) musicFile else null, overlayDir)
+        }
+
+        if (activeTool == "Filter") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                if (cur != null) {
+                    Text("Filter for clip " + (sel + 1), color = Color.White, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(filterOptions) { f ->
+                            Chip(f.first, cur.filter == f.second) {
+                                if (cur.filter != f.second) {
+                                    val c2 = cur.copy(filter = f.second)
+                                    commit(clips.map { if (it.id == cur.id) c2 else it })
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Chip("Apply this filter to all clips", false) {
+                        commit(clips.map { it.copy(filter = cur.filter) })
+                        toast("Filter applied to all clips")
+                    }
+                } else {
+                    Text("Select a clip first.", color = Theme.sub, fontSize = 13.sp)
+                }
+            }
+        }
+
+        if (activeTool == "Overlay") {
+            val chosenImg = settings.overlays.firstOrNull { it.id == selOv && it.image.isNotEmpty() }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    "Add a photo on top of the video (logo, picture-in-picture). Drag it on the preview to move it.",
+                    color = Color.White,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                GradientButton("Add photo from phone") { overlayPicker.launch("image/*") }
+                if (chosenImg != null) {
+                    var osz by remember(chosenImg.id, chosenImg.size) { mutableStateOf(chosenImg.size) }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Size " + (osz * 100).toInt() + "%", color = Theme.sub, fontSize = 12.sp)
+                    Slider(
+                        value = osz,
+                        onValueChange = { osz = it },
+                        valueRange = 0.1f..0.95f,
+                        onValueChangeFinished = {
+                            updateOverlay(chosenImg.id) { it.copy(size = osz) }
+                        },
+                        colors = SliderDefaults.colors(
+                            thumbColor = Theme.accent,
+                            activeTrackColor = Theme.accent
+                        )
+                    )
+                    Chip("Delete this photo", false) {
+                        commit(
+                            clips,
+                            settings.copy(overlays = settings.overlays.filter { it.id != chosenImg.id })
+                        )
+                        selOv = null
+                    }
+                } else {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Tap a photo on the preview to change its size or delete it.",
+                        color = Theme.sub,
+                        fontSize = 12.sp
+                    )
+                }
+            }
         }
 
         if (activeTool == "Text" || activeTool == "Sticker") {
-            val chosen = settings.overlays.firstOrNull { it.id == selOv }
+            val chosen = settings.overlays.firstOrNull { it.id == selOv && it.image.isEmpty() }
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -972,6 +1185,13 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                                 modifier = Modifier.align(Alignment.BottomEnd)
                             )
                         }
+                        if (c.filter.isNotEmpty()) {
+                            Text(
+                                "🎨",
+                                fontSize = 11.sp,
+                                modifier = Modifier.align(Alignment.CenterEnd)
+                            )
+                        }
                         if (c.rotation != 0) {
                             Text(
                                 "↻" + c.rotation,
@@ -1027,7 +1247,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             if (settings.overlays.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "🔤 " + settings.overlays.size + " text/sticker item(s) on the video",
+                    "🔤 " + settings.overlays.size + " text / sticker / photo item(s) on the video",
                     color = Color.White,
                     fontSize = 11.sp,
                     modifier = Modifier
