@@ -17,7 +17,10 @@ class ClipEdit(
     val endMs: Long,
     val rotation: Int = 0,
     val fill: Boolean = false,
-    val filter: String = ""
+    val filter: String = "",
+    val flipH: Boolean = false,
+    val flipV: Boolean = false,
+    val photoMs: Long = 3000L
 )
 
 data class Clip(
@@ -27,7 +30,10 @@ data class Clip(
     val endMs: Long,
     val rotation: Int = 0,
     val fill: Boolean = false,
-    val filter: String = ""
+    val filter: String = "",
+    val flipH: Boolean = false,
+    val flipV: Boolean = false,
+    val photoMs: Long = 3000L
 )
 
 data class Overlay(
@@ -101,7 +107,7 @@ fun projectsRoot(context: Context): File {
 
 fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings = Settings()) {
     val o = JSONObject()
-    o.put("version", 9)
+    o.put("version", 10)
     o.put("name", name)
     o.put("canvas", settings.canvas)
     o.put("muteOriginal", settings.muteOriginal)
@@ -133,6 +139,9 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("rotation", c.rotation)
         one.put("fill", c.fill)
         one.put("filter", c.filter)
+        one.put("flipH", c.flipH)
+        one.put("flipV", c.flipV)
+        one.put("photoMs", c.photoMs)
         arr.put(one)
     }
     o.put("clips", arr)
@@ -201,13 +210,16 @@ fun readProject(dir: File): Project? {
                     if (item is JSONObject) {
                         clips.add(
                             Clip(
-                                item.optString("id", UUID.randomUUID().toString()),
-                                item.getString("file"),
-                                item.optLong("start", 0L),
-                                item.optLong("end", 0L),
-                                item.optInt("rotation", 0),
-                                item.optBoolean("fill", false),
-                                item.optString("filter", "")
+                                id = item.optString("id", UUID.randomUUID().toString()),
+                                file = item.getString("file"),
+                                startMs = item.optLong("start", 0L),
+                                endMs = item.optLong("end", 0L),
+                                rotation = item.optInt("rotation", 0),
+                                fill = item.optBoolean("fill", false),
+                                filter = item.optString("filter", ""),
+                                flipH = item.optBoolean("flipH", false),
+                                flipV = item.optBoolean("flipV", false),
+                                photoMs = item.optLong("photoMs", 3000L)
                             )
                         )
                     } else {
@@ -215,13 +227,10 @@ fun readProject(dir: File): Project? {
                         val old = oldEdits[fname]
                         clips.add(
                             Clip(
-                                UUID.randomUUID().toString(),
-                                fname,
-                                old?.startMs ?: 0L,
-                                old?.endMs ?: 0L,
-                                0,
-                                false,
-                                ""
+                                id = UUID.randomUUID().toString(),
+                                file = fname,
+                                startMs = old?.startMs ?: 0L,
+                                endMs = old?.endMs ?: 0L
                             )
                         )
                         migrated = true
@@ -241,7 +250,7 @@ fun readProject(dir: File): Project? {
     }
     if (!jsonFile.exists() || broken) {
         for (f in onDisk.sortedBy { it.lastModified() }) {
-            valid.add(Clip(UUID.randomUUID().toString(), f.name, 0L, 0L, 0, false, ""))
+            valid.add(Clip(id = UUID.randomUUID().toString(), file = f.name, startMs = 0L, endMs = 0L))
         }
         if (valid.isEmpty()) return null
         writeProject(dir, name, valid, settings)
@@ -344,6 +353,6 @@ fun copyOverlayImage(context: Context, projectDir: File, uri: Uri): String? {
 fun addClip(p: Project, fileName: String) {
     if (p.clips.any { it.file == fileName }) return
     val list = ArrayList<Clip>(p.clips)
-    list.add(Clip(UUID.randomUUID().toString(), fileName, 0L, 0L, 0, false, ""))
+    list.add(Clip(id = UUID.randomUUID().toString(), file = fileName, startMs = 0L, endMs = 0L))
     writeProject(p.dir, p.name, list, p.settings)
 }
