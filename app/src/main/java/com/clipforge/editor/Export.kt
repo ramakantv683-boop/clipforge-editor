@@ -7,6 +7,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.ForegroundColorSpan
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,8 +38,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.TextOverlay
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -44,6 +52,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import com.google.common.collect.ImmutableList
 import java.io.File
 import java.nio.ByteBuffer
 import kotlinx.coroutines.delay
@@ -161,7 +170,7 @@ fun startExport(
     for (i in items) sb.addItem(i)
     val videoSeq = sb.build()
 
-    val composition = if (musicFile != null && musicFile.exists()) {
+    val compBuilder = if (musicFile != null && musicFile.exists()) {
         val mi = MediaItem.fromUri(Uri.fromFile(musicFile))
         val audioFx = Effects(listOf<AudioProcessor>(VolumeProcessor(settings.musicVolume)), emptyList())
         val ai = EditedMediaItem.Builder(mi)
@@ -171,10 +180,29 @@ fun startExport(
         val ab = EditedMediaItemSequence.Builder()
         ab.addItem(ai)
         ab.setIsLooping(true)
-        Composition.Builder(videoSeq, ab.build()).build()
+        Composition.Builder(videoSeq, ab.build())
     } else {
-        Composition.Builder(videoSeq).build()
+        Composition.Builder(videoSeq)
     }
+
+    val overlayList = ArrayList<TextureOverlay>()
+    for (ov in settings.overlays) {
+        if (ov.text.isEmpty()) continue
+        val sp = SpannableString(ov.text)
+        val px = Math.max(8, (ov.size * height).toInt())
+        sp.setSpan(AbsoluteSizeSpan(px, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sp.setSpan(ForegroundColorSpan(ov.color), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val os = OverlaySettings.Builder()
+            .setOverlayFrameAnchor(-1f, 1f)
+            .setBackgroundFrameAnchor(ov.x * 2f - 1f, 1f - ov.y * 2f)
+            .build()
+        overlayList.add(TextOverlay.createStaticTextOverlay(sp, os))
+    }
+    if (overlayList.isNotEmpty()) {
+        val overlayEffect: Effect = OverlayEffect(ImmutableList.copyOf(overlayList))
+        compBuilder.setEffects(Effects(emptyList(), listOf(overlayEffect)))
+    }
+    val composition = compBuilder.build()
 
     val out = File(context.cacheDir, "export_" + System.currentTimeMillis() + ".mp4")
 
@@ -255,6 +283,7 @@ fun ExportPanel(clips: List<Pair<File, ClipEdit?>>, settings: Settings, musicFil
         Text(
             "Export video, shape " + settings.canvas +
                 (if (musicFile != null) ", with music" else "") +
+                (if (settings.overlays.isNotEmpty()) ", with text/stickers" else "") +
                 " (each photo is shown for 3 seconds)",
             color = Color.White,
             fontSize = 13.sp
