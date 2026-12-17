@@ -97,9 +97,12 @@ fun startExport(
                     .build()
             )
         }
-        effectList.add(
-            Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
-        )
+        val layout = if (t != null && t.fill) {
+            Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+        } else {
+            Presentation.LAYOUT_SCALE_TO_FIT
+        }
+        effectList.add(Presentation.createForWidthAndHeight(width, height, layout))
         val fx = Effects(emptyList(), effectList)
         if (isVideoFile(f)) {
             val clip = MediaItem.ClippingConfiguration.Builder()
