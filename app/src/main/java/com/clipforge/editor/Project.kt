@@ -11,9 +11,15 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-class ClipEdit(val startMs: Long, val endMs: Long)
+class ClipEdit(val startMs: Long, val endMs: Long, val rotation: Int = 0)
 
-class Clip(val id: String, val file: String, val startMs: Long, val endMs: Long)
+class Clip(
+    val id: String,
+    val file: String,
+    val startMs: Long,
+    val endMs: Long,
+    val rotation: Int = 0
+)
 
 class Project(
     val id: String,
@@ -38,7 +44,7 @@ fun projectsRoot(context: Context): File {
 
 fun writeProject(dir: File, name: String, clips: List<Clip>) {
     val o = JSONObject()
-    o.put("version", 3)
+    o.put("version", 4)
     o.put("name", name)
     val arr = JSONArray()
     for (c in clips) {
@@ -47,6 +53,7 @@ fun writeProject(dir: File, name: String, clips: List<Clip>) {
         one.put("file", c.file)
         one.put("start", c.startMs)
         one.put("end", c.endMs)
+        one.put("rotation", c.rotation)
         arr.put(one)
     }
     o.put("clips", arr)
@@ -90,7 +97,8 @@ fun readProject(dir: File): Project? {
                                 item.optString("id", UUID.randomUUID().toString()),
                                 item.getString("file"),
                                 item.optLong("start", 0L),
-                                item.optLong("end", 0L)
+                                item.optLong("end", 0L),
+                                item.optInt("rotation", 0)
                             )
                         )
                     } else {
@@ -101,7 +109,8 @@ fun readProject(dir: File): Project? {
                                 UUID.randomUUID().toString(),
                                 fname,
                                 old?.startMs ?: 0L,
-                                old?.endMs ?: 0L
+                                old?.endMs ?: 0L,
+                                0
                             )
                         )
                         migrated = true
@@ -121,7 +130,7 @@ fun readProject(dir: File): Project? {
     }
     if (!jsonFile.exists() || broken) {
         for (f in onDisk.sortedBy { it.lastModified() }) {
-            valid.add(Clip(UUID.randomUUID().toString(), f.name, 0L, 0L))
+            valid.add(Clip(UUID.randomUUID().toString(), f.name, 0L, 0L, 0))
         }
         if (valid.isEmpty()) return null
         writeProject(dir, name, valid)
@@ -180,6 +189,6 @@ fun copyToProject(context: Context, p: Project, uri: Uri): File? {
 fun addClip(p: Project, fileName: String) {
     if (p.clips.any { it.file == fileName }) return
     val list = ArrayList<Clip>(p.clips)
-    list.add(Clip(UUID.randomUUID().toString(), fileName, 0L, 0L))
+    list.add(Clip(UUID.randomUUID().toString(), fileName, 0L, 0L, 0))
     writeProject(p.dir, p.name, list)
 }
