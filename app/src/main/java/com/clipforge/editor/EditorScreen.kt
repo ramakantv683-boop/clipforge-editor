@@ -80,7 +80,10 @@ val toolList = listOf(
     "✂️" to "Trim",
     "🔪" to "Split",
     "🗑️" to "Delete",
+    "↔️" to "Move",
+    "⏱️" to "Time",
     "🔄" to "Rotate",
+    "✨" to "Effects",
     "📐" to "Canvas",
     "🔲" to "Crop",
     "🎨" to "Filter",
@@ -88,7 +91,6 @@ val toolList = listOf(
     "🔤" to "Text",
     "😀" to "Sticker",
     "🖼️" to "Overlay",
-    "✨" to "Effects",
     "🔀" to "Transition",
     "🌄" to "Background"
 )
@@ -451,6 +453,23 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         commit(clips, settings.copy(overlays = list))
     }
 
+    fun updateClip(id: String, change: (Clip) -> Clip) {
+        commit(clips.map { if (it.id == id) change(it) else it })
+    }
+
+    fun moveClip(dir: Int) {
+        val from = sel
+        val to = sel + dir
+        if (to < 0 || to >= clips.size) {
+            toast(if (dir < 0) "This clip is already first" else "This clip is already last")
+        } else {
+            val list = ArrayList<Clip>(clips)
+            java.util.Collections.swap(list, from, to)
+            commit(list)
+            selected = to
+        }
+    }
+
     val musicPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -494,7 +513,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     fun onTool(name: String) {
         if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop" ||
             name == "Music" || name == "Text" || name == "Sticker" ||
-            name == "Filter" || name == "Overlay"
+            name == "Filter" || name == "Overlay" || name == "Effects" ||
+            name == "Move" || name == "Time"
         ) {
             activeTool = if (activeTool == name) null else name
         } else if (name == "Rotate") {
@@ -503,8 +523,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 toast("Select a clip first")
             } else {
                 val newRot = (c.rotation + 90) % 360
-                val rotated = c.copy(rotation = newRot)
-                commit(clips.map { if (it.id == c.id) rotated else it })
+                updateClip(c.id) { it.copy(rotation = newRot) }
                 toast("Rotated to " + newRot + " degrees")
             }
         } else if (name == "Split") {
@@ -540,10 +559,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         emptyList()
     } else {
         clips.map { c ->
+            val changed = c.startMs > 0 || c.endMs > 0 || c.rotation != 0 || c.fill ||
+                c.filter.isNotEmpty() || c.flipH || c.flipV || c.photoMs != 3000L
             Pair(
                 File(mediaFolder, c.file),
-                if (c.startMs > 0 || c.endMs > 0 || c.rotation != 0 || c.fill || c.filter.isNotEmpty()) {
-                    ClipEdit(c.startMs, c.endMs, c.rotation, c.fill, c.filter)
+                if (changed) {
+                    ClipEdit(c.startMs, c.endMs, c.rotation, c.fill, c.filter, c.flipH, c.flipV, c.photoMs)
                 } else {
                     null
                 }
@@ -593,6 +614,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             } else {
                 val rot = cur?.rotation ?: 0
                 val fillMode = cur?.fill == true
+                val fx = if (cur?.flipH == true) -1f else 1f
+                val fy = if (cur?.flipV == true) -1f else 1f
                 val contentSize = if (currentIsVideo) vidSize else photoSize
                 val rel = previewScale(boxSize, contentSize, rot, fillMode)
                 val photoMatrix: FloatArray? = if (currentIsVideo) null else filterMatrix(filterName)
@@ -607,7 +630,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .graphicsLayer(rotationZ = rot.toFloat(), scaleX = rel, scaleY = rel)
+                            .graphicsLayer(rotationZ = rot.toFloat(), scaleX = rel * fx, scaleY = rel * fy)
                             .photoColorFilter(photoMatrix),
                         contentAlignment = Alignment.Center
                     ) {
@@ -751,6 +774,91 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             ExportPanel(exportItems, settings, if (hasMusic) musicFile else null, overlayDir)
         }
 
+        if (activeTool == "Effects") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                if (cur != null) {
+                    Text("Effects for clip " + (sel + 1), color = Color.White, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Chip("Flip left-right", cur.flipH) {
+                            updateClip(cur.id) { it.copy(flipH = !it.flipH) }
+                        }
+                        Chip("Flip up-down", cur.flipV) {
+                            updateClip(cur.id) { it.copy(flipV = !it.flipV) }
+                        }
+                    }
+                } else {
+                    Text("Select a clip first.", color = Theme.sub, fontSize = 13.sp)
+                }
+            }
+        }
+
+        if (activeTool == "Move") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                if (cur != null && clips.size > 1) {
+                    Text(
+                        "Move clip " + (sel + 1) + " of " + clips.size + " in the timeline",
+                        color = Color.White,
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Chip("◀ Left", false) { moveClip(-1) }
+                        Chip("Right ▶", false) { moveClip(1) }
+                    }
+                } else {
+                    Text("Add at least two clips to move them.", color = Theme.sub, fontSize = 13.sp)
+                }
+            }
+        }
+
+        if (activeTool == "Time") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                if (cur != null && !currentIsVideo) {
+                    var secs by remember(cur.id, cur.photoMs) { mutableStateOf(cur.photoMs / 1000f) }
+                    Text(
+                        "Photo " + (sel + 1) + " is shown for " + String.format("%.1f", secs) + " seconds",
+                        color = Color.White,
+                        fontSize = 13.sp
+                    )
+                    Slider(
+                        value = secs,
+                        onValueChange = { secs = it },
+                        valueRange = 1f..10f,
+                        onValueChangeFinished = {
+                            val ms = Math.round(secs * 10f) * 100L
+                            updateClip(cur.id) { it.copy(photoMs = ms) }
+                        },
+                        colors = SliderDefaults.colors(
+                            thumbColor = Theme.accent,
+                            activeTrackColor = Theme.accent
+                        )
+                    )
+                } else {
+                    Text(
+                        "Select a photo clip to set how long it is shown. (A video's length is set with Trim.)",
+                        color = Theme.sub,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+
         if (activeTool == "Filter") {
             Column(
                 Modifier
@@ -765,8 +873,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                         items(filterOptions) { f ->
                             Chip(f.first, cur.filter == f.second) {
                                 if (cur.filter != f.second) {
-                                    val c2 = cur.copy(filter = f.second)
-                                    commit(clips.map { if (it.id == cur.id) c2 else it })
+                                    updateClip(cur.id) { it.copy(filter = f.second) }
                                 }
                             }
                         }
@@ -999,16 +1106,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Chip("Fit", !cur.fill) {
-                            if (cur.fill) {
-                                val c2 = cur.copy(fill = false)
-                                commit(clips.map { if (it.id == cur.id) c2 else it })
-                            }
+                            if (cur.fill) updateClip(cur.id) { it.copy(fill = false) }
                         }
                         Chip("Fill", cur.fill) {
-                            if (!cur.fill) {
-                                val c2 = cur.copy(fill = true)
-                                commit(clips.map { if (it.id == cur.id) c2 else it })
-                            }
+                            if (!cur.fill) updateClip(cur.id) { it.copy(fill = true) }
                         }
                     }
                 } else {
@@ -1102,11 +1203,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                                 if (e - s < 500) s = maxOf(0L, e - 500)
                             }
                             val full = s <= 0L && e >= dur
-                            val newClip = cur.copy(
-                                startMs = if (full) 0L else s,
-                                endMs = if (full) 0L else e
-                            )
-                            commit(clips.map { if (it.id == cur.id) newClip else it })
+                            updateClip(cur.id) {
+                                it.copy(
+                                    startMs = if (full) 0L else s,
+                                    endMs = if (full) 0L else e
+                                )
+                            }
                             exo.seekTo(s)
                         },
                         colors = SliderDefaults.colors(
@@ -1115,8 +1217,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                         )
                     )
                     GradientButton("Reset") {
-                        val reset = cur.copy(startMs = 0L, endMs = 0L)
-                        commit(clips.map { if (it.id == cur.id) reset else it })
+                        updateClip(cur.id) { it.copy(startMs = 0L, endMs = 0L) }
                         range = 0f..1f
                         exo.seekTo(0)
                     }
@@ -1181,6 +1282,24 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                                 modifier = Modifier.align(Alignment.CenterEnd)
                             )
                         }
+                        if (c.flipH || c.flipV) {
+                            Text(
+                                "✨",
+                                fontSize = 11.sp,
+                                modifier = Modifier.align(Alignment.CenterStart)
+                            )
+                        }
+                        if (!isVideoFile(File(c.file))) {
+                            Text(
+                                "⏱" + String.format("%.1f", c.photoMs / 1000f) + "s",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .background(Color(0x99000000))
+                                    .padding(horizontal = 3.dp)
+                            )
+                        }
                         if (c.rotation != 0) {
                             Text(
                                 "↻" + c.rotation,
@@ -1198,7 +1317,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                                 color = Color.White,
                                 fontSize = 9.sp,
                                 modifier = Modifier
-                                    .align(Alignment.TopStart)
+                                    .align(Alignment.BottomCenter)
                                     .background(Color(0x99000000))
                                     .padding(horizontal = 3.dp)
                             )
