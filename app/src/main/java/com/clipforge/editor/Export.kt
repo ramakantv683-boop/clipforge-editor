@@ -168,6 +168,13 @@ fun startExport(
         val f = pair.first
         val t = pair.second
         val effectList = ArrayList<Effect>()
+        if (t != null && (t.flipH || t.flipV)) {
+            effectList.add(
+                ScaleAndRotateTransformation.Builder()
+                    .setScale(if (t.flipH) -1f else 1f, if (t.flipV) -1f else 1f)
+                    .build()
+            )
+        }
         if (t != null && t.rotation % 360 != 0) {
             effectList.add(
                 ScaleAndRotateTransformation.Builder()
@@ -200,9 +207,10 @@ fun startExport(
             items.add(b.build())
         } else {
             val mi = MediaItem.fromUri(Uri.fromFile(f))
+            val photoUs = (t?.photoMs ?: 3000L) * 1000L
             items.add(
                 EditedMediaItem.Builder(mi)
-                    .setDurationUs(3_000_000L)
+                    .setDurationUs(photoUs)
                     .setFrameRate(30)
                     .setEffects(fx)
                     .build()
@@ -351,7 +359,7 @@ fun ExportPanel(
             "Export video, shape " + settings.canvas +
                 (if (musicFile != null) ", with music" else "") +
                 (if (settings.overlays.isNotEmpty()) ", with text/stickers/photos" else "") +
-                " (each photo is shown for 3 seconds)",
+                " (photos are shown for the time you set)",
             color = Color.White,
             fontSize = 13.sp
         )
