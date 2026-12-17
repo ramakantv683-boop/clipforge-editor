@@ -16,7 +16,8 @@ class ClipEdit(
     val startMs: Long,
     val endMs: Long,
     val rotation: Int = 0,
-    val fill: Boolean = false
+    val fill: Boolean = false,
+    val filter: String = ""
 )
 
 data class Clip(
@@ -25,7 +26,8 @@ data class Clip(
     val startMs: Long,
     val endMs: Long,
     val rotation: Int = 0,
-    val fill: Boolean = false
+    val fill: Boolean = false,
+    val filter: String = ""
 )
 
 data class Overlay(
@@ -34,7 +36,8 @@ data class Overlay(
     val color: Int,
     val size: Float,
     val x: Float,
-    val y: Float
+    val y: Float,
+    val image: String = ""
 )
 
 data class Settings(
@@ -98,7 +101,7 @@ fun projectsRoot(context: Context): File {
 
 fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings = Settings()) {
     val o = JSONObject()
-    o.put("version", 8)
+    o.put("version", 9)
     o.put("name", name)
     o.put("canvas", settings.canvas)
     o.put("muteOriginal", settings.muteOriginal)
@@ -116,6 +119,7 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("size", ov.size.toDouble())
         one.put("x", ov.x.toDouble())
         one.put("y", ov.y.toDouble())
+        one.put("image", ov.image)
         ovArr.put(one)
     }
     o.put("overlays", ovArr)
@@ -128,6 +132,7 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("end", c.endMs)
         one.put("rotation", c.rotation)
         one.put("fill", c.fill)
+        one.put("filter", c.filter)
         arr.put(one)
     }
     o.put("clips", arr)
@@ -163,7 +168,8 @@ fun readProject(dir: File): Project? {
                             one.optInt("color", -1),
                             one.optDouble("size", 0.08).toFloat(),
                             one.optDouble("x", 0.3).toFloat(),
-                            one.optDouble("y", 0.4).toFloat()
+                            one.optDouble("y", 0.4).toFloat(),
+                            one.optString("image", "")
                         )
                     )
                 }
@@ -200,7 +206,8 @@ fun readProject(dir: File): Project? {
                                 item.optLong("start", 0L),
                                 item.optLong("end", 0L),
                                 item.optInt("rotation", 0),
-                                item.optBoolean("fill", false)
+                                item.optBoolean("fill", false),
+                                item.optString("filter", "")
                             )
                         )
                     } else {
@@ -213,7 +220,8 @@ fun readProject(dir: File): Project? {
                                 old?.startMs ?: 0L,
                                 old?.endMs ?: 0L,
                                 0,
-                                false
+                                false,
+                                ""
                             )
                         )
                         migrated = true
@@ -233,7 +241,7 @@ fun readProject(dir: File): Project? {
     }
     if (!jsonFile.exists() || broken) {
         for (f in onDisk.sortedBy { it.lastModified() }) {
-            valid.add(Clip(UUID.randomUUID().toString(), f.name, 0L, 0L, 0, false))
+            valid.add(Clip(UUID.randomUUID().toString(), f.name, 0L, 0L, 0, false, ""))
         }
         if (valid.isEmpty()) return null
         writeProject(dir, name, valid, settings)
@@ -316,9 +324,26 @@ fun copyAudio(context: Context, projectDir: File, uri: Uri): Pair<String, String
     }
 }
 
+fun copyOverlayImage(context: Context, projectDir: File, uri: Uri): String? {
+    return try {
+        val resolver = context.contentResolver
+        val mime = resolver.getType(uri)
+        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "jpg"
+        val dir = File(projectDir, "overlays")
+        dir.mkdirs()
+        val out = File(dir, UUID.randomUUID().toString() + "." + ext)
+        resolver.openInputStream(uri)?.use { input ->
+            out.outputStream().use { output -> input.copyTo(output) }
+        }
+        if (out.exists() && out.length() > 0) out.name else null
+    } catch (e: Exception) {
+        null
+    }
+}
+
 fun addClip(p: Project, fileName: String) {
     if (p.clips.any { it.file == fileName }) return
     val list = ArrayList<Clip>(p.clips)
-    list.add(Clip(UUID.randomUUID().toString(), fileName, 0L, 0L, 0, false))
+    list.add(Clip(UUID.randomUUID().toString(), fileName, 0L, 0L, 0, false, ""))
     writeProject(p.dir, p.name, list, p.settings)
 }
