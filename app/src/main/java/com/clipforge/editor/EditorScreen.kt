@@ -100,16 +100,18 @@ fun photoDims(f: File?): IntSize {
     }
 }
 
-fun rotScale(box: IntSize, c: IntSize, rot: Int): Float {
-    if (rot % 180 == 0) return 1f
+fun previewScale(box: IntSize, c: IntSize, rot: Int, fill: Boolean): Float {
     if (box.width == 0 || box.height == 0 || c.width == 0 || c.height == 0) return 1f
     val bw = box.width.toFloat()
     val bh = box.height.toFloat()
     val cw = c.width.toFloat()
     val ch = c.height.toFloat()
+    val swapped = rot % 180 == 90
+    val rw = if (swapped) ch else cw
+    val rh = if (swapped) cw else ch
     val normal = minOf(bw / cw, bh / ch)
-    val rotated = minOf(bw / ch, bh / cw)
-    return rotated / normal
+    val target = if (fill) maxOf(bw / rw, bh / rh) else minOf(bw / rw, bh / rh)
+    return target / normal
 }
 
 @Composable
@@ -122,6 +124,19 @@ fun IconBtn(symbol: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Text(symbol, color = Color.White, fontSize = 20.sp)
+    }
+}
+
+@Composable
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) Theme.accent else Theme.surface)
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 10.dp)
+    ) {
+        Text(text, color = Color.White, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -275,7 +290,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun onTool(name: String) {
-        if (name == "Trim" || name == "Delete" || name == "Canvas") {
+        if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop") {
             activeTool = if (activeTool == name) null else name
         } else if (name == "Rotate") {
             val c = cur
@@ -283,7 +298,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 toast("Select a clip first")
             } else {
                 val newRot = (c.rotation + 90) % 360
-                val rotated = Clip(c.id, c.file, c.startMs, c.endMs, newRot)
+                val rotated = c.copy(rotation = newRot)
                 commit(clips.map { if (it.id == c.id) rotated else it })
                 toast("Rotated to " + newRot + " degrees")
             }
@@ -301,10 +316,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     val list = ArrayList<Clip>(clips)
                     val idx = list.indexOfFirst { it.id == c.id }
                     if (idx >= 0) {
-                        list[idx] = Clip(c.id, c.file, c.startMs, at, c.rotation)
+                        list[idx] = c.copy(endMs = at)
                         list.add(
                             idx + 1,
-                            Clip(UUID.randomUUID().toString(), c.file, at, c.endMs, c.rotation)
+                            c.copy(id = UUID.randomUUID().toString(), startMs = at)
                         )
                         commit(list)
                         toast("Split at " + fmtTime(at))
@@ -322,8 +337,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         clips.map { c ->
             Pair(
                 File(mediaFolder, c.file),
-                if (c.startMs > 0 || c.endMs > 0 || c.rotation != 0) {
-                    ClipEdit(c.startMs, c.endMs, c.rotation)
+                if (c.startMs > 0 || c.endMs > 0 || c.rotation != 0 || c.fill) {
+                    ClipEdit(c.startMs, c.endMs, c.rotation, c.fill)
                 } else {
                     null
                 }
@@ -372,8 +387,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 Text("No media yet", color = Theme.sub, textAlign = TextAlign.Center)
             } else {
                 val rot = cur?.rotation ?: 0
+                val fillMode = cur?.fill == true
                 val contentSize = if (currentIsVideo) vidSize else photoSize
-                val rel = rotScale(boxSize, contentSize, rot)
+                val rel = previewScale(boxSize, contentSize, rot, fillMode)
                 Box(
                     Modifier
                         .aspectRatio(canvasRatio(canvas))
@@ -461,6 +477,41 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             ExportPanel(exportItems, canvas)
         }
 
+        if (activeTool == "Crop") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                if (cur != null) {
+                    Text(
+                        "Clip " + (sel + 1) + ": Fit shows the whole picture (black bars may appear). " +
+                            "Fill zooms in to cover the canvas and cuts the edges.",
+                        color = Color.White,
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Chip("Fit", !cur.fill) {
+                            if (cur.fill) {
+                                val c2 = cur.copy(fill = false)
+                                commit(clips.map { if (it.id == cur.id) c2 else it })
+                            }
+                        }
+                        Chip("Fill", cur.fill) {
+                            if (!cur.fill) {
+                                val c2 = cur.copy(fill = true)
+                                commit(clips.map { if (it.id == cur.id) c2 else it })
+                            }
+                        }
+                    }
+                } else {
+                    Text("Select a clip first.", color = Theme.sub, fontSize = 13.sp)
+                }
+            }
+        }
+
         if (activeTool == "Canvas") {
             Column(
                 Modifier
@@ -476,16 +527,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(canvasOptions) { opt ->
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(if (opt == canvas) Theme.accent else Theme.surface)
-                                .clickable {
-                                    if (opt != canvas) commit(clips, opt)
-                                }
-                                .padding(horizontal = 18.dp, vertical = 10.dp)
-                        ) {
-                            Text(opt, color = Color.White, fontWeight = FontWeight.Bold)
+                        Chip(opt, opt == canvas) {
+                            if (opt != canvas) commit(clips, opt)
                         }
                     }
                 }
@@ -512,15 +555,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                             activeTool = null
                             toast("Clip removed")
                         }
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(Theme.surface)
-                                .clickable { activeTool = null }
-                                .padding(horizontal = 18.dp, vertical = 10.dp)
-                        ) {
-                            Text("Cancel", color = Color.White)
-                        }
+                        Chip("Cancel", false) { activeTool = null }
                     }
                 } else {
                     Text("There is no clip to remove.", color = Theme.sub, fontSize = 13.sp)
@@ -562,12 +597,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                                 if (e - s < 500) s = maxOf(0L, e - 500)
                             }
                             val full = s <= 0L && e >= dur
-                            val newClip = Clip(
-                                cur.id,
-                                cur.file,
-                                if (full) 0L else s,
-                                if (full) 0L else e,
-                                cur.rotation
+                            val newClip = cur.copy(
+                                startMs = if (full) 0L else s,
+                                endMs = if (full) 0L else e
                             )
                             commit(clips.map { if (it.id == cur.id) newClip else it })
                             exo.seekTo(s)
@@ -578,7 +610,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                         )
                     )
                     GradientButton("Reset") {
-                        val reset = Clip(cur.id, cur.file, 0L, 0L, cur.rotation)
+                        val reset = cur.copy(startMs = 0L, endMs = 0L)
                         commit(clips.map { if (it.id == cur.id) reset else it })
                         range = 0f..1f
                         exo.seekTo(0)
@@ -644,6 +676,17 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                                 fontSize = 10.sp,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
+                                    .background(Color(0x99000000))
+                                    .padding(horizontal = 3.dp)
+                            )
+                        }
+                        if (c.fill) {
+                            Text(
+                                "FILL",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
                                     .background(Color(0x99000000))
                                     .padding(horizontal = 3.dp)
                             )
