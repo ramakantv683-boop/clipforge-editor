@@ -28,12 +28,22 @@ data class Clip(
     val fill: Boolean = false
 )
 
+data class Overlay(
+    val id: String,
+    val text: String,
+    val color: Int,
+    val size: Float,
+    val x: Float,
+    val y: Float
+)
+
 data class Settings(
     val canvas: String = "16:9",
     val musicFile: String = "",
     val musicName: String = "",
     val musicVolume: Float = 0.6f,
-    val muteOriginal: Boolean = false
+    val muteOriginal: Boolean = false,
+    val overlays: List<Overlay> = emptyList()
 )
 
 class Project(
@@ -88,7 +98,7 @@ fun projectsRoot(context: Context): File {
 
 fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings = Settings()) {
     val o = JSONObject()
-    o.put("version", 7)
+    o.put("version", 8)
     o.put("name", name)
     o.put("canvas", settings.canvas)
     o.put("muteOriginal", settings.muteOriginal)
@@ -97,6 +107,18 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
     m.put("name", settings.musicName)
     m.put("volume", settings.musicVolume.toDouble())
     o.put("music", m)
+    val ovArr = JSONArray()
+    for (ov in settings.overlays) {
+        val one = JSONObject()
+        one.put("id", ov.id)
+        one.put("text", ov.text)
+        one.put("color", ov.color)
+        one.put("size", ov.size.toDouble())
+        one.put("x", ov.x.toDouble())
+        one.put("y", ov.y.toDouble())
+        ovArr.put(one)
+    }
+    o.put("overlays", ovArr)
     val arr = JSONArray()
     for (c in clips) {
         val one = JSONObject()
@@ -129,12 +151,30 @@ fun readProject(dir: File): Project? {
             val o = JSONObject(jsonFile.readText())
             name = o.optString("name", name)
             val mo = o.optJSONObject("music")
+            val overlays = ArrayList<Overlay>()
+            val oa = o.optJSONArray("overlays")
+            if (oa != null) {
+                for (i in 0 until oa.length()) {
+                    val one = oa.getJSONObject(i)
+                    overlays.add(
+                        Overlay(
+                            one.optString("id", UUID.randomUUID().toString()),
+                            one.optString("text", ""),
+                            one.optInt("color", -1),
+                            one.optDouble("size", 0.08).toFloat(),
+                            one.optDouble("x", 0.3).toFloat(),
+                            one.optDouble("y", 0.4).toFloat()
+                        )
+                    )
+                }
+            }
             settings = Settings(
                 canvas = o.optString("canvas", "16:9"),
                 musicFile = mo?.optString("file", "") ?: "",
                 musicName = mo?.optString("name", "") ?: "",
                 musicVolume = (mo?.optDouble("volume", 0.6) ?: 0.6).toFloat(),
-                muteOriginal = o.optBoolean("muteOriginal", false)
+                muteOriginal = o.optBoolean("muteOriginal", false),
+                overlays = overlays
             )
             val oldEdits = HashMap<String, ClipEdit>()
             val eo = o.optJSONObject("edits")
