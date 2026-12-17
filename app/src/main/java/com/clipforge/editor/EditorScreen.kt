@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -47,11 +50,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,6 +93,20 @@ val toolList = listOf(
 )
 
 val canvasOptions = listOf("16:9", "9:16", "1:1", "4:5", "4:3")
+
+val emojiList = listOf(
+    "😀", "😂", "😍", "😎", "🔥", "❤️", "⭐", "🎉",
+    "👍", "💯", "🌈", "🎵", "✨", "👑", "🌸", "🚀"
+)
+
+val textColors = listOf(
+    Color.White,
+    Color(0xFFFFEB3B),
+    Color(0xFFFF2D55),
+    Color(0xFF4CAF50),
+    Color(0xFF2196F3),
+    Color.Black
+)
 
 class Snap(val clips: List<Clip>, val settings: Settings)
 
@@ -172,6 +193,7 @@ fun ToolItem(emoji: String, name: String, active: Boolean, onClick: () -> Unit) 
 @Composable
 fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val projectDir: File? = files.firstOrNull()?.parentFile?.parentFile
     val key = (projectDir?.path ?: "none") + "#" + files.size
@@ -187,6 +209,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var selected by remember { mutableStateOf(0) }
     var activeTool by remember { mutableStateOf<String?>(null) }
     var exportOpen by remember { mutableStateOf(false) }
+    var selOv by remember { mutableStateOf<String?>(null) }
+    var liveOv by remember { mutableStateOf<Map<String, Pair<Float, Float>>>(emptyMap()) }
+    var newText by remember { mutableStateOf("") }
 
     val canvas = settings.canvas
     val sel = if (selected < clips.size) selected else maxOf(0, clips.size - 1)
@@ -330,6 +355,24 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
+    fun addOverlay(text: String, size: Float) {
+        val ov = Overlay(
+            UUID.randomUUID().toString(),
+            text,
+            Color.White.toArgb(),
+            size,
+            0.3f,
+            0.4f
+        )
+        commit(clips, settings.copy(overlays = settings.overlays + ov))
+        selOv = ov.id
+    }
+
+    fun updateOverlay(id: String, change: (Overlay) -> Overlay) {
+        val list = settings.overlays.map { if (it.id == id) change(it) else it }
+        commit(clips, settings.copy(overlays = list))
+    }
+
     val musicPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -346,7 +389,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun onTool(name: String) {
-        if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop" || name == "Music") {
+        if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop" ||
+            name == "Music" || name == "Text" || name == "Sticker"
+        ) {
             activeTool = if (activeTool == name) null else name
         } else if (name == "Rotate") {
             val c = cur
@@ -474,6 +519,57 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                             MediaThumb(curFile, 1080, Modifier.fillMaxSize(), ContentScale.Fit)
                         }
                     }
+                    for (ov in settings.overlays) {
+                        val live = liveOv[ov.id]
+                        val ox = live?.first ?: ov.x
+                        val oy = live?.second ?: ov.y
+                        val sizePx = ov.size * boxSize.height
+                        val isSel = selOv == ov.id
+                        Text(
+                            ov.text,
+                            color = Color(ov.color),
+                            fontSize = with(density) { sizePx.toSp() },
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .offset {
+                                    IntOffset(
+                                        (ox * boxSize.width).toInt(),
+                                        (oy * boxSize.height).toInt()
+                                    )
+                                }
+                                .then(
+                                    if (isSel) {
+                                        Modifier.border(1.dp, Color.White)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .clickable { selOv = ov.id }
+                                .pointerInput(ov.id, boxSize) {
+                                    detectDragGestures(
+                                        onDragEnd = {
+                                            val l = liveOv[ov.id]
+                                            if (l != null) {
+                                                val moved = settings.overlays.map {
+                                                    if (it.id == ov.id) it.copy(x = l.first, y = l.second) else it
+                                                }
+                                                liveOv = liveOv - ov.id
+                                                commit(clips, settings.copy(overlays = moved))
+                                                selOv = ov.id
+                                            }
+                                        }
+                                    ) { change, drag ->
+                                        change.consume()
+                                        if (boxSize.width > 0 && boxSize.height > 0) {
+                                            val base = liveOv[ov.id] ?: Pair(ov.x, ov.y)
+                                            val nx = (base.first + drag.x / boxSize.width).coerceIn(0f, 0.95f)
+                                            val ny = (base.second + drag.y / boxSize.height).coerceIn(0f, 0.95f)
+                                            liveOv = liveOv + (ov.id to Pair(nx, ny))
+                                        }
+                                    }
+                                }
+                        )
+                    }
                 }
             }
         }
@@ -531,6 +627,109 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
         if (exportOpen) {
             ExportPanel(exportItems, settings, if (hasMusic) musicFile else null)
+        }
+
+        if (activeTool == "Text" || activeTool == "Sticker") {
+            val chosen = settings.overlays.firstOrNull { it.id == selOv }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                if (activeTool == "Text") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = newText,
+                            onValueChange = { newText = it },
+                            label = { Text("Type your text") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        GradientButton("Add") {
+                            if (newText.isNotBlank()) {
+                                addOverlay(newText.trim(), 0.08f)
+                                newText = ""
+                            }
+                        }
+                    }
+                } else {
+                    Text("Tap an emoji to add it to the video.", color = Color.White, fontSize = 13.sp)
+                    Spacer(Modifier.height(6.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(emojiList) { e ->
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Theme.surface)
+                                    .clickable { addOverlay(e, 0.14f) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(e, fontSize = 26.sp)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                if (chosen != null) {
+                    var sz by remember(chosen.id, chosen.size) { mutableStateOf(chosen.size) }
+                    Text(
+                        "Selected: " + chosen.text + "   (drag it on the preview to move)",
+                        color = Color.White,
+                        fontSize = 13.sp
+                    )
+                    Slider(
+                        value = sz,
+                        onValueChange = { sz = it },
+                        valueRange = 0.03f..0.3f,
+                        onValueChangeFinished = {
+                            updateOverlay(chosen.id) { it.copy(size = sz) }
+                        },
+                        colors = SliderDefaults.colors(
+                            thumbColor = Theme.accent,
+                            activeTrackColor = Theme.accent
+                        )
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (activeTool == "Text") {
+                            for (col in textColors) {
+                                val argb = col.toArgb()
+                                Box(
+                                    Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(col)
+                                        .border(
+                                            if (chosen.color == argb) 3.dp else 1.dp,
+                                            if (chosen.color == argb) Theme.accent else Theme.sub,
+                                            CircleShape
+                                        )
+                                        .clickable {
+                                            updateOverlay(chosen.id) { it.copy(color = argb) }
+                                        }
+                                )
+                            }
+                        }
+                        Chip("Delete", false) {
+                            commit(
+                                clips,
+                                settings.copy(overlays = settings.overlays.filter { it.id != chosen.id })
+                            )
+                            selOv = null
+                        }
+                    }
+                } else {
+                    Text(
+                        "Tap an item on the preview to edit it, or drag it to move it.",
+                        color = Theme.sub,
+                        fontSize = 12.sp
+                    )
+                }
+            }
         }
 
         if (activeTool == "Music") {
@@ -815,6 +1014,20 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 Text(
                     "🎵 " + settings.musicName +
                         (if (settings.muteOriginal) "   (video sound off)" else ""),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Theme.surface2)
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                )
+            }
+            if (settings.overlays.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "🔤 " + settings.overlays.size + " text/sticker item(s) on the video",
                     color = Color.White,
                     fontSize = 11.sp,
                     modifier = Modifier
