@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -65,6 +67,7 @@ val toolList = listOf(
     "🔪" to "Split",
     "🗑️" to "Delete",
     "🔄" to "Rotate",
+    "📐" to "Canvas",
     "🔲" to "Crop",
     "🎵" to "Music",
     "🔤" to "Text",
@@ -73,9 +76,12 @@ val toolList = listOf(
     "🎨" to "Filter",
     "✨" to "Effects",
     "🔀" to "Transition",
-    "📐" to "Canvas",
     "🌄" to "Background"
 )
+
+val canvasOptions = listOf("16:9", "9:16", "1:1", "4:5", "4:3")
+
+class Snap(val clips: List<Clip>, val canvas: String)
 
 fun fmtTime(ms: Long): String {
     val s = ms / 1000
@@ -151,8 +157,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var clips by remember(key) {
         mutableStateOf(if (projectDir != null) loadClips(projectDir) else emptyList<Clip>())
     }
-    var undoStack by remember(key) { mutableStateOf<List<List<Clip>>>(emptyList()) }
-    var redoStack by remember(key) { mutableStateOf<List<List<Clip>>>(emptyList()) }
+    var canvas by remember(key) {
+        mutableStateOf(if (projectDir != null) loadCanvas(projectDir) else "16:9")
+    }
+    var undoStack by remember(key) { mutableStateOf<List<Snap>>(emptyList()) }
+    var redoStack by remember(key) { mutableStateOf<List<Snap>>(emptyList()) }
     var selected by remember { mutableStateOf(0) }
     var activeTool by remember { mutableStateOf<String?>(null) }
     var exportOpen by remember { mutableStateOf(false) }
@@ -231,11 +240,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         toast(name + ": coming in a later step")
     }
 
-    fun commit(newClips: List<Clip>) {
-        undoStack = undoStack + listOf(clips)
+    fun commit(newClips: List<Clip>, newCanvas: String = canvas) {
+        undoStack = undoStack + listOf(Snap(clips, canvas))
         redoStack = emptyList()
         clips = newClips
-        if (projectDir != null) saveClips(projectDir, newClips)
+        canvas = newCanvas
+        if (projectDir != null) saveState(projectDir, newClips, newCanvas)
     }
 
     fun doUndo() {
@@ -243,10 +253,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             toast("Nothing to undo")
         } else {
             val prev = undoStack.last()
-            redoStack = redoStack + listOf(clips)
+            redoStack = redoStack + listOf(Snap(clips, canvas))
             undoStack = undoStack.dropLast(1)
-            clips = prev
-            if (projectDir != null) saveClips(projectDir, prev)
+            clips = prev.clips
+            canvas = prev.canvas
+            if (projectDir != null) saveState(projectDir, prev.clips, prev.canvas)
         }
     }
 
@@ -255,15 +266,16 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             toast("Nothing to redo")
         } else {
             val next = redoStack.last()
-            undoStack = undoStack + listOf(clips)
+            undoStack = undoStack + listOf(Snap(clips, canvas))
             redoStack = redoStack.dropLast(1)
-            clips = next
-            if (projectDir != null) saveClips(projectDir, next)
+            clips = next.clips
+            canvas = next.canvas
+            if (projectDir != null) saveState(projectDir, next.clips, next.canvas)
         }
     }
 
     fun onTool(name: String) {
-        if (name == "Trim" || name == "Delete") {
+        if (name == "Trim" || name == "Delete" || name == "Canvas") {
             activeTool = if (activeTool == name) null else name
         } else if (name == "Rotate") {
             val c = cur
@@ -364,23 +376,31 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 val rel = rotScale(boxSize, contentSize, rot)
                 Box(
                     Modifier
-                        .fillMaxSize()
-                        .onSizeChanged { boxSize = it }
-                        .graphicsLayer(rotationZ = rot.toFloat(), scaleX = rel, scaleY = rel),
+                        .aspectRatio(canvasRatio(canvas))
+                        .clipToBounds()
+                        .background(Color(0xFF1A1A1A))
+                        .onSizeChanged { boxSize = it },
                     contentAlignment = Alignment.Center
                 ) {
-                    if (currentIsVideo) {
-                        AndroidView(
-                            factory = { ctx ->
-                                val v = LayoutInflater.from(ctx)
-                                    .inflate(R.layout.player_texture, null, false) as PlayerView
-                                v.player = exo
-                                v
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        MediaThumb(curFile, 1080, Modifier.fillMaxSize(), ContentScale.Fit)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer(rotationZ = rot.toFloat(), scaleX = rel, scaleY = rel),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (currentIsVideo) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    val v = LayoutInflater.from(ctx)
+                                        .inflate(R.layout.player_texture, null, false) as PlayerView
+                                    v.player = exo
+                                    v
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            MediaThumb(curFile, 1080, Modifier.fillMaxSize(), ContentScale.Fit)
+                        }
                     }
                 }
             }
@@ -438,7 +458,38 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
 
         if (exportOpen) {
-            ExportPanel(exportItems)
+            ExportPanel(exportItems, canvas)
+        }
+
+        if (activeTool == "Canvas") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    "Canvas (shape of the final video). Empty space is shown as black bars.",
+                    color = Color.White,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(canvasOptions) { opt ->
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(if (opt == canvas) Theme.accent else Theme.surface)
+                                .clickable {
+                                    if (opt != canvas) commit(clips, opt)
+                                }
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                        ) {
+                            Text(opt, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         }
 
         if (activeTool == "Delete") {
@@ -545,7 +596,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 .padding(vertical = 10.dp)
         ) {
             Text(
-                "Timeline  •  " + clips.size + " clip(s)",
+                "Timeline  •  " + clips.size + " clip(s)  •  canvas " + canvas,
                 color = Theme.sub,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
