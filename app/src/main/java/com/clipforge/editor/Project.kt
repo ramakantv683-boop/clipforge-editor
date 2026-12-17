@@ -25,7 +25,8 @@ class Project(
     val id: String,
     val name: String,
     val dir: File,
-    val clips: List<Clip>
+    val clips: List<Clip>,
+    val canvas: String = "16:9"
 ) {
     val clipNames: List<String>
         get() = clips.map { it.file }.distinct()
@@ -36,16 +37,42 @@ class Project(
     }
 }
 
+fun canvasRatio(c: String): Float {
+    val parts = c.split(":")
+    if (parts.size != 2) return 16f / 9f
+    val w = parts[0].toFloatOrNull() ?: return 16f / 9f
+    val h = parts[1].toFloatOrNull() ?: return 16f / 9f
+    if (w <= 0f || h <= 0f) return 16f / 9f
+    return w / h
+}
+
+fun canvasSize(canvas: String, shortSide: Int): Pair<Int, Int> {
+    val r = canvasRatio(canvas)
+    var w: Int
+    var h: Int
+    if (r >= 1f) {
+        h = shortSide
+        w = Math.round(shortSide * r)
+    } else {
+        w = shortSide
+        h = Math.round(shortSide / r)
+    }
+    if (w % 2 == 1) w += 1
+    if (h % 2 == 1) h += 1
+    return Pair(w, h)
+}
+
 fun projectsRoot(context: Context): File {
     val d = File(context.filesDir, "projects")
     d.mkdirs()
     return d
 }
 
-fun writeProject(dir: File, name: String, clips: List<Clip>) {
+fun writeProject(dir: File, name: String, clips: List<Clip>, canvas: String = "16:9") {
     val o = JSONObject()
-    o.put("version", 4)
+    o.put("version", 5)
     o.put("name", name)
+    o.put("canvas", canvas)
     val arr = JSONArray()
     for (c in clips) {
         val one = JSONObject()
@@ -68,6 +95,7 @@ fun readProject(dir: File): Project? {
     if (!dir.isDirectory) return null
     val jsonFile = File(dir, "project.json")
     var name = if (dir.name == "project1") "Project 1" else dir.name
+    var canvas = "16:9"
     val clips = ArrayList<Clip>()
     var migrated = false
     var broken = false
@@ -75,6 +103,7 @@ fun readProject(dir: File): Project? {
         try {
             val o = JSONObject(jsonFile.readText())
             name = o.optString("name", name)
+            canvas = o.optString("canvas", "16:9")
             val oldEdits = HashMap<String, ClipEdit>()
             val eo = o.optJSONObject("edits")
             if (eo != null) {
@@ -133,20 +162,24 @@ fun readProject(dir: File): Project? {
             valid.add(Clip(UUID.randomUUID().toString(), f.name, 0L, 0L, 0))
         }
         if (valid.isEmpty()) return null
-        writeProject(dir, name, valid)
+        writeProject(dir, name, valid, canvas)
     } else if (migrated) {
-        writeProject(dir, name, valid)
+        writeProject(dir, name, valid, canvas)
     }
-    return Project(dir.name, name, dir, valid)
+    return Project(dir.name, name, dir, valid, canvas)
 }
 
 fun loadClips(dir: File): List<Clip> {
     return readProject(dir)?.clips ?: emptyList()
 }
 
-fun saveClips(dir: File, clips: List<Clip>) {
+fun loadCanvas(dir: File): String {
+    return readProject(dir)?.canvas ?: "16:9"
+}
+
+fun saveState(dir: File, clips: List<Clip>, canvas: String) {
     val p = readProject(dir) ?: return
-    writeProject(dir, p.name, clips)
+    writeProject(dir, p.name, clips, canvas)
 }
 
 fun listProjects(context: Context): List<Project> {
@@ -161,8 +194,8 @@ fun createProject(context: Context): Project {
     File(dir, "media").mkdirs()
     val stamp = SimpleDateFormat("dd MMM HH:mm", Locale.getDefault()).format(Date())
     val name = "Project " + stamp
-    writeProject(dir, name, emptyList())
-    return Project(id, name, dir, emptyList())
+    writeProject(dir, name, emptyList(), "16:9")
+    return Project(id, name, dir, emptyList(), "16:9")
 }
 
 fun deleteProject(p: Project) {
@@ -190,5 +223,5 @@ fun addClip(p: Project, fileName: String) {
     if (p.clips.any { it.file == fileName }) return
     val list = ArrayList<Clip>(p.clips)
     list.add(Clip(UUID.randomUUID().toString(), fileName, 0L, 0L, 0))
-    writeProject(p.dir, p.name, list)
+    writeProject(p.dir, p.name, list, p.canvas)
 }
