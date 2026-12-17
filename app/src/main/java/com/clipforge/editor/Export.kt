@@ -32,6 +32,7 @@ import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -85,10 +86,18 @@ fun startExport(
     for (pair in clips) {
         val f = pair.first
         val t = pair.second
-        val fit: List<Effect> = listOf(
+        val effectList = ArrayList<Effect>()
+        if (t != null && t.rotation % 360 != 0) {
+            effectList.add(
+                ScaleAndRotateTransformation.Builder()
+                    .setRotationDegrees(-t.rotation.toFloat())
+                    .build()
+            )
+        }
+        effectList.add(
             Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
         )
-        val fx = Effects(emptyList(), fit)
+        val fx = Effects(emptyList(), effectList)
         if (isVideoFile(f)) {
             val clip = MediaItem.ClippingConfiguration.Builder()
             if (t != null) {
