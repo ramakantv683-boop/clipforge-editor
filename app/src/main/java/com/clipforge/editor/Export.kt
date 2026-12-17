@@ -28,8 +28,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
@@ -42,7 +45,31 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import java.io.File
+import java.nio.ByteBuffer
 import kotlinx.coroutines.delay
+
+@androidx.annotation.OptIn(UnstableApi::class)
+class VolumeProcessor(private val gain: Float) : BaseAudioProcessor() {
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
+            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        }
+        return inputAudioFormat
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val size = inputBuffer.remaining()
+        val out = replaceOutputBuffer(size)
+        while (inputBuffer.remaining() >= 2) {
+            val s = inputBuffer.short.toInt()
+            var v = (s * gain).toInt()
+            if (v > 32767) v = 32767
+            if (v < -32768) v = -32768
+            out.putShort(v.toShort())
+        }
+        out.flip()
+    }
+}
 
 fun saveVideoToGallery(context: Context, src: File): String {
     if (Build.VERSION.SDK_INT < 29) {
@@ -74,7 +101,8 @@ fun saveVideoToGallery(context: Context, src: File): String {
 fun startExport(
     context: Context,
     clips: List<Pair<File, ClipEdit?>>,
-    canvas: String,
+    settings: Settings,
+    musicFile: File?,
     shortSide: Int,
     onDone: (String) -> Unit
 ): Transformer? {
@@ -82,7 +110,7 @@ fun startExport(
         onDone("Nothing to export. Add a clip first.")
         return null
     }
-    val size = canvasSize(canvas, shortSide)
+    val size = canvasSize(settings.canvas, shortSide)
     val width = size.first
     val height = size.second
     val items = ArrayList<EditedMediaItem>()
@@ -114,7 +142,9 @@ fun startExport(
                 .setUri(Uri.fromFile(f))
                 .setClippingConfiguration(clip.build())
                 .build()
-            items.add(EditedMediaItem.Builder(mi).setEffects(fx).build())
+            val b = EditedMediaItem.Builder(mi).setEffects(fx)
+            if (settings.muteOriginal) b.setRemoveAudio(true)
+            items.add(b.build())
         } else {
             val mi = MediaItem.fromUri(Uri.fromFile(f))
             items.add(
@@ -129,7 +159,22 @@ fun startExport(
 
     val sb = EditedMediaItemSequence.Builder()
     for (i in items) sb.addItem(i)
-    val composition = Composition.Builder(sb.build()).build()
+    val videoSeq = sb.build()
+
+    val composition = if (musicFile != null && musicFile.exists()) {
+        val mi = MediaItem.fromUri(Uri.fromFile(musicFile))
+        val audioFx = Effects(listOf<AudioProcessor>(VolumeProcessor(settings.musicVolume)), emptyList())
+        val ai = EditedMediaItem.Builder(mi)
+            .setRemoveVideo(true)
+            .setEffects(audioFx)
+            .build()
+        val ab = EditedMediaItemSequence.Builder()
+        ab.addItem(ai)
+        ab.setIsLooping(true)
+        Composition.Builder(videoSeq, ab.build()).build()
+    } else {
+        Composition.Builder(videoSeq).build()
+    }
 
     val out = File(context.cacheDir, "export_" + System.currentTimeMillis() + ".mp4")
 
@@ -162,7 +207,7 @@ fun startExport(
 }
 
 @Composable
-fun ExportPanel(clips: List<Pair<File, ClipEdit?>>, canvas: String) {
+fun ExportPanel(clips: List<Pair<File, ClipEdit?>>, settings: Settings, musicFile: File?) {
     val context = LocalContext.current
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0) }
@@ -189,7 +234,7 @@ fun ExportPanel(clips: List<Pair<File, ClipEdit?>>, canvas: String) {
         message = ""
         progress = 0
         exporting = true
-        val t = startExport(context, clips, canvas, h) { msg ->
+        val t = startExport(context, clips, settings, musicFile, h) { msg ->
             exporting = false
             job = null
             message = msg
@@ -208,7 +253,9 @@ fun ExportPanel(clips: List<Pair<File, ClipEdit?>>, canvas: String) {
             .padding(16.dp)
     ) {
         Text(
-            "Export video, shape " + canvas + " (each photo is shown for 3 seconds)",
+            "Export video, shape " + settings.canvas +
+                (if (musicFile != null) ", with music" else "") +
+                " (each photo is shown for 3 seconds)",
             color = Color.White,
             fontSize = 13.sp
         )
