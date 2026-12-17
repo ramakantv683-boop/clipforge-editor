@@ -1,6 +1,8 @@
 package com.clipforge.editor
 
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.view.LayoutInflater
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,15 +41,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import java.io.File
@@ -58,8 +64,8 @@ val toolList = listOf(
     "✂️" to "Trim",
     "🔪" to "Split",
     "🗑️" to "Delete",
-    "🔲" to "Crop",
     "🔄" to "Rotate",
+    "🔲" to "Crop",
     "🎵" to "Music",
     "🔤" to "Text",
     "😀" to "Sticker",
@@ -74,6 +80,30 @@ val toolList = listOf(
 fun fmtTime(ms: Long): String {
     val s = ms / 1000
     return String.format("%02d:%02d", s / 60, s % 60)
+}
+
+fun photoDims(f: File?): IntSize {
+    if (f == null || isVideoFile(f)) return IntSize.Zero
+    return try {
+        val o = BitmapFactory.Options()
+        o.inJustDecodeBounds = true
+        BitmapFactory.decodeFile(f.absolutePath, o)
+        IntSize(o.outWidth, o.outHeight)
+    } catch (e: Exception) {
+        IntSize.Zero
+    }
+}
+
+fun rotScale(box: IntSize, c: IntSize, rot: Int): Float {
+    if (rot % 180 == 0) return 1f
+    if (box.width == 0 || box.height == 0 || c.width == 0 || c.height == 0) return 1f
+    val bw = box.width.toFloat()
+    val bh = box.height.toFloat()
+    val cw = c.width.toFloat()
+    val ch = c.height.toFloat()
+    val normal = minOf(bw / cw, bh / ch)
+    val rotated = minOf(bw / ch, bh / cw)
+    return rotated / normal
 }
 
 @Composable
@@ -137,6 +167,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var isPlaying by remember { mutableStateOf(false) }
     var pos by remember { mutableStateOf(0L) }
     var dur by remember { mutableStateOf(0L) }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    var vidSize by remember { mutableStateOf(IntSize.Zero) }
+    val photoSize = remember(curFile?.path) { photoDims(curFile) }
 
     val curState = rememberUpdatedState(cur)
 
@@ -144,6 +177,15 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                val swap = videoSize.unappliedRotationDegrees % 180 == 90
+                vidSize = if (swap) {
+                    IntSize(videoSize.height, videoSize.width)
+                } else {
+                    IntSize(videoSize.width, videoSize.height)
+                }
             }
         }
         exo.addListener(listener)
@@ -223,6 +265,16 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     fun onTool(name: String) {
         if (name == "Trim" || name == "Delete") {
             activeTool = if (activeTool == name) null else name
+        } else if (name == "Rotate") {
+            val c = cur
+            if (c == null) {
+                toast("Select a clip first")
+            } else {
+                val newRot = (c.rotation + 90) % 360
+                val rotated = Clip(c.id, c.file, c.startMs, c.endMs, newRot)
+                commit(clips.map { if (it.id == c.id) rotated else it })
+                toast("Rotated to " + newRot + " degrees")
+            }
         } else if (name == "Split") {
             val c = cur
             if (c == null || !currentIsVideo) {
@@ -237,8 +289,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     val list = ArrayList<Clip>(clips)
                     val idx = list.indexOfFirst { it.id == c.id }
                     if (idx >= 0) {
-                        list[idx] = Clip(c.id, c.file, c.startMs, at)
-                        list.add(idx + 1, Clip(UUID.randomUUID().toString(), c.file, at, c.endMs))
+                        list[idx] = Clip(c.id, c.file, c.startMs, at, c.rotation)
+                        list.add(
+                            idx + 1,
+                            Clip(UUID.randomUUID().toString(), c.file, at, c.endMs, c.rotation)
+                        )
                         commit(list)
                         toast("Split at " + fmtTime(at))
                     }
@@ -255,7 +310,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         clips.map { c ->
             Pair(
                 File(mediaFolder, c.file),
-                if (c.startMs > 0 || c.endMs > 0) ClipEdit(c.startMs, c.endMs) else null
+                if (c.startMs > 0 || c.endMs > 0 || c.rotation != 0) {
+                    ClipEdit(c.startMs, c.endMs, c.rotation)
+                } else {
+                    null
+                }
             )
         }
     }
@@ -299,18 +358,31 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         ) {
             if (curFile == null) {
                 Text("No media yet", color = Theme.sub, textAlign = TextAlign.Center)
-            } else if (currentIsVideo) {
-                AndroidView(
-                    factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            this.player = exo
-                            useController = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
             } else {
-                MediaThumb(curFile, 1080, Modifier.fillMaxSize(), ContentScale.Fit)
+                val rot = cur?.rotation ?: 0
+                val contentSize = if (currentIsVideo) vidSize else photoSize
+                val rel = rotScale(boxSize, contentSize, rot)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { boxSize = it }
+                        .graphicsLayer(rotationZ = rot.toFloat(), scaleX = rel, scaleY = rel),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (currentIsVideo) {
+                        AndroidView(
+                            factory = { ctx ->
+                                val v = LayoutInflater.from(ctx)
+                                    .inflate(R.layout.player_texture, null, false) as PlayerView
+                                v.player = exo
+                                v
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        MediaThumb(curFile, 1080, Modifier.fillMaxSize(), ContentScale.Fit)
+                    }
+                }
             }
         }
 
@@ -443,7 +515,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                                 cur.id,
                                 cur.file,
                                 if (full) 0L else s,
-                                if (full) 0L else e
+                                if (full) 0L else e,
+                                cur.rotation
                             )
                             commit(clips.map { if (it.id == cur.id) newClip else it })
                             exo.seekTo(s)
@@ -454,7 +527,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                         )
                     )
                     GradientButton("Reset") {
-                        val reset = Clip(cur.id, cur.file, 0L, 0L)
+                        val reset = Clip(cur.id, cur.file, 0L, 0L, cur.rotation)
                         commit(clips.map { if (it.id == cur.id) reset else it })
                         range = 0f..1f
                         exo.seekTo(0)
@@ -511,6 +584,17 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                                 "✂️",
                                 fontSize = 12.sp,
                                 modifier = Modifier.align(Alignment.BottomEnd)
+                            )
+                        }
+                        if (c.rotation != 0) {
+                            Text(
+                                "↻" + c.rotation,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .background(Color(0x99000000))
+                                    .padding(horizontal = 3.dp)
                             )
                         }
                     }
