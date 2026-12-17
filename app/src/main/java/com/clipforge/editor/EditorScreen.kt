@@ -4,6 +4,8 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.LayoutInflater
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,7 +63,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 val toolList = listOf(
     "✂️" to "Trim",
@@ -81,7 +87,7 @@ val toolList = listOf(
 
 val canvasOptions = listOf("16:9", "9:16", "1:1", "4:5", "4:3")
 
-class Snap(val clips: List<Clip>, val canvas: String)
+class Snap(val clips: List<Clip>, val settings: Settings)
 
 fun fmtTime(ms: Long): String {
     val s = ms / 1000
@@ -166,14 +172,15 @@ fun ToolItem(emoji: String, name: String, active: Boolean, onClick: () -> Unit) 
 @Composable
 fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val projectDir: File? = files.firstOrNull()?.parentFile?.parentFile
     val key = (projectDir?.path ?: "none") + "#" + files.size
 
     var clips by remember(key) {
         mutableStateOf(if (projectDir != null) loadClips(projectDir) else emptyList<Clip>())
     }
-    var canvas by remember(key) {
-        mutableStateOf(if (projectDir != null) loadCanvas(projectDir) else "16:9")
+    var settings by remember(key) {
+        mutableStateOf(if (projectDir != null) loadSettings(projectDir) else Settings())
     }
     var undoStack by remember(key) { mutableStateOf<List<Snap>>(emptyList()) }
     var redoStack by remember(key) { mutableStateOf<List<Snap>>(emptyList()) }
@@ -181,13 +188,21 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var activeTool by remember { mutableStateOf<String?>(null) }
     var exportOpen by remember { mutableStateOf(false) }
 
+    val canvas = settings.canvas
     val sel = if (selected < clips.size) selected else maxOf(0, clips.size - 1)
     val cur: Clip? = clips.getOrNull(sel)
     val mediaFolder: File? = if (projectDir != null) File(projectDir, "media") else null
     val curFile: File? = if (cur != null && mediaFolder != null) File(mediaFolder, cur.file) else null
     val currentIsVideo = curFile != null && isVideoFile(curFile)
+    val musicFile: File? = if (projectDir != null && settings.musicFile.isNotEmpty()) {
+        File(File(projectDir, "audio"), settings.musicFile)
+    } else {
+        null
+    }
+    val hasMusic = musicFile != null && musicFile.exists()
 
     val exo = remember { ExoPlayer.Builder(context).build() }
+    val musicPlayer = remember { ExoPlayer.Builder(context).build() }
     var isPlaying by remember { mutableStateOf(false) }
     var pos by remember { mutableStateOf(0L) }
     var dur by remember { mutableStateOf(0L) }
@@ -216,6 +231,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         onDispose {
             exo.removeListener(listener)
             exo.release()
+            musicPlayer.release()
         }
     }
 
@@ -228,6 +244,31 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         } else {
             exo.stop()
             exo.clearMediaItems()
+        }
+    }
+
+    LaunchedEffect(musicFile?.path, hasMusic) {
+        if (hasMusic && musicFile != null) {
+            musicPlayer.setMediaItem(MediaItem.fromUri(Uri.fromFile(musicFile)))
+            musicPlayer.repeatMode = Player.REPEAT_MODE_ALL
+            musicPlayer.prepare()
+            musicPlayer.playWhenReady = false
+        } else {
+            musicPlayer.stop()
+            musicPlayer.clearMediaItems()
+        }
+    }
+
+    LaunchedEffect(settings.musicVolume, settings.muteOriginal) {
+        musicPlayer.volume = settings.musicVolume
+        exo.volume = if (settings.muteOriginal) 0f else 1f
+    }
+
+    LaunchedEffect(isPlaying, hasMusic) {
+        if (isPlaying && hasMusic) {
+            musicPlayer.play()
+        } else {
+            musicPlayer.pause()
         }
     }
 
@@ -255,12 +296,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         toast(name + ": coming in a later step")
     }
 
-    fun commit(newClips: List<Clip>, newCanvas: String = canvas) {
-        undoStack = undoStack + listOf(Snap(clips, canvas))
+    fun commit(newClips: List<Clip>, newSettings: Settings = settings) {
+        undoStack = undoStack + listOf(Snap(clips, settings))
         redoStack = emptyList()
         clips = newClips
-        canvas = newCanvas
-        if (projectDir != null) saveState(projectDir, newClips, newCanvas)
+        settings = newSettings
+        if (projectDir != null) saveSettings(projectDir, newClips, newSettings)
     }
 
     fun doUndo() {
@@ -268,11 +309,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             toast("Nothing to undo")
         } else {
             val prev = undoStack.last()
-            redoStack = redoStack + listOf(Snap(clips, canvas))
+            redoStack = redoStack + listOf(Snap(clips, settings))
             undoStack = undoStack.dropLast(1)
             clips = prev.clips
-            canvas = prev.canvas
-            if (projectDir != null) saveState(projectDir, prev.clips, prev.canvas)
+            settings = prev.settings
+            if (projectDir != null) saveSettings(projectDir, prev.clips, prev.settings)
         }
     }
 
@@ -281,16 +322,31 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             toast("Nothing to redo")
         } else {
             val next = redoStack.last()
-            undoStack = undoStack + listOf(Snap(clips, canvas))
+            undoStack = undoStack + listOf(Snap(clips, settings))
             redoStack = redoStack.dropLast(1)
             clips = next.clips
-            canvas = next.canvas
-            if (projectDir != null) saveState(projectDir, next.clips, next.canvas)
+            settings = next.settings
+            if (projectDir != null) saveSettings(projectDir, next.clips, next.settings)
+        }
+    }
+
+    val musicPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null && projectDir != null) {
+            scope.launch {
+                val res = withContext(Dispatchers.IO) { copyAudio(context, projectDir, uri) }
+                if (res == null) {
+                    toast("Could not add this audio file")
+                } else {
+                    commit(clips, settings.copy(musicFile = res.first, musicName = res.second))
+                }
+            }
         }
     }
 
     fun onTool(name: String) {
-        if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop") {
+        if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop" || name == "Music") {
             activeTool = if (activeTool == name) null else name
         } else if (name == "Rotate") {
             val c = cur
@@ -474,7 +530,55 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
 
         if (exportOpen) {
-            ExportPanel(exportItems, canvas)
+            ExportPanel(exportItems, settings, if (hasMusic) musicFile else null)
+        }
+
+        if (activeTool == "Music") {
+            var vol by remember(settings.musicVolume) { mutableStateOf(settings.musicVolume) }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                if (!hasMusic) {
+                    Text(
+                        "Add one background song for the whole video. It repeats if it is shorter than the video.",
+                        color = Color.White,
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    GradientButton("Add music from phone") { musicPicker.launch("audio/*") }
+                } else {
+                    Text("Music: " + settings.musicName, color = Color.White, fontSize = 13.sp)
+                    Text("Volume " + (vol * 100).toInt() + "%", color = Theme.sub, fontSize = 12.sp)
+                    Slider(
+                        value = vol,
+                        onValueChange = {
+                            vol = it
+                            musicPlayer.volume = it
+                        },
+                        onValueChangeFinished = {
+                            commit(clips, settings.copy(musicVolume = vol))
+                        },
+                        colors = SliderDefaults.colors(
+                            thumbColor = Theme.accent,
+                            activeTrackColor = Theme.accent
+                        )
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Chip(
+                            if (settings.muteOriginal) "Video sound: OFF" else "Video sound: ON",
+                            settings.muteOriginal
+                        ) {
+                            commit(clips, settings.copy(muteOriginal = !settings.muteOriginal))
+                        }
+                        Chip("Remove music", false) {
+                            commit(clips, settings.copy(musicFile = "", musicName = ""))
+                        }
+                    }
+                }
+            }
         }
 
         if (activeTool == "Crop") {
@@ -528,7 +632,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(canvasOptions) { opt ->
                         Chip(opt, opt == canvas) {
-                            if (opt != canvas) commit(clips, opt)
+                            if (opt != canvas) commit(clips, settings.copy(canvas = opt))
                         }
                     }
                 }
@@ -705,6 +809,21 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                         Text("+", color = Color.White, fontSize = 24.sp)
                     }
                 }
+            }
+            if (hasMusic) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "🎵 " + settings.musicName +
+                        (if (settings.muteOriginal) "   (video sound off)" else ""),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Theme.surface2)
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                )
             }
         }
 
