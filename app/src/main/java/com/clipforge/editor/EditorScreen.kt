@@ -595,14 +595,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 val fillMode = cur?.fill == true
                 val contentSize = if (currentIsVideo) vidSize else photoSize
                 val rel = previewScale(boxSize, contentSize, rot, fillMode)
-                val photoMatrix = if (currentIsVideo) null else filterMatrix(filterName)
-                val photoFilter: androidx.compose.ui.graphics.ColorFilter? = if (photoMatrix != null) {
-                    androidx.compose.ui.graphics.ColorFilter.colorMatrix(
-                        androidx.compose.ui.graphics.ColorMatrix(photoMatrix)
-                    )
-                } else {
-                    null
-                }
+                val photoMatrix: FloatArray? = if (currentIsVideo) null else filterMatrix(filterName)
                 Box(
                     Modifier
                         .aspectRatio(canvasRatio(canvas))
@@ -614,12 +607,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .graphicsLayer {
-                                rotationZ = rot.toFloat()
-                                scaleX = rel
-                                scaleY = rel
-                                colorFilter = photoFilter
-                            },
+                            .graphicsLayer(rotationZ = rot.toFloat(), scaleX = rel, scaleY = rel)
+                            .photoColorFilter(photoMatrix),
                         contentAlignment = Alignment.Center
                     ) {
                         if (currentIsVideo) {
