@@ -74,14 +74,17 @@ fun saveVideoToGallery(context: Context, src: File): String {
 fun startExport(
     context: Context,
     clips: List<Pair<File, ClipEdit?>>,
-    height: Int,
+    canvas: String,
+    shortSide: Int,
     onDone: (String) -> Unit
 ): Transformer? {
     if (clips.isEmpty()) {
         onDone("Nothing to export. Add a clip first.")
         return null
     }
-    val width = height * 16 / 9
+    val size = canvasSize(canvas, shortSide)
+    val width = size.first
+    val height = size.second
     val items = ArrayList<EditedMediaItem>()
     for (pair in clips) {
         val f = pair.first
@@ -156,7 +159,7 @@ fun startExport(
 }
 
 @Composable
-fun ExportPanel(clips: List<Pair<File, ClipEdit?>>) {
+fun ExportPanel(clips: List<Pair<File, ClipEdit?>>, canvas: String) {
     val context = LocalContext.current
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0) }
@@ -183,7 +186,7 @@ fun ExportPanel(clips: List<Pair<File, ClipEdit?>>) {
         message = ""
         progress = 0
         exporting = true
-        val t = startExport(context, clips, h) { msg ->
+        val t = startExport(context, clips, canvas, h) { msg ->
             exporting = false
             job = null
             message = msg
@@ -202,7 +205,7 @@ fun ExportPanel(clips: List<Pair<File, ClipEdit?>>) {
             .padding(16.dp)
     ) {
         Text(
-            "Export video (each photo is shown for 3 seconds)",
+            "Export video, shape " + canvas + " (each photo is shown for 3 seconds)",
             color = Color.White,
             fontSize = 13.sp
         )
