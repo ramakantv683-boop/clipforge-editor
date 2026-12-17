@@ -2,6 +2,8 @@ package com.clipforge.editor
 
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -38,9 +40,14 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.Brightness
+import androidx.media3.effect.Contrast
+import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.RgbAdjustment
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.TextureOverlay
@@ -80,6 +87,39 @@ class VolumeProcessor(private val gain: Float) : BaseAudioProcessor() {
     }
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
+fun filterEffects(name: String): List<Effect> {
+    val list = ArrayList<Effect>()
+    when (name) {
+        "bw" -> {
+            list.add(HslAdjustment.Builder().adjustSaturation(-100f).build())
+        }
+        "sepia" -> {
+            list.add(HslAdjustment.Builder().adjustSaturation(-60f).build())
+            list.add(RgbAdjustment.Builder().setRedScale(1.15f).setBlueScale(0.8f).build())
+        }
+        "warm" -> {
+            list.add(RgbAdjustment.Builder().setRedScale(1.12f).setBlueScale(0.88f).build())
+        }
+        "cool" -> {
+            list.add(RgbAdjustment.Builder().setRedScale(0.88f).setBlueScale(1.12f).build())
+        }
+        "vivid" -> {
+            list.add(HslAdjustment.Builder().adjustSaturation(40f).build())
+            list.add(Contrast(0.1f))
+        }
+        "fade" -> {
+            list.add(Contrast(-0.15f))
+            list.add(Brightness(0.08f))
+        }
+        "drama" -> {
+            list.add(Contrast(0.3f))
+            list.add(HslAdjustment.Builder().adjustSaturation(-20f).build())
+        }
+    }
+    return list
+}
+
 fun saveVideoToGallery(context: Context, src: File): String {
     if (Build.VERSION.SDK_INT < 29) {
         return "Saving to gallery needs Android 10 or newer."
@@ -112,6 +152,7 @@ fun startExport(
     clips: List<Pair<File, ClipEdit?>>,
     settings: Settings,
     musicFile: File?,
+    overlayDir: File?,
     shortSide: Int,
     onDone: (String) -> Unit
 ): Transformer? {
@@ -133,6 +174,9 @@ fun startExport(
                     .setRotationDegrees(-t.rotation.toFloat())
                     .build()
             )
+        }
+        if (t != null && t.filter.isNotEmpty()) {
+            effectList.addAll(filterEffects(t.filter))
         }
         val layout = if (t != null && t.fill) {
             Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
@@ -187,16 +231,34 @@ fun startExport(
 
     val overlayList = ArrayList<TextureOverlay>()
     for (ov in settings.overlays) {
-        if (ov.text.isEmpty()) continue
-        val sp = SpannableString(ov.text)
-        val px = Math.max(8, (ov.size * height).toInt())
-        sp.setSpan(AbsoluteSizeSpan(px, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        sp.setSpan(ForegroundColorSpan(ov.color), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         val os = OverlaySettings.Builder()
             .setOverlayFrameAnchor(-1f, 1f)
             .setBackgroundFrameAnchor(ov.x * 2f - 1f, 1f - ov.y * 2f)
             .build()
-        overlayList.add(TextOverlay.createStaticTextOverlay(sp, os))
+        if (ov.image.isEmpty()) {
+            if (ov.text.isEmpty()) continue
+            val sp = SpannableString(ov.text)
+            val px = Math.max(8, (ov.size * height).toInt())
+            sp.setSpan(AbsoluteSizeSpan(px, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sp.setSpan(ForegroundColorSpan(ov.color), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            overlayList.add(TextOverlay.createStaticTextOverlay(sp, os))
+        } else if (overlayDir != null) {
+            val f = File(overlayDir, ov.image)
+            if (!f.exists()) continue
+            val targetW = Math.max(16, (ov.size * width).toInt())
+            val bounds = BitmapFactory.Options()
+            bounds.inJustDecodeBounds = true
+            BitmapFactory.decodeFile(f.absolutePath, bounds)
+            if (bounds.outWidth <= 0) continue
+            var sample = 1
+            while (bounds.outWidth / sample > targetW * 2) sample *= 2
+            val o2 = BitmapFactory.Options()
+            o2.inSampleSize = sample
+            val raw = BitmapFactory.decodeFile(f.absolutePath, o2) ?: continue
+            val targetH = Math.max(16, (raw.height.toFloat() * targetW / raw.width).toInt())
+            val scaled = Bitmap.createScaledBitmap(raw, targetW, targetH, true)
+            overlayList.add(BitmapOverlay.createStaticBitmapOverlay(scaled, os))
+        }
     }
     if (overlayList.isNotEmpty()) {
         val overlayEffect: Effect = OverlayEffect(ImmutableList.copyOf(overlayList))
@@ -235,7 +297,12 @@ fun startExport(
 }
 
 @Composable
-fun ExportPanel(clips: List<Pair<File, ClipEdit?>>, settings: Settings, musicFile: File?) {
+fun ExportPanel(
+    clips: List<Pair<File, ClipEdit?>>,
+    settings: Settings,
+    musicFile: File?,
+    overlayDir: File?
+) {
     val context = LocalContext.current
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0) }
@@ -262,7 +329,7 @@ fun ExportPanel(clips: List<Pair<File, ClipEdit?>>, settings: Settings, musicFil
         message = ""
         progress = 0
         exporting = true
-        val t = startExport(context, clips, settings, musicFile, h) { msg ->
+        val t = startExport(context, clips, settings, musicFile, overlayDir, h) { msg ->
             exporting = false
             job = null
             message = msg
@@ -283,7 +350,7 @@ fun ExportPanel(clips: List<Pair<File, ClipEdit?>>, settings: Settings, musicFil
         Text(
             "Export video, shape " + settings.canvas +
                 (if (musicFile != null) ", with music" else "") +
-                (if (settings.overlays.isNotEmpty()) ", with text/stickers" else "") +
+                (if (settings.overlays.isNotEmpty()) ", with text/stickers/photos" else "") +
                 " (each photo is shown for 3 seconds)",
             color = Color.White,
             fontSize = 13.sp
