@@ -2,6 +2,7 @@ package com.clipforge.editor
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import java.io.File
 import java.text.SimpleDateFormat
@@ -27,13 +28,24 @@ data class Clip(
     val fill: Boolean = false
 )
 
+data class Settings(
+    val canvas: String = "16:9",
+    val musicFile: String = "",
+    val musicName: String = "",
+    val musicVolume: Float = 0.6f,
+    val muteOriginal: Boolean = false
+)
+
 class Project(
     val id: String,
     val name: String,
     val dir: File,
     val clips: List<Clip>,
-    val canvas: String = "16:9"
+    val settings: Settings = Settings()
 ) {
+    val canvas: String
+        get() = settings.canvas
+
     val clipNames: List<String>
         get() = clips.map { it.file }.distinct()
 
@@ -74,11 +86,17 @@ fun projectsRoot(context: Context): File {
     return d
 }
 
-fun writeProject(dir: File, name: String, clips: List<Clip>, canvas: String = "16:9") {
+fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings = Settings()) {
     val o = JSONObject()
-    o.put("version", 6)
+    o.put("version", 7)
     o.put("name", name)
-    o.put("canvas", canvas)
+    o.put("canvas", settings.canvas)
+    o.put("muteOriginal", settings.muteOriginal)
+    val m = JSONObject()
+    m.put("file", settings.musicFile)
+    m.put("name", settings.musicName)
+    m.put("volume", settings.musicVolume.toDouble())
+    o.put("music", m)
     val arr = JSONArray()
     for (c in clips) {
         val one = JSONObject()
@@ -102,7 +120,7 @@ fun readProject(dir: File): Project? {
     if (!dir.isDirectory) return null
     val jsonFile = File(dir, "project.json")
     var name = if (dir.name == "project1") "Project 1" else dir.name
-    var canvas = "16:9"
+    var settings = Settings()
     val clips = ArrayList<Clip>()
     var migrated = false
     var broken = false
@@ -110,7 +128,14 @@ fun readProject(dir: File): Project? {
         try {
             val o = JSONObject(jsonFile.readText())
             name = o.optString("name", name)
-            canvas = o.optString("canvas", "16:9")
+            val mo = o.optJSONObject("music")
+            settings = Settings(
+                canvas = o.optString("canvas", "16:9"),
+                musicFile = mo?.optString("file", "") ?: "",
+                musicName = mo?.optString("name", "") ?: "",
+                musicVolume = (mo?.optDouble("volume", 0.6) ?: 0.6).toFloat(),
+                muteOriginal = o.optBoolean("muteOriginal", false)
+            )
             val oldEdits = HashMap<String, ClipEdit>()
             val eo = o.optJSONObject("edits")
             if (eo != null) {
@@ -171,24 +196,24 @@ fun readProject(dir: File): Project? {
             valid.add(Clip(UUID.randomUUID().toString(), f.name, 0L, 0L, 0, false))
         }
         if (valid.isEmpty()) return null
-        writeProject(dir, name, valid, canvas)
+        writeProject(dir, name, valid, settings)
     } else if (migrated) {
-        writeProject(dir, name, valid, canvas)
+        writeProject(dir, name, valid, settings)
     }
-    return Project(dir.name, name, dir, valid, canvas)
+    return Project(dir.name, name, dir, valid, settings)
 }
 
 fun loadClips(dir: File): List<Clip> {
     return readProject(dir)?.clips ?: emptyList()
 }
 
-fun loadCanvas(dir: File): String {
-    return readProject(dir)?.canvas ?: "16:9"
+fun loadSettings(dir: File): Settings {
+    return readProject(dir)?.settings ?: Settings()
 }
 
-fun saveState(dir: File, clips: List<Clip>, canvas: String) {
+fun saveSettings(dir: File, clips: List<Clip>, settings: Settings) {
     val p = readProject(dir) ?: return
-    writeProject(dir, p.name, clips, canvas)
+    writeProject(dir, p.name, clips, settings)
 }
 
 fun listProjects(context: Context): List<Project> {
@@ -203,8 +228,8 @@ fun createProject(context: Context): Project {
     File(dir, "media").mkdirs()
     val stamp = SimpleDateFormat("dd MMM HH:mm", Locale.getDefault()).format(Date())
     val name = "Project " + stamp
-    writeProject(dir, name, emptyList(), "16:9")
-    return Project(id, name, dir, emptyList(), "16:9")
+    writeProject(dir, name, emptyList(), Settings())
+    return Project(id, name, dir, emptyList(), Settings())
 }
 
 fun deleteProject(p: Project) {
@@ -228,9 +253,32 @@ fun copyToProject(context: Context, p: Project, uri: Uri): File? {
     }
 }
 
+fun copyAudio(context: Context, projectDir: File, uri: Uri): Pair<String, String>? {
+    return try {
+        val resolver = context.contentResolver
+        val mime = resolver.getType(uri)
+        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "m4a"
+        var display = "Music"
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                display = c.getString(0) ?: display
+            }
+        }
+        val dir = File(projectDir, "audio")
+        dir.mkdirs()
+        val out = File(dir, UUID.randomUUID().toString() + "." + ext)
+        resolver.openInputStream(uri)?.use { input ->
+            out.outputStream().use { output -> input.copyTo(output) }
+        }
+        if (out.exists() && out.length() > 0) Pair(out.name, display) else null
+    } catch (e: Exception) {
+        null
+    }
+}
+
 fun addClip(p: Project, fileName: String) {
     if (p.clips.any { it.file == fileName }) return
     val list = ArrayList<Clip>(p.clips)
     list.add(Clip(UUID.randomUUID().toString(), fileName, 0L, 0L, 0, false))
-    writeProject(p.dir, p.name, list, p.canvas)
+    writeProject(p.dir, p.name, list, p.settings)
 }
