@@ -571,6 +571,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
     }
+    val photoForExport: Pair<File, ClipEdit?>? = if (cur != null && curFile != null && !currentIsVideo) {
+        exportItems.getOrNull(sel)
+    } else {
+        null
+    }
 
     Column(
         Modifier
@@ -771,7 +776,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
 
         if (exportOpen) {
-            ExportPanel(exportItems, settings, if (hasMusic) musicFile else null, overlayDir)
+            ExportPanel(exportItems, settings, if (hasMusic) musicFile else null, overlayDir, photoForExport)
         }
 
         if (activeTool == "Effects") {
