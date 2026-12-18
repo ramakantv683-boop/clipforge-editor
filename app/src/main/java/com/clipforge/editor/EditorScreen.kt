@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,8 +28,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
@@ -45,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +61,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -230,6 +235,29 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
+fun TabIcon(symbol: String, selected: Boolean, gradient: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) Theme.surface else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (gradient) {
+            Text(
+                symbol,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                style = TextStyle(brush = Theme.gradient)
+            )
+        } else {
+            Text(symbol, fontSize = 20.sp, color = Color.White)
+        }
+    }
+}
+
+@Composable
 fun ToolItem(emoji: String, name: String, active: Boolean, onClick: () -> Unit) {
     Column(
         Modifier
@@ -274,6 +302,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var selOv by remember { mutableStateOf<String?>(null) }
     var liveOv by remember { mutableStateOf<Map<String, Pair<Float, Float>>>(emptyMap()) }
     var newText by remember { mutableStateOf("") }
+    var textTab by remember { mutableStateOf("text") }
+    var animTab by remember { mutableStateOf("in") }
+    var animClock by remember { mutableStateOf(0L) }
+    var animBase by remember { mutableStateOf(0L) }
+    var totalMs by remember { mutableStateOf(0L) }
 
     val canvas = settings.canvas
     val sel = if (selected < clips.size) selected else maxOf(0, clips.size - 1)
@@ -288,6 +321,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         null
     }
     val hasMusic = musicFile != null && musicFile.exists()
+    val animPreviewOn = activeTool == "Text" && textTab == "anim" && selOv != null
 
     val exo = remember { ExoPlayer.Builder(context).build() }
     val musicPlayer = remember { ExoPlayer.Builder(context).build() }
@@ -314,6 +348,18 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 tv.setLayerPaint(p)
             }
         }
+    }
+
+    LaunchedEffect(animPreviewOn) {
+        if (animPreviewOn) {
+            while (true) {
+                withFrameMillis { animClock = it }
+            }
+        }
+    }
+
+    LaunchedEffect(clips) {
+        totalMs = withContext(Dispatchers.IO) { computeTotalMs(mediaFolder, clips) }
     }
 
     DisposableEffect(exo) {
@@ -436,13 +482,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
     fun addOverlay(text: String, size: Float) {
         val ov = Overlay(
-            UUID.randomUUID().toString(),
-            text,
-            Color.White.toArgb(),
-            size,
-            0.3f,
-            0.4f,
-            ""
+            id = UUID.randomUUID().toString(),
+            text = text,
+            color = Color.White.toArgb(),
+            size = size,
+            x = 0.3f,
+            y = 0.4f
         )
         commit(clips, settings.copy(overlays = settings.overlays + ov))
         selOv = ov.id
@@ -495,13 +540,13 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     toast("Could not add this photo")
                 } else {
                     val ov = Overlay(
-                        UUID.randomUUID().toString(),
-                        "",
-                        Color.White.toArgb(),
-                        0.35f,
-                        0.3f,
-                        0.3f,
-                        name
+                        id = UUID.randomUUID().toString(),
+                        text = "",
+                        color = Color.White.toArgb(),
+                        size = 0.35f,
+                        x = 0.3f,
+                        y = 0.3f,
+                        image = name
                     )
                     commit(clips, settings.copy(overlays = settings.overlays + ov))
                     selOv = ov.id
@@ -699,14 +744,37 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                             }
                         if (ov.image.isEmpty()) {
                             val sizePx = ov.size * boxSize.height
-                            Text(
-                                ov.text,
-                                color = Color(ov.color),
-                                fontSize = with(density) { sizePx.toSp() },
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .then(common)
-                            )
+                            val fontSp = with(density) { sizePx.toSp() }
+                            val isAnimSel = animPreviewOn && selOv == ov.id
+                            if (isAnimSel) {
+                                val inMs = animById[ov.animIn]?.ms ?: 0
+                                val outMs = animById[ov.animOut]?.ms ?: 0
+                                val life = (inMs + outMs + 1400).toLong()
+                                val cyc = life + 500L
+                                val relT = animClock - animBase
+                                val tt = if (relT < 0L) 0L else minOf(relT % cyc, life)
+                                AnimLetters(
+                                    ov.text,
+                                    Color(ov.color),
+                                    fontSp,
+                                    boxSize.width.toFloat(),
+                                    boxSize.height.toFloat(),
+                                    isLetterMode(ov),
+                                    { i, n -> evalAnim(ov, tt, life, i, n) },
+                                    Modifier
+                                        .align(Alignment.TopStart)
+                                        .then(common)
+                                )
+                            } else {
+                                Text(
+                                    ov.text,
+                                    color = Color(ov.color),
+                                    fontSize = fontSp,
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .then(common)
+                                )
+                            }
                         } else if (overlayDir != null) {
                             val wDp = with(density) { (ov.size * boxSize.width).toDp() }
                             MediaThumb(
@@ -776,7 +844,236 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
 
         if (exportOpen) {
-            ExportPanel(exportItems, settings, if (hasMusic) musicFile else null, overlayDir, photoForExport)
+            ExportPanel(
+                exportItems,
+                settings,
+                if (hasMusic) musicFile else null,
+                overlayDir,
+                photoForExport,
+                totalMs
+            )
+        }
+
+        if (activeTool == "Text") {
+            val chosen = settings.overlays.firstOrNull { it.id == selOv && it.image.isEmpty() }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 300.dp)
+                    .verticalScroll(rememberScrollState())
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TabIcon("⌨️", textTab == "text", false) { textTab = "text" }
+                    TabIcon("A", textTab == "anim", true) { textTab = "anim" }
+                    TabIcon("⏱️", textTab == "time", false) { textTab = "time" }
+                }
+                Spacer(Modifier.height(8.dp))
+
+                if (textTab == "text") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = newText,
+                            onValueChange = { newText = it },
+                            label = { Text("Type a new text") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        GradientButton("Add") {
+                            if (newText.isNotBlank()) {
+                                addOverlay(newText.trim(), 0.08f)
+                                newText = ""
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    if (chosen != null) {
+                        var editTxt by remember(chosen.id) { mutableStateOf(chosen.text) }
+                        var sz by remember(chosen.id, chosen.size) { mutableStateOf(chosen.size) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = editTxt,
+                                onValueChange = { editTxt = it },
+                                label = { Text("Edit the selected text") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            GradientButton("Update") {
+                                if (editTxt.isNotBlank()) {
+                                    updateOverlay(chosen.id) { it.copy(text = editTxt.trim()) }
+                                }
+                            }
+                        }
+                        Text(
+                            "Size   (drag the text on the preview to move it)",
+                            color = Theme.sub,
+                            fontSize = 12.sp
+                        )
+                        Slider(
+                            value = sz,
+                            onValueChange = { sz = it },
+                            valueRange = 0.03f..0.3f,
+                            onValueChangeFinished = {
+                                updateOverlay(chosen.id) { it.copy(size = sz) }
+                            },
+                            colors = SliderDefaults.colors(
+                                thumbColor = Theme.accent,
+                                activeTrackColor = Theme.accent
+                            )
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            for (col in textColors) {
+                                val argb = col.toArgb()
+                                Box(
+                                    Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(col)
+                                        .border(
+                                            if (chosen.color == argb) 3.dp else 1.dp,
+                                            if (chosen.color == argb) Theme.accent else Theme.sub,
+                                            CircleShape
+                                        )
+                                        .clickable {
+                                            updateOverlay(chosen.id) { it.copy(color = argb) }
+                                        }
+                                )
+                            }
+                            Chip("Delete", false) {
+                                commit(
+                                    clips,
+                                    settings.copy(overlays = settings.overlays.filter { it.id != chosen.id })
+                                )
+                                selOv = null
+                            }
+                        }
+                    } else {
+                        Text(
+                            "Add a text, or tap a text on the preview to edit it. Then open the A tab for animations.",
+                            color = Theme.sub,
+                            fontSize = 12.sp
+                        )
+                    }
+                } else if (textTab == "anim") {
+                    if (chosen == null) {
+                        Text(
+                            "First add a text in the keyboard tab (or tap a text on the preview). Then pick an animation here.",
+                            color = Theme.sub,
+                            fontSize = 12.sp
+                        )
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip("IN", animTab == "in") { animTab = "in" }
+                            Chip("OUT", animTab == "out") { animTab = "out" }
+                            Chip("LOOP", animTab == "loop") { animTab = "loop" }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        val presets = when (animTab) {
+                            "in" -> inPresets
+                            "out" -> outPresets
+                            else -> loopPresets
+                        }
+                        val currentId = when (animTab) {
+                            "in" -> chosen.animIn
+                            "out" -> chosen.animOut
+                            else -> chosen.animLoop
+                        }
+                        val picked: (String) -> Unit = { id ->
+                            updateOverlay(chosen.id) { o ->
+                                when (animTab) {
+                                    "in" -> o.copy(animIn = id)
+                                    "out" -> o.copy(animOut = id)
+                                    else -> o.copy(animLoop = id)
+                                }
+                            }
+                            animBase = animClock
+                        }
+                        Text(
+                            "Selected: " + (animById[currentId]?.name ?: "None") +
+                                "     (" + animTotalCount + " animations in total)",
+                            color = Color.White,
+                            fontSize = 12.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Chip("None (no animation)", currentId.isEmpty()) { picked("") }
+                        val cats = remember(animTab) { presets.groupBy { it.category } }
+                        for ((cat, list) in cats) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(cat.uppercase(), color = Theme.sub, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(4.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(list, key = { it.id }) { p ->
+                                    AnimCard(p, animTab, p.id == currentId, animClock) {
+                                        picked(p.id)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    if (chosen == null) {
+                        Text("Select a text first (tap it on the preview).", color = Theme.sub, fontSize = 12.sp)
+                    } else {
+                        val maxSec = maxOf(1f, totalMs / 1000f)
+                        var st by remember(chosen.id, chosen.startMs) { mutableStateOf(chosen.startMs / 1000f) }
+                        var du by remember(chosen.id, chosen.durMs) { mutableStateOf(chosen.durMs / 1000f) }
+                        Text(
+                            "Shows from " + String.format("%.1f", st) + " s",
+                            color = Color.White,
+                            fontSize = 13.sp
+                        )
+                        Slider(
+                            value = st.coerceIn(0f, maxSec),
+                            onValueChange = { st = it },
+                            valueRange = 0f..maxSec,
+                            onValueChangeFinished = {
+                                val ms = Math.round(st * 10f) * 100L
+                                updateOverlay(chosen.id) { it.copy(startMs = ms) }
+                            },
+                            colors = SliderDefaults.colors(
+                                thumbColor = Theme.accent,
+                                activeTrackColor = Theme.accent
+                            )
+                        )
+                        Text(
+                            if (du < 0.1f) {
+                                "Stays until the end of the video"
+                            } else {
+                                "Stays for " + String.format("%.1f", du) + " s"
+                            },
+                            color = Color.White,
+                            fontSize = 13.sp
+                        )
+                        Slider(
+                            value = du.coerceIn(0f, maxSec),
+                            onValueChange = { du = it },
+                            valueRange = 0f..maxSec,
+                            onValueChangeFinished = {
+                                val ms = Math.round(du * 10f) * 100L
+                                updateOverlay(chosen.id) { it.copy(durMs = ms) }
+                            },
+                            colors = SliderDefaults.colors(
+                                thumbColor = Theme.accent,
+                                activeTrackColor = Theme.accent
+                            )
+                        )
+                        Text(
+                            "Total video length: " + String.format("%.1f", maxSec) + " s",
+                            color = Theme.sub,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
         }
 
         if (activeTool == "Effects") {
@@ -943,7 +1240,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             }
         }
 
-        if (activeTool == "Text" || activeTool == "Sticker") {
+        if (activeTool == "Sticker") {
             val chosen = settings.overlays.firstOrNull { it.id == selOv && it.image.isEmpty() }
             Column(
                 Modifier
@@ -951,37 +1248,18 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     .background(Theme.surface2)
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                if (activeTool == "Text") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = newText,
-                            onValueChange = { newText = it },
-                            label = { Text("Type your text") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        GradientButton("Add") {
-                            if (newText.isNotBlank()) {
-                                addOverlay(newText.trim(), 0.08f)
-                                newText = ""
-                            }
-                        }
-                    }
-                } else {
-                    Text("Tap an emoji to add it to the video.", color = Color.White, fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(emojiList) { e ->
-                            Box(
-                                Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Theme.surface)
-                                    .clickable { addOverlay(e, 0.14f) }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text(e, fontSize = 26.sp)
-                            }
+                Text("Tap an emoji to add it to the video.", color = Color.White, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(emojiList) { e ->
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Theme.surface)
+                                .clickable { addOverlay(e, 0.14f) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(e, fontSize = 26.sp)
                         }
                     }
                 }
@@ -1005,36 +1283,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                             activeTrackColor = Theme.accent
                         )
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (activeTool == "Text") {
-                            for (col in textColors) {
-                                val argb = col.toArgb()
-                                Box(
-                                    Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .background(col)
-                                        .border(
-                                            if (chosen.color == argb) 3.dp else 1.dp,
-                                            if (chosen.color == argb) Theme.accent else Theme.sub,
-                                            CircleShape
-                                        )
-                                        .clickable {
-                                            updateOverlay(chosen.id) { it.copy(color = argb) }
-                                        }
-                                )
-                            }
-                        }
-                        Chip("Delete", false) {
-                            commit(
-                                clips,
-                                settings.copy(overlays = settings.overlays.filter { it.id != chosen.id })
-                            )
-                            selOv = null
-                        }
+                    Chip("Delete", false) {
+                        commit(
+                            clips,
+                            settings.copy(overlays = settings.overlays.filter { it.id != chosen.id })
+                        )
+                        selOv = null
                     }
                 } else {
                     Text(
