@@ -98,6 +98,78 @@ class VolumeProcessor(private val gain: Float) : BaseAudioProcessor() {
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
+class AnimTextOverlay(
+    private val ov: Overlay,
+    private val piece: SpannableString,
+    private val letterIdx: Int,
+    private val letterCount: Int,
+    private val centerX: Float,
+    private val centerY: Float,
+    private val outW: Int,
+    private val outH: Int,
+    private val startUs: Long,
+    private val lifeMs: Long
+) : TextOverlay() {
+    override fun getText(presentationTimeUs: Long): SpannableString {
+        return piece
+    }
+
+    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+        val tMs = (presentationTimeUs - startUs) / 1000L
+        if (tMs < 0L || tMs > lifeMs) {
+            return OverlaySettings.Builder().setAlphaScale(0f).build()
+        }
+        val xf = evalAnim(ov, tMs, lifeMs, letterIdx, letterCount)
+        val px = centerX + xf.dx * outW
+        val py = centerY + xf.dy * outH
+        return OverlaySettings.Builder()
+            .setBackgroundFrameAnchor(px / outW * 2f - 1f, 1f - py / outH * 2f)
+            .setOverlayFrameAnchor(0f, 0f)
+            .setScale(Math.max(0.001f, xf.sx), Math.max(0.001f, xf.sy))
+            .setRotationDegrees(-xf.rot)
+            .setAlphaScale(Math.max(0f, Math.min(1f, xf.alpha)))
+            .build()
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+fun buildAnimatedTextOverlays(ov: Overlay, width: Int, height: Int, totalMs: Long): List<TextureOverlay> {
+    val list = ArrayList<TextureOverlay>()
+    val life = animLifeMs(ov, if (totalMs > 0L) totalMs else 60000L)
+    val px = Math.max(8, (ov.size * height).toInt())
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.textSize = px.toFloat()
+    val fm = paint.fontMetrics
+    val textH = fm.descent - fm.ascent
+    val x0 = ov.x * width
+    val y0 = ov.y * height
+    val cy = y0 + textH / 2f
+    val startUs = ov.startMs * 1000L
+    if (!isLetterMode(ov)) {
+        val sp = SpannableString(ov.text)
+        sp.setSpan(AbsoluteSizeSpan(px, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sp.setSpan(ForegroundColorSpan(ov.color), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val w = paint.measureText(ov.text)
+        list.add(AnimTextOverlay(ov, sp, -1, 1, x0 + w / 2f, cy, width, height, startUs, life))
+    } else {
+        val n = ov.text.length
+        for (i in 0 until n) {
+            val ch = ov.text.substring(i, i + 1)
+            if (ch.isBlank()) continue
+            val before = paint.measureText(ov.text.substring(0, i))
+            val w = paint.measureText(ch)
+            val sp = SpannableString(ch)
+            sp.setSpan(AbsoluteSizeSpan(px, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sp.setSpan(ForegroundColorSpan(ov.color), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            list.add(
+                AnimTextOverlay(ov, sp, i, n, x0 + before + w / 2f, cy, width, height, startUs, life)
+            )
+        }
+    }
+    return list
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
 fun filterEffects(name: String): List<Effect> {
     val list = ArrayList<Effect>()
     when (name) {
@@ -292,6 +364,7 @@ fun startExport(
     overlayDir: File?,
     shortSide: Int,
     quality: Int,
+    totalMs: Long,
     onDone: (String) -> Unit
 ): Transformer? {
     if (clips.isEmpty()) {
@@ -383,11 +456,17 @@ fun startExport(
             .build()
         if (ov.image.isEmpty()) {
             if (ov.text.isEmpty()) continue
-            val sp = SpannableString(ov.text)
-            val px = Math.max(8, (ov.size * height).toInt())
-            sp.setSpan(AbsoluteSizeSpan(px, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            sp.setSpan(ForegroundColorSpan(ov.color), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            overlayList.add(TextOverlay.createStaticTextOverlay(sp, os))
+            val animated = ov.animIn.isNotEmpty() || ov.animOut.isNotEmpty() ||
+                ov.animLoop.isNotEmpty() || ov.startMs > 0L || ov.durMs > 0L
+            if (animated) {
+                overlayList.addAll(buildAnimatedTextOverlays(ov, width, height, totalMs))
+            } else {
+                val sp = SpannableString(ov.text)
+                val px = Math.max(8, (ov.size * height).toInt())
+                sp.setSpan(AbsoluteSizeSpan(px, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sp.setSpan(ForegroundColorSpan(ov.color), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                overlayList.add(TextOverlay.createStaticTextOverlay(sp, os))
+            }
         } else if (overlayDir != null) {
             val f = File(overlayDir, ov.image)
             if (!f.exists()) continue
@@ -462,7 +541,8 @@ fun ExportPanel(
     settings: Settings,
     musicFile: File?,
     overlayDir: File?,
-    photo: Pair<File, ClipEdit?>? = null
+    photo: Pair<File, ClipEdit?>? = null,
+    totalMs: Long = 0L
 ) {
     val context = LocalContext.current
     var exporting by remember { mutableStateOf(false) }
@@ -496,7 +576,7 @@ fun ExportPanel(
         message = ""
         progress = 0
         exporting = true
-        val t = startExport(context, clips, settings, musicFile, overlayDir, vRes, quality) { msg ->
+        val t = startExport(context, clips, settings, musicFile, overlayDir, vRes, quality, totalMs) { msg ->
             exporting = false
             job = null
             message = msg
