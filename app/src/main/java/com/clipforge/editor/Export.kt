@@ -4,6 +4,11 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -20,7 +25,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,6 +60,7 @@ import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -59,6 +68,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import com.google.common.collect.ImmutableList
 import java.io.File
 import java.nio.ByteBuffer
@@ -146,6 +156,133 @@ fun saveVideoToGallery(context: Context, src: File): String {
     }
 }
 
+fun renderPhotoToGallery(
+    context: Context,
+    file: File,
+    edit: ClipEdit?,
+    settings: Settings,
+    overlayDir: File?,
+    shortSide: Int,
+    png: Boolean
+): String {
+    if (Build.VERSION.SDK_INT < 29) {
+        return "Saving to gallery needs Android 10 or newer."
+    }
+    return try {
+        val size = canvasSize(settings.canvas, shortSide)
+        val w = size.first
+        val h = size.second
+
+        val bounds = BitmapFactory.Options()
+        bounds.inJustDecodeBounds = true
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0) return "Could not read this photo."
+        var sample = 1
+        while (bounds.outWidth / sample > Math.max(w, h) * 2) sample *= 2
+        val o2 = BitmapFactory.Options()
+        o2.inSampleSize = sample
+        val src = BitmapFactory.decodeFile(file.absolutePath, o2)
+            ?: return "Could not read this photo."
+
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        canvas.drawColor(0xFF000000.toInt())
+
+        val rot = edit?.rotation ?: 0
+        val swapped = rot % 180 == 90
+        val bw = src.width.toFloat()
+        val bh = src.height.toFloat()
+        val rw = if (swapped) bh else bw
+        val rh = if (swapped) bw else bh
+        val fitScale = Math.min(w / rw, h / rh)
+        val fillScale = Math.max(w / rw, h / rh)
+        val s = if (edit?.fill == true) fillScale else fitScale
+
+        val m = Matrix()
+        m.postTranslate(-bw / 2f, -bh / 2f)
+        m.postScale(
+            if (edit?.flipH == true) -1f else 1f,
+            if (edit?.flipV == true) -1f else 1f
+        )
+        m.postRotate(rot.toFloat())
+        m.postScale(s, s)
+        m.postTranslate(w / 2f, h / 2f)
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val fm = filterMatrix(edit?.filter ?: "")
+        if (fm != null) {
+            paint.colorFilter = ColorMatrixColorFilter(ColorMatrix(fm))
+        }
+        canvas.drawBitmap(src, m, paint)
+
+        for (ov in settings.overlays) {
+            if (ov.image.isEmpty()) {
+                if (ov.text.isEmpty()) continue
+                val tp = Paint(Paint.ANTI_ALIAS_FLAG)
+                tp.color = ov.color
+                tp.textSize = ov.size * h
+                val baseY = ov.y * h - tp.ascent()
+                canvas.drawText(ov.text, ov.x * w, baseY, tp)
+            } else if (overlayDir != null) {
+                val f = File(overlayDir, ov.image)
+                if (!f.exists()) continue
+                val targetW = Math.max(16, (ov.size * w).toInt())
+                val ob = BitmapFactory.Options()
+                ob.inJustDecodeBounds = true
+                BitmapFactory.decodeFile(f.absolutePath, ob)
+                if (ob.outWidth <= 0) continue
+                var sm = 1
+                while (ob.outWidth / sm > targetW * 2) sm *= 2
+                val oo = BitmapFactory.Options()
+                oo.inSampleSize = sm
+                val raw = BitmapFactory.decodeFile(f.absolutePath, oo) ?: continue
+                val targetH = Math.max(16, (raw.height.toFloat() * targetW / raw.width).toInt())
+                val scaled = Bitmap.createScaledBitmap(raw, targetW, targetH, true)
+                canvas.drawBitmap(scaled, ov.x * w, ov.y * h, null)
+            }
+        }
+
+        val values = ContentValues()
+        val ext = if (png) ".png" else ".jpg"
+        values.put(MediaStore.Images.Media.DISPLAY_NAME, "ClipForge_" + System.currentTimeMillis() + ext)
+        values.put(MediaStore.Images.Media.MIME_TYPE, if (png) "image/png" else "image/jpeg")
+        values.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ClipForge")
+        values.put(MediaStore.Images.Media.IS_PENDING, 1)
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return "Could not create the picture in the gallery."
+        resolver.openOutputStream(uri)?.use { os ->
+            if (png) {
+                out.compress(Bitmap.CompressFormat.PNG, 100, os)
+            } else {
+                out.compress(Bitmap.CompressFormat.JPEG, 95, os)
+            }
+        }
+        values.clear()
+        values.put(MediaStore.Images.Media.IS_PENDING, 0)
+        resolver.update(uri, values, null, null)
+        "Done! Picture saved: Pictures/ClipForge (" + w + " x " + h + ")"
+    } catch (e: Exception) {
+        "Photo save failed: " + e.message
+    }
+}
+
+fun savePhotoAsync(
+    context: Context,
+    file: File,
+    edit: ClipEdit?,
+    settings: Settings,
+    overlayDir: File?,
+    shortSide: Int,
+    png: Boolean,
+    onDone: (String) -> Unit
+) {
+    Thread {
+        val msg = renderPhotoToGallery(context, file, edit, settings, overlayDir, shortSide, png)
+        Handler(Looper.getMainLooper()).post { onDone(msg) }
+    }.start()
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 fun startExport(
     context: Context,
@@ -154,6 +291,7 @@ fun startExport(
     musicFile: File?,
     overlayDir: File?,
     shortSide: Int,
+    quality: Int,
     onDone: (String) -> Unit
 ): Transformer? {
     if (clips.isEmpty()) {
@@ -274,10 +412,24 @@ fun startExport(
     }
     val composition = compBuilder.build()
 
+    val bpp = when (quality) {
+        0 -> 0.05
+        2 -> 0.18
+        else -> 0.10
+    }
+    var bitrate = (width.toLong() * height.toLong() * 30L * bpp).toInt()
+    bitrate = Math.max(500_000, Math.min(40_000_000, bitrate))
+
     val out = File(context.cacheDir, "export_" + System.currentTimeMillis() + ".mp4")
 
     return try {
+        val encoderFactory = DefaultEncoderFactory.Builder(context)
+            .setRequestedVideoEncoderSettings(
+                VideoEncoderSettings.Builder().setBitrate(bitrate).build()
+            )
+            .build()
         val transformer = Transformer.Builder(context)
+            .setEncoderFactory(encoderFactory)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     Thread {
@@ -309,13 +461,20 @@ fun ExportPanel(
     clips: List<Pair<File, ClipEdit?>>,
     settings: Settings,
     musicFile: File?,
-    overlayDir: File?
+    overlayDir: File?,
+    photo: Pair<File, ClipEdit?>? = null
 ) {
     val context = LocalContext.current
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Transformer?>(null) }
+    var vRes by remember { mutableStateOf(720) }
+    var quality by remember { mutableStateOf(1) }
+    var pRes by remember { mutableStateOf(1080) }
+    var png by remember { mutableStateOf(false) }
+    var savingPhoto by remember { mutableStateOf(false) }
+    var photoMessage by remember { mutableStateOf("") }
 
     DisposableEffect(Unit) {
         onDispose { job?.cancel() }
@@ -333,11 +492,11 @@ fun ExportPanel(
         }
     }
 
-    val run = { h: Int ->
+    val run = {
         message = ""
         progress = 0
         exporting = true
-        val t = startExport(context, clips, settings, musicFile, overlayDir, h) { msg ->
+        val t = startExport(context, clips, settings, musicFile, overlayDir, vRes, quality) { msg ->
             exporting = false
             job = null
             message = msg
@@ -352,29 +511,83 @@ fun ExportPanel(
     Column(
         Modifier
             .fillMaxWidth()
+            .heightIn(max = 300.dp)
+            .verticalScroll(rememberScrollState())
             .background(Theme.surface2)
             .padding(16.dp)
     ) {
         Text(
             "Export video, shape " + settings.canvas +
                 (if (musicFile != null) ", with music" else "") +
-                (if (settings.overlays.isNotEmpty()) ", with text/stickers/photos" else "") +
-                " (photos are shown for the time you set)",
+                (if (settings.overlays.isNotEmpty()) ", with text/stickers/photos" else ""),
             color = Color.White,
             fontSize = 13.sp
         )
+        Spacer(Modifier.height(8.dp))
+        Text("Video size", color = Theme.sub, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("480p", vRes == 480) { vRes = 480 }
+            Chip("720p", vRes == 720) { vRes = 720 }
+            Chip("1080p", vRes == 1080) { vRes = 1080 }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Quality (higher = sharper, bigger file)", color = Theme.sub, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("Low", quality == 0) { quality = 0 }
+            Chip("Medium", quality == 1) { quality = 1 }
+            Chip("High", quality == 2) { quality = 2 }
+        }
         Spacer(Modifier.height(10.dp))
         if (exporting) {
             Text("Exporting... " + progress + "%   (please stay on this screen)", color = Color.White, fontSize = 14.sp)
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GradientButton("720p HD") { run(720) }
-                GradientButton("1080p Full HD") { run(1080) }
-            }
+            GradientButton("Export video") { run() }
         }
         if (message.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Text(message, color = Color.White, fontSize = 13.sp)
+        }
+
+        if (photo != null) {
+            Spacer(Modifier.height(14.dp))
+            Text("Selected photo: save as a picture", color = Color.White, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("JPG", !png) { png = false }
+                Chip("PNG", png) { png = true }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("Picture size (short side in pixels)", color = Theme.sub, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("1080", pRes == 1080) { pRes = 1080 }
+                Chip("1440", pRes == 1440) { pRes = 1440 }
+                Chip("2160", pRes == 2160) { pRes = 2160 }
+            }
+            Spacer(Modifier.height(8.dp))
+            if (savingPhoto) {
+                Text("Saving picture...", color = Color.White, fontSize = 14.sp)
+            } else {
+                GradientButton("Save photo") {
+                    photoMessage = ""
+                    savingPhoto = true
+                    savePhotoAsync(
+                        context,
+                        photo.first,
+                        photo.second,
+                        settings,
+                        overlayDir,
+                        pRes,
+                        png
+                    ) { msg ->
+                        savingPhoto = false
+                        photoMessage = msg
+                    }
+                }
+            }
+            if (photoMessage.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(photoMessage, color = Color.White, fontSize = 13.sp)
+            }
         }
     }
 }
