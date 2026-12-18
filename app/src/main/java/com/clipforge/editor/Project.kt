@@ -43,7 +43,12 @@ data class Overlay(
     val size: Float,
     val x: Float,
     val y: Float,
-    val image: String = ""
+    val image: String = "",
+    val animIn: String = "",
+    val animOut: String = "",
+    val animLoop: String = "",
+    val startMs: Long = 0L,
+    val durMs: Long = 0L
 )
 
 data class Settings(
@@ -107,7 +112,7 @@ fun projectsRoot(context: Context): File {
 
 fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings = Settings()) {
     val o = JSONObject()
-    o.put("version", 10)
+    o.put("version", 11)
     o.put("name", name)
     o.put("canvas", settings.canvas)
     o.put("muteOriginal", settings.muteOriginal)
@@ -126,6 +131,11 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("x", ov.x.toDouble())
         one.put("y", ov.y.toDouble())
         one.put("image", ov.image)
+        one.put("animIn", ov.animIn)
+        one.put("animOut", ov.animOut)
+        one.put("animLoop", ov.animLoop)
+        one.put("startMs", ov.startMs)
+        one.put("durMs", ov.durMs)
         ovArr.put(one)
     }
     o.put("overlays", ovArr)
@@ -172,13 +182,18 @@ fun readProject(dir: File): Project? {
                     val one = oa.getJSONObject(i)
                     overlays.add(
                         Overlay(
-                            one.optString("id", UUID.randomUUID().toString()),
-                            one.optString("text", ""),
-                            one.optInt("color", -1),
-                            one.optDouble("size", 0.08).toFloat(),
-                            one.optDouble("x", 0.3).toFloat(),
-                            one.optDouble("y", 0.4).toFloat(),
-                            one.optString("image", "")
+                            id = one.optString("id", UUID.randomUUID().toString()),
+                            text = one.optString("text", ""),
+                            color = one.optInt("color", -1),
+                            size = one.optDouble("size", 0.08).toFloat(),
+                            x = one.optDouble("x", 0.3).toFloat(),
+                            y = one.optDouble("y", 0.4).toFloat(),
+                            image = one.optString("image", ""),
+                            animIn = one.optString("animIn", ""),
+                            animOut = one.optString("animOut", ""),
+                            animLoop = one.optString("animLoop", ""),
+                            startMs = one.optLong("startMs", 0L),
+                            durMs = one.optLong("durMs", 0L)
                         )
                     )
                 }
