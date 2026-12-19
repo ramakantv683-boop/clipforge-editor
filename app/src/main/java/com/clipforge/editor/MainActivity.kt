@@ -163,18 +163,18 @@ fun App() {
         projects = listProjects(context)
     }
 
-    val launchPicker = {
+    val launchPicker: () -> Unit = {
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
     }
 
-    val startNew = {
+    val startNew: () -> Unit = {
         val p = createProject(context)
         pickTarget = p.id
         projects = listProjects(context)
         launchPicker()
     }
 
-    val addToCurrent = {
+    val addToCurrent: () -> Unit = {
         pickTarget = currentId
         launchPicker()
     }
@@ -220,19 +220,13 @@ fun App() {
             }
     }
 
-    val refreshUnused = {
-        scope.launch {
-            unused = withContext(Dispatchers.IO) { findUnused(context) }
-        }
-    }
-
     LaunchedEffect(screen) {
         if (screen == "settings") {
             unused = withContext(Dispatchers.IO) { findUnused(context) }
         }
     }
 
-    val doBackup = {
+    val doBackup: () -> Unit = {
         withToken { token ->
             scope.launch {
                 backupStatus = "Backing up..."
@@ -244,7 +238,7 @@ fun App() {
         }
     }
 
-    val doRestore = {
+    val doRestore: () -> Unit = {
         withToken { token ->
             scope.launch {
                 backupStatus = "Restoring..."
@@ -258,7 +252,7 @@ fun App() {
         }
     }
 
-    val doDriveCleanup = {
+    val doDriveCleanup: () -> Unit = {
         withToken { token ->
             scope.launch {
                 backupStatus = "Cleaning Google Drive..."
@@ -270,7 +264,7 @@ fun App() {
         }
     }
 
-    val doDeleteUnused = {
+    val doDeleteUnused: () -> Unit = {
         scope.launch {
             val n = withContext(Dispatchers.IO) { deleteUnused(context) }
             projects = listProjects(context)
