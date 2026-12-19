@@ -100,7 +100,8 @@ class VolumeProcessor(private val gain: Float) : BaseAudioProcessor() {
 @androidx.annotation.OptIn(UnstableApi::class)
 class AnimTextOverlay(
     private val ov: Overlay,
-    private val piece: SpannableString,
+    private val text: String,
+    private val px: Int,
     private val letterIdx: Int,
     private val letterCount: Int,
     private val centerX: Float,
@@ -110,20 +111,37 @@ class AnimTextOverlay(
     private val startUs: Long,
     private val lifeMs: Long
 ) : TextOverlay() {
+    private val cache = HashMap<Int, SpannableString>()
+
+    private fun xfAt(presentationTimeUs: Long, quantize: Boolean): AnimXf? {
+        var tMs = (presentationTimeUs - startUs) / 1000L
+        if (tMs < 0L || tMs > lifeMs) return null
+        if (quantize) tMs = (tMs / 100L) * 100L
+        return evalAnim(ov, tMs, lifeMs, letterIdx, letterCount)
+    }
+
     override fun getText(presentationTimeUs: Long): SpannableString {
-        return piece
+        val xf = xfAt(presentationTimeUs, true)
+        val c = if (xf != null && xf.color != 0) {
+            xf.color and 0xFFF0F0F0.toInt()
+        } else {
+            ov.color
+        }
+        return cache.getOrPut(c) {
+            val sp = SpannableString(text)
+            sp.setSpan(AbsoluteSizeSpan(px, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sp.setSpan(ForegroundColorSpan(c), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sp
+        }
     }
 
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
-        val tMs = (presentationTimeUs - startUs) / 1000L
-        if (tMs < 0L || tMs > lifeMs) {
-            return OverlaySettings.Builder().setAlphaScale(0f).build()
-        }
-        val xf = evalAnim(ov, tMs, lifeMs, letterIdx, letterCount)
-        val px = centerX + xf.dx * outW
-        val py = centerY + xf.dy * outH
+        val xf = xfAt(presentationTimeUs, false)
+            ?: return OverlaySettings.Builder().setAlphaScale(0f).build()
+        val px2 = centerX + xf.dx * outW
+        val py2 = centerY + xf.dy * outH
         return OverlaySettings.Builder()
-            .setBackgroundFrameAnchor(px / outW * 2f - 1f, 1f - py / outH * 2f)
+            .setBackgroundFrameAnchor(px2 / outW * 2f - 1f, 1f - py2 / outH * 2f)
             .setOverlayFrameAnchor(0f, 0f)
             .setScale(Math.max(0.001f, xf.sx), Math.max(0.001f, xf.sy))
             .setRotationDegrees(-xf.rot)
@@ -146,11 +164,8 @@ fun buildAnimatedTextOverlays(ov: Overlay, width: Int, height: Int, totalMs: Lon
     val cy = y0 + textH / 2f
     val startUs = ov.startMs * 1000L
     if (!isLetterMode(ov)) {
-        val sp = SpannableString(ov.text)
-        sp.setSpan(AbsoluteSizeSpan(px, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        sp.setSpan(ForegroundColorSpan(ov.color), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         val w = paint.measureText(ov.text)
-        list.add(AnimTextOverlay(ov, sp, -1, 1, x0 + w / 2f, cy, width, height, startUs, life))
+        list.add(AnimTextOverlay(ov, ov.text, px, -1, 1, x0 + w / 2f, cy, width, height, startUs, life))
     } else {
         val n = ov.text.length
         for (i in 0 until n) {
@@ -158,11 +173,8 @@ fun buildAnimatedTextOverlays(ov: Overlay, width: Int, height: Int, totalMs: Lon
             if (ch.isBlank()) continue
             val before = paint.measureText(ov.text.substring(0, i))
             val w = paint.measureText(ch)
-            val sp = SpannableString(ch)
-            sp.setSpan(AbsoluteSizeSpan(px, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            sp.setSpan(ForegroundColorSpan(ov.color), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             list.add(
-                AnimTextOverlay(ov, sp, i, n, x0 + before + w / 2f, cy, width, height, startUs, life)
+                AnimTextOverlay(ov, ch, px, i, n, x0 + before + w / 2f, cy, width, height, startUs, life)
             )
         }
     }
