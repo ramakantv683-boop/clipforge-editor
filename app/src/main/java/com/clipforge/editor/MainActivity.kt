@@ -25,12 +25,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -68,6 +70,13 @@ object Theme {
 
 fun isVideoFile(f: File): Boolean {
     return f.extension.lowercase() in listOf("mp4", "3gp", "mkv", "webm")
+}
+
+fun fmtBytes(b: Long): String {
+    if (b < 1024L) return b.toString() + " B"
+    if (b < 1024L * 1024L) return String.format("%.1f KB", b / 1024.0)
+    if (b < 1024L * 1024L * 1024L) return String.format("%.1f MB", b / (1024.0 * 1024.0))
+    return String.format("%.2f GB", b / (1024.0 * 1024.0 * 1024.0))
 }
 
 fun loadThumb(file: File, size: Int): Bitmap? {
@@ -124,6 +133,7 @@ fun App() {
     var currentId by remember { mutableStateOf<String?>(null) }
     var pickTarget by remember { mutableStateOf<String?>(null) }
     var backupStatus by remember { mutableStateOf("Not backed up yet") }
+    var unused by remember { mutableStateOf<UnusedInfo?>(null) }
     val pending = remember { mutableStateOf<((String) -> Unit)?>(null) }
 
     val current = projects.firstOrNull { it.id == currentId }
@@ -210,6 +220,18 @@ fun App() {
             }
     }
 
+    val refreshUnused = {
+        scope.launch {
+            unused = withContext(Dispatchers.IO) { findUnused(context) }
+        }
+    }
+
+    LaunchedEffect(screen) {
+        if (screen == "settings") {
+            unused = withContext(Dispatchers.IO) { findUnused(context) }
+        }
+    }
+
     val doBackup = {
         withToken { token ->
             scope.launch {
@@ -231,7 +253,29 @@ fun App() {
                 }
                 projects = listProjects(context)
                 backupStatus = msg
+                unused = withContext(Dispatchers.IO) { findUnused(context) }
             }
+        }
+    }
+
+    val doDriveCleanup = {
+        withToken { token ->
+            scope.launch {
+                backupStatus = "Cleaning Google Drive..."
+                val msg = withContext(Dispatchers.IO) {
+                    driveCleanup(context, token) { p -> backupStatus = p }
+                }
+                backupStatus = msg
+            }
+        }
+    }
+
+    val doDeleteUnused = {
+        scope.launch {
+            val n = withContext(Dispatchers.IO) { deleteUnused(context) }
+            projects = listProjects(context)
+            backupStatus = "Deleted " + n + " unused file(s) from this phone."
+            unused = withContext(Dispatchers.IO) { findUnused(context) }
         }
     }
 
@@ -248,10 +292,20 @@ fun App() {
             },
             onAdd = addToCurrent
         )
+    } else if (screen == "settings") {
+        BackHandler { screen = "home" }
+        SettingsScreen(
+            backupStatus,
+            unused,
+            onBack = { screen = "home" },
+            onBackup = doBackup,
+            onRestore = doRestore,
+            onDeleteUnused = doDeleteUnused,
+            onDriveCleanup = doDriveCleanup
+        )
     } else {
         HomeScreen(
             projects,
-            backupStatus,
             onNew = startNew,
             onOpen = { p ->
                 currentId = p.id
@@ -261,8 +315,7 @@ fun App() {
                 deleteProject(p)
                 projects = listProjects(context)
             },
-            onBackup = doBackup,
-            onRestore = doRestore
+            onSettings = { screen = "settings" }
         )
     }
 }
@@ -281,14 +334,142 @@ fun GradientButton(text: String, onClick: () -> Unit) {
 }
 
 @Composable
+fun SettingsScreen(
+    backupStatus: String,
+    unused: UnusedInfo?,
+    onBack: () -> Unit,
+    onBackup: () -> Unit,
+    onRestore: () -> Unit,
+    onDeleteUnused: () -> Unit,
+    onDriveCleanup: () -> Unit
+) {
+    var confirm by remember { mutableStateOf("") }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Theme.bg)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+    ) {
+        Spacer(Modifier.height(48.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Theme.surface)
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("←", color = Color.White, fontSize = 20.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Text("Settings", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Text("Cloud Backup (Google Drive)", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Only the photos, videos, music and overlay pictures that you added and used in your projects " +
+                "(plus the project settings) are backed up. Files that no project uses are skipped.",
+            color = Theme.sub,
+            fontSize = 12.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Theme.surface)
+                .padding(16.dp)
+        ) {
+            Text(backupStatus, color = Color.White, fontSize = 14.sp)
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GradientButton("Back up now", onBackup)
+                GradientButton("Restore", onRestore)
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+        Text("Unused files", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Unused files are files that stay in a project folder but are not used any more " +
+                "(for example a clip you removed from the timeline, or a song you replaced).",
+            color = Theme.sub,
+            fontSize = 12.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Theme.surface)
+                .padding(16.dp)
+        ) {
+            if (unused == null) {
+                Text("Checking...", color = Color.White, fontSize = 14.sp)
+            } else if (unused.files.isEmpty()) {
+                Text("No unused files on this phone.", color = Color.White, fontSize = 14.sp)
+            } else {
+                Text(
+                    unused.files.size.toString() + " unused file(s), " + fmtBytes(unused.bytes) + " in total.",
+                    color = Color.White,
+                    fontSize = 14.sp
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            GradientButton("Delete unused files from this phone") { confirm = "local" }
+            Spacer(Modifier.height(8.dp))
+            GradientButton("Remove unused files from Google Drive") { confirm = "drive" }
+
+            if (confirm == "local") {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "These files will be deleted from this phone for ever. This cannot be undone. Delete them?",
+                    color = Color.White,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GradientButton("Yes, delete") {
+                        confirm = ""
+                        onDeleteUnused()
+                    }
+                    Chip("Cancel", false) { confirm = "" }
+                }
+            }
+            if (confirm == "drive") {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Google Drive will remove backup copies of files that your projects on this phone no longer use. " +
+                        "Backups of projects you deleted from this phone are not touched. Continue?",
+                    color = Color.White,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GradientButton("Yes, remove") {
+                        confirm = ""
+                        onDriveCleanup()
+                    }
+                    Chip("Cancel", false) { confirm = "" }
+                }
+            }
+        }
+        Spacer(Modifier.height(40.dp))
+    }
+}
+
+@Composable
 fun HomeScreen(
     projects: List<Project>,
-    backupStatus: String,
     onNew: () -> Unit,
     onOpen: (Project) -> Unit,
     onDelete: (Project) -> Unit,
-    onBackup: () -> Unit,
-    onRestore: () -> Unit
+    onSettings: () -> Unit
 ) {
     var toDelete by remember { mutableStateOf<Project?>(null) }
 
@@ -310,12 +491,13 @@ fun HomeScreen(
             )
             Box(
                 Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
-                    .background(Theme.surface),
+                    .background(Theme.surface)
+                    .clickable { onSettings() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("⚙️", fontSize = 18.sp)
+                Text("⚙️", fontSize = 20.sp)
             }
         }
         Spacer(Modifier.height(28.dp))
@@ -392,24 +574,6 @@ fun HomeScreen(
                         }
                     }
                 }
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
-        Text("Cloud Backup (Google Drive)", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Theme.surface)
-                .padding(16.dp)
-        ) {
-            Text(backupStatus, color = Color.White, fontSize = 14.sp)
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GradientButton("Back up now", onBackup)
-                GradientButton("Restore", onRestore)
             }
         }
         Spacer(Modifier.height(40.dp))
