@@ -10,6 +10,8 @@ import org.json.JSONObject
 
 class DriveItem(val id: String, val size: Long, val md5: String)
 
+class UnusedInfo(val files: List<File>, val bytes: Long)
+
 fun md5Of(file: File): String {
     val md = MessageDigest.getInstance("MD5")
     file.inputStream().use { input ->
@@ -109,19 +111,118 @@ fun driveUploadFile(token: String, name: String, file: File): String? {
     }
 }
 
+fun keepSet(dir: File): Set<String>? {
+    val jf = File(dir, "project.json")
+    if (!jf.exists()) return null
+    return try {
+        val o = JSONObject(jf.readText())
+        val s = HashSet<String>()
+        s.add("project.json")
+        val arr = o.optJSONArray("clips")
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val item = arr.get(i)
+                if (item is JSONObject) {
+                    s.add("media/" + item.optString("file", ""))
+                } else {
+                    s.add("media/" + item.toString())
+                }
+            }
+        }
+        val m = o.optJSONObject("music")
+        val mf = m?.optString("file", "") ?: ""
+        if (mf.isNotEmpty()) s.add("audio/" + mf)
+        val oa = o.optJSONArray("overlays")
+        if (oa != null) {
+            for (i in 0 until oa.length()) {
+                val im = oa.getJSONObject(i).optString("image", "")
+                if (im.isNotEmpty()) s.add("overlays/" + im)
+            }
+        }
+        s
+    } catch (e: Exception) {
+        null
+    }
+}
+
+fun relName(dir: File, f: File): String {
+    return f.relativeTo(dir).path.replace(File.separatorChar, '/')
+}
+
+fun keptFiles(context: Context): List<File> {
+    val result = ArrayList<File>()
+    val dirs = projectsRoot(context).listFiles()?.filter { it.isDirectory } ?: emptyList()
+    for (d in dirs) {
+        val keep = keepSet(d) ?: continue
+        for (rel in keep) {
+            val f = File(d, rel)
+            if (f.isFile) result.add(f)
+        }
+    }
+    return result
+}
+
+fun findUnused(context: Context): UnusedInfo {
+    val list = ArrayList<File>()
+    var bytes = 0L
+    val dirs = projectsRoot(context).listFiles()?.filter { it.isDirectory } ?: emptyList()
+    for (d in dirs) {
+        val keep = keepSet(d) ?: continue
+        for (f in d.walkTopDown()) {
+            if (!f.isFile) continue
+            if (!keep.contains(relName(d, f))) {
+                list.add(f)
+                bytes += f.length()
+            }
+        }
+    }
+    return UnusedInfo(list, bytes)
+}
+
+fun deleteUnused(context: Context): Int {
+    val info = findUnused(context)
+    var n = 0
+    for (f in info.files) {
+        if (f.delete()) n++
+    }
+    return n
+}
+
+fun driveCleanup(context: Context, token: String, onProgress: (String) -> Unit): String {
+    try {
+        val items = driveList(token)
+        val dirs = projectsRoot(context).listFiles()?.filter { it.isDirectory } ?: emptyList()
+        var removed = 0
+        for (d in dirs) {
+            val keep = keepSet(d) ?: continue
+            val prefix = "projects/" + d.name + "/"
+            for (entry in items.entries) {
+                val name = entry.key
+                if (!name.startsWith(prefix)) continue
+                val rel = name.substring(prefix.length)
+                if (!keep.contains(rel)) {
+                    onProgress("Removing unused files from Google Drive...")
+                    driveDelete(token, entry.value.id)
+                    removed++
+                }
+            }
+        }
+        return "Drive cleanup done: " + removed + " unused file(s) removed. Projects you deleted from this phone were not touched."
+    } catch (e: Exception) {
+        return "Drive cleanup failed: " + e.message
+    }
+}
+
 fun backupAll(context: Context, token: String, onProgress: (String) -> Unit): String {
     try {
-        val root = File(context.filesDir, "projects")
-        val all = root.walkTopDown()
-            .filter { it.isFile && !it.name.endsWith(".part") }
-            .toList()
+        val all = keptFiles(context)
         if (all.isEmpty()) return "Nothing to back up yet. Import media first."
 
         val existing = driveList(token)
         var done = 0
         var skipped = 0
         for (f in all) {
-            val name = f.relativeTo(context.filesDir).path
+            val name = f.relativeTo(context.filesDir).path.replace(File.separatorChar, '/')
             val ex = existing[name]
             if (sameFile(ex, f)) {
                 skipped++
@@ -138,11 +239,11 @@ fun backupAll(context: Context, token: String, onProgress: (String) -> Unit): St
         val after = driveList(token)
         var ok = 0
         for (f in all) {
-            val name = f.relativeTo(context.filesDir).path
+            val name = f.relativeTo(context.filesDir).path.replace(File.separatorChar, '/')
             if (sameFile(after[name], f)) ok++
         }
         return if (ok == all.size) {
-            "Backup verified: all " + ok + " file(s) are in Google Drive. New uploads: " + done
+            "Backup verified: all " + ok + " file(s) you added are in Google Drive. New uploads: " + done
         } else {
             "Backup incomplete: only " + ok + " of " + all.size + " file(s) verified in Drive."
         }
@@ -151,46 +252,76 @@ fun backupAll(context: Context, token: String, onProgress: (String) -> Unit): St
     }
 }
 
+fun downloadFromDrive(token: String, item: DriveItem, target: File): String? {
+    try {
+        target.parentFile?.mkdirs()
+        val c = URL("https://www.googleapis.com/drive/v3/files/" + item.id + "?alt=media")
+            .openConnection() as HttpURLConnection
+        c.connectTimeout = 30000
+        c.readTimeout = 300000
+        c.setRequestProperty("Authorization", "Bearer " + token)
+        if (c.responseCode !in 200..299) {
+            return "download error " + c.responseCode
+        }
+        val tmp = File(target.path + ".part")
+        c.inputStream.use { input ->
+            tmp.outputStream().use { output -> input.copyTo(output) }
+        }
+        if (tmp.length() != item.size) {
+            tmp.delete()
+            return "a file came back with the wrong size"
+        }
+        if (target.exists()) target.delete()
+        tmp.renameTo(target)
+        return null
+    } catch (e: Exception) {
+        return e.message ?: "unknown error"
+    }
+}
+
 fun restoreAll(context: Context, token: String, onProgress: (String) -> Unit): String {
     try {
         val items = driveList(token)
-        val names = items.keys.filter { it.startsWith("projects/") }
-        if (names.isEmpty()) return "No backup found in Google Drive."
+        val jsonNames = items.keys.filter { it.startsWith("projects/") && it.endsWith("/project.json") }
+        if (jsonNames.isEmpty()) return "No backup found in Google Drive."
 
-        val projectsRoot = File(context.filesDir, "projects").canonicalFile
+        val projectsRootDir = File(context.filesDir, "projects").canonicalFile
         var got = 0
         var had = 0
-        for (name in names) {
-            val target = File(context.filesDir, name).canonicalFile
-            if (!target.path.startsWith(projectsRoot.path + File.separator)) continue
+
+        for (name in jsonNames) {
             val item = items[name] ?: continue
+            val target = File(context.filesDir, name).canonicalFile
+            if (!target.path.startsWith(projectsRootDir.path + File.separator)) continue
             if (target.exists()) {
-                if (target.name.endsWith(".json") || target.length() == item.size) {
+                had++
+                continue
+            }
+            onProgress("Restoring project settings...")
+            val err = downloadFromDrive(token, item, target)
+            if (err != null) return "Restore stopped: " + err
+            got++
+        }
+
+        for (name in jsonNames) {
+            val dir = File(context.filesDir, name).canonicalFile.parentFile ?: continue
+            if (!dir.path.startsWith(projectsRootDir.path + File.separator)) continue
+            val keep = keepSet(dir) ?: continue
+            val prefix = "projects/" + dir.name + "/"
+            for (rel in keep) {
+                if (rel == "project.json") continue
+                val item = items[prefix + rel] ?: continue
+                val target = File(dir, rel).canonicalFile
+                if (!target.path.startsWith(projectsRootDir.path + File.separator)) continue
+                if (target.exists() && target.length() == item.size) {
                     had++
                     continue
                 }
+                onProgress("Restoring your files... (" + (got + had) + ")")
+                val err = downloadFromDrive(token, item, target)
+                if (err != null) return "Restore stopped: " + err
+                got++
             }
-            onProgress("Restoring " + (got + had + 1) + " of " + names.size + "...")
-            target.parentFile?.mkdirs()
-            val c = URL("https://www.googleapis.com/drive/v3/files/" + item.id + "?alt=media")
-                .openConnection() as HttpURLConnection
-            c.connectTimeout = 30000
-            c.readTimeout = 300000
-            c.setRequestProperty("Authorization", "Bearer " + token)
-            if (c.responseCode !in 200..299) {
-                return "Restore stopped: download error " + c.responseCode
-            }
-            val tmp = File(target.path + ".part")
-            c.inputStream.use { input ->
-                tmp.outputStream().use { output -> input.copyTo(output) }
-            }
-            if (tmp.length() != item.size) {
-                tmp.delete()
-                return "Restore stopped: a file came back with the wrong size."
-            }
-            if (target.exists()) target.delete()
-            tmp.renameTo(target)
-            got++
         }
         return "Restore complete: " + got + " restored, " + had + " already on this phone."
     } catch (e: Exception) {
