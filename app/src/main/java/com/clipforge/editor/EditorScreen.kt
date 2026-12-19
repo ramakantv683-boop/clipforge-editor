@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -322,6 +323,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
     val hasMusic = musicFile != null && musicFile.exists()
     val animPreviewOn = activeTool == "Text" && textTab == "anim" && selOv != null
+    val animTabOpen = activeTool == "Text" && textTab == "anim"
 
     val exo = remember { ExoPlayer.Builder(context).build() }
     val musicPlayer = remember { ExoPlayer.Builder(context).build() }
@@ -350,8 +352,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
-    LaunchedEffect(animPreviewOn) {
-        if (animPreviewOn) {
+    LaunchedEffect(animTabOpen) {
+        if (animTabOpen) {
             while (true) {
                 withFrameMillis { animClock = it }
             }
@@ -747,9 +749,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                             val fontSp = with(density) { sizePx.toSp() }
                             val isAnimSel = animPreviewOn && selOv == ov.id
                             if (isAnimSel) {
-                                val inMs = animById[ov.animIn]?.ms ?: 0
-                                val outMs = animById[ov.animOut]?.ms ?: 0
-                                val life = (inMs + outMs + 1400).toLong()
+                                val inMs = animById[ov.animIn]?.let { effMs(it, ov.animSpeed) } ?: 0f
+                                val outMs = animById[ov.animOut]?.let { effMs(it, ov.animSpeed) } ?: 0f
+                                val life = (inMs + outMs + 1400f).toLong()
                                 val cyc = life + 500L
                                 val relT = animClock - animBase
                                 val tt = if (relT < 0L) 0L else minOf(relT % cyc, life)
@@ -859,10 +861,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 300.dp)
-                    .verticalScroll(rememberScrollState())
                     .background(Theme.surface2)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -872,96 +872,103 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     TabIcon("A", textTab == "anim", true) { textTab = "anim" }
                     TabIcon("⏱️", textTab == "time", false) { textTab = "time" }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
 
                 if (textTab == "text") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = newText,
-                            onValueChange = { newText = it },
-                            label = { Text("Type a new text") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        GradientButton("Add") {
-                            if (newText.isNotBlank()) {
-                                addOverlay(newText.trim(), 0.08f)
-                                newText = ""
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    if (chosen != null) {
-                        var editTxt by remember(chosen.id) { mutableStateOf(chosen.text) }
-                        var sz by remember(chosen.id, chosen.size) { mutableStateOf(chosen.size) }
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 250.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
-                                value = editTxt,
-                                onValueChange = { editTxt = it },
-                                label = { Text("Edit the selected text") },
+                                value = newText,
+                                onValueChange = { newText = it },
+                                label = { Text("Type a new text") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(Modifier.width(8.dp))
-                            GradientButton("Update") {
-                                if (editTxt.isNotBlank()) {
-                                    updateOverlay(chosen.id) { it.copy(text = editTxt.trim()) }
+                            GradientButton("Add") {
+                                if (newText.isNotBlank()) {
+                                    addOverlay(newText.trim(), 0.08f)
+                                    newText = ""
                                 }
                             }
                         }
-                        Text(
-                            "Size   (drag the text on the preview to move it)",
-                            color = Theme.sub,
-                            fontSize = 12.sp
-                        )
-                        Slider(
-                            value = sz,
-                            onValueChange = { sz = it },
-                            valueRange = 0.03f..0.3f,
-                            onValueChangeFinished = {
-                                updateOverlay(chosen.id) { it.copy(size = sz) }
-                            },
-                            colors = SliderDefaults.colors(
-                                thumbColor = Theme.accent,
-                                activeTrackColor = Theme.accent
+                        Spacer(Modifier.height(8.dp))
+                        if (chosen != null) {
+                            var editTxt by remember(chosen.id) { mutableStateOf(chosen.text) }
+                            var sz by remember(chosen.id, chosen.size) { mutableStateOf(chosen.size) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = editTxt,
+                                    onValueChange = { editTxt = it },
+                                    label = { Text("Edit the selected text") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                GradientButton("Update") {
+                                    if (editTxt.isNotBlank()) {
+                                        updateOverlay(chosen.id) { it.copy(text = editTxt.trim()) }
+                                    }
+                                }
+                            }
+                            Text(
+                                "Size   (drag the text on the preview to move it)",
+                                color = Theme.sub,
+                                fontSize = 12.sp
                             )
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            for (col in textColors) {
-                                val argb = col.toArgb()
-                                Box(
-                                    Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .background(col)
-                                        .border(
-                                            if (chosen.color == argb) 3.dp else 1.dp,
-                                            if (chosen.color == argb) Theme.accent else Theme.sub,
-                                            CircleShape
-                                        )
-                                        .clickable {
-                                            updateOverlay(chosen.id) { it.copy(color = argb) }
-                                        }
+                            Slider(
+                                value = sz,
+                                onValueChange = { sz = it },
+                                valueRange = 0.03f..0.3f,
+                                onValueChangeFinished = {
+                                    updateOverlay(chosen.id) { it.copy(size = sz) }
+                                },
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Theme.accent,
+                                    activeTrackColor = Theme.accent
                                 )
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                for (col in textColors) {
+                                    val argb = col.toArgb()
+                                    Box(
+                                        Modifier
+                                            .size(30.dp)
+                                            .clip(CircleShape)
+                                            .background(col)
+                                            .border(
+                                                if (chosen.color == argb) 3.dp else 1.dp,
+                                                if (chosen.color == argb) Theme.accent else Theme.sub,
+                                                CircleShape
+                                            )
+                                            .clickable {
+                                                updateOverlay(chosen.id) { it.copy(color = argb) }
+                                            }
+                                    )
+                                }
+                                Chip("Delete", false) {
+                                    commit(
+                                        clips,
+                                        settings.copy(overlays = settings.overlays.filter { it.id != chosen.id })
+                                    )
+                                    selOv = null
+                                }
                             }
-                            Chip("Delete", false) {
-                                commit(
-                                    clips,
-                                    settings.copy(overlays = settings.overlays.filter { it.id != chosen.id })
-                                )
-                                selOv = null
-                            }
+                        } else {
+                            Text(
+                                "Add a text, or tap a text on the preview to edit it. Then open the A tab for animations.",
+                                color = Theme.sub,
+                                fontSize = 12.sp
+                            )
                         }
-                    } else {
-                        Text(
-                            "Add a text, or tap a text on the preview to edit it. Then open the A tab for animations.",
-                            color = Theme.sub,
-                            fontSize = 12.sp
-                        )
                     }
                 } else if (textTab == "anim") {
                     if (chosen == null) {
@@ -971,12 +978,6 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                             fontSize = 12.sp
                         )
                     } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Chip("IN", animTab == "in") { animTab = "in" }
-                            Chip("OUT", animTab == "out") { animTab = "out" }
-                            Chip("LOOP", animTab == "loop") { animTab = "loop" }
-                        }
-                        Spacer(Modifier.height(8.dp))
                         val presets = when (animTab) {
                             "in" -> inPresets
                             "out" -> outPresets
@@ -997,80 +998,134 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                             }
                             animBase = animClock
                         }
+                        var spd by remember(chosen.id, chosen.animSpeed) {
+                            mutableStateOf(chosen.animSpeed.toFloat())
+                        }
+                        val level = Math.round(spd)
+                        val cats = remember(animTab) { presets.groupBy { it.category } }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip("IN", animTab == "in") { animTab = "in" }
+                            Chip("OUT", animTab == "out") { animTab = "out" }
+                            Chip("LOOP", animTab == "loop") { animTab = "loop" }
+                        }
                         Text(
-                            "Selected: " + (animById[currentId]?.name ?: "None") +
-                                "     (" + animTotalCount + " animations in total)",
+                            "Speed  " + level + " / 10   (" + speedWord(level) + ")   •   0 normal, 5 medium, 10 fastest",
                             color = Color.White,
                             fontSize = 12.sp
                         )
-                        Spacer(Modifier.height(6.dp))
-                        Chip("None (no animation)", currentId.isEmpty()) { picked("") }
-                        val cats = remember(animTab) { presets.groupBy { it.category } }
-                        for ((cat, list) in cats) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(cat.uppercase(), color = Theme.sub, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(4.dp))
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(list, key = { it.id }) { p ->
-                                    AnimCard(p, animTab, p.id == currentId, animClock) {
-                                        picked(p.id)
+                        Slider(
+                            value = spd,
+                            onValueChange = { spd = it },
+                            valueRange = 0f..10f,
+                            steps = 9,
+                            onValueChangeFinished = {
+                                updateOverlay(chosen.id) { it.copy(animSpeed = Math.round(spd)) }
+                                animBase = animClock
+                            },
+                            colors = SliderDefaults.colors(
+                                thumbColor = Theme.accent,
+                                activeTrackColor = Theme.accent
+                            )
+                        )
+                        Text(
+                            "Selected: " + (animById[currentId]?.name ?: "None") +
+                                "     (" + animTotalCount + " animations in total)",
+                            color = Theme.sub,
+                            fontSize = 11.sp
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        LazyColumn(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(230.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            item(key = "none") {
+                                Chip("None (no animation)", currentId.isEmpty()) { picked("") }
+                            }
+                            for ((cat, list) in cats) {
+                                item(key = "h:" + cat) {
+                                    Text(
+                                        cat.uppercase(),
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(top = 8.dp)
+                                    )
+                                }
+                                val rows = list.chunked(3)
+                                items(rows, key = { r -> r[0].id }) { r ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        for (p in r) {
+                                            AnimCard(p, animTab, p.id == currentId, animClock) {
+                                                picked(p.id)
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 } else {
-                    if (chosen == null) {
-                        Text("Select a text first (tap it on the preview).", color = Theme.sub, fontSize = 12.sp)
-                    } else {
-                        val maxSec = maxOf(1f, totalMs / 1000f)
-                        var st by remember(chosen.id, chosen.startMs) { mutableStateOf(chosen.startMs / 1000f) }
-                        var du by remember(chosen.id, chosen.durMs) { mutableStateOf(chosen.durMs / 1000f) }
-                        Text(
-                            "Shows from " + String.format("%.1f", st) + " s",
-                            color = Color.White,
-                            fontSize = 13.sp
-                        )
-                        Slider(
-                            value = st.coerceIn(0f, maxSec),
-                            onValueChange = { st = it },
-                            valueRange = 0f..maxSec,
-                            onValueChangeFinished = {
-                                val ms = Math.round(st * 10f) * 100L
-                                updateOverlay(chosen.id) { it.copy(startMs = ms) }
-                            },
-                            colors = SliderDefaults.colors(
-                                thumbColor = Theme.accent,
-                                activeTrackColor = Theme.accent
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 250.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        if (chosen == null) {
+                            Text("Select a text first (tap it on the preview).", color = Theme.sub, fontSize = 12.sp)
+                        } else {
+                            val maxSec = maxOf(1f, totalMs / 1000f)
+                            var st by remember(chosen.id, chosen.startMs) { mutableStateOf(chosen.startMs / 1000f) }
+                            var du by remember(chosen.id, chosen.durMs) { mutableStateOf(chosen.durMs / 1000f) }
+                            Text(
+                                "Shows from " + String.format("%.1f", st) + " s",
+                                color = Color.White,
+                                fontSize = 13.sp
                             )
-                        )
-                        Text(
-                            if (du < 0.1f) {
-                                "Stays until the end of the video"
-                            } else {
-                                "Stays for " + String.format("%.1f", du) + " s"
-                            },
-                            color = Color.White,
-                            fontSize = 13.sp
-                        )
-                        Slider(
-                            value = du.coerceIn(0f, maxSec),
-                            onValueChange = { du = it },
-                            valueRange = 0f..maxSec,
-                            onValueChangeFinished = {
-                                val ms = Math.round(du * 10f) * 100L
-                                updateOverlay(chosen.id) { it.copy(durMs = ms) }
-                            },
-                            colors = SliderDefaults.colors(
-                                thumbColor = Theme.accent,
-                                activeTrackColor = Theme.accent
+                            Slider(
+                                value = st.coerceIn(0f, maxSec),
+                                onValueChange = { st = it },
+                                valueRange = 0f..maxSec,
+                                onValueChangeFinished = {
+                                    val ms = Math.round(st * 10f) * 100L
+                                    updateOverlay(chosen.id) { it.copy(startMs = ms) }
+                                },
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Theme.accent,
+                                    activeTrackColor = Theme.accent
+                                )
                             )
-                        )
-                        Text(
-                            "Total video length: " + String.format("%.1f", maxSec) + " s",
-                            color = Theme.sub,
-                            fontSize = 12.sp
-                        )
+                            Text(
+                                if (du < 0.1f) {
+                                    "Stays until the end of the video"
+                                } else {
+                                    "Stays for " + String.format("%.1f", du) + " s"
+                                },
+                                color = Color.White,
+                                fontSize = 13.sp
+                            )
+                            Slider(
+                                value = du.coerceIn(0f, maxSec),
+                                onValueChange = { du = it },
+                                valueRange = 0f..maxSec,
+                                onValueChangeFinished = {
+                                    val ms = Math.round(du * 10f) * 100L
+                                    updateOverlay(chosen.id) { it.copy(durMs = ms) }
+                                },
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Theme.accent,
+                                    activeTrackColor = Theme.accent
+                                )
+                            )
+                            Text(
+                                "Total video length: " + String.format("%.1f", maxSec) + " s",
+                                color = Theme.sub,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                 }
             }
@@ -1486,144 +1541,146 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             }
         }
 
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(Theme.surface)
-                .padding(vertical = 10.dp)
-        ) {
-            Text(
-                "Timeline  •  " + clips.size + " clip(s)  •  canvas " + canvas,
-                color = Theme.sub,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
-            )
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+        if (!animTabOpen) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface)
+                    .padding(vertical = 10.dp)
             ) {
-                itemsIndexed(clips, key = { _, c -> c.id }) { i, c ->
-                    val border = if (i == sel) {
-                        Modifier.border(2.dp, Theme.accent, RoundedCornerShape(8.dp))
-                    } else {
-                        Modifier
+                Text(
+                    "Timeline  •  " + clips.size + " clip(s)  •  canvas " + canvas,
+                    color = Theme.sub,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    itemsIndexed(clips, key = { _, c -> c.id }) { i, c ->
+                        val border = if (i == sel) {
+                            Modifier.border(2.dp, Theme.accent, RoundedCornerShape(8.dp))
+                        } else {
+                            Modifier
+                        }
+                        Box(
+                            Modifier
+                                .size(width = 72.dp, height = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .then(border)
+                                .clickable { selected = i }
+                        ) {
+                            if (mediaFolder != null) {
+                                MediaThumb(File(mediaFolder, c.file), 200, Modifier.fillMaxSize(), ContentScale.Crop)
+                            }
+                            Text(
+                                (i + 1).toString(),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .background(Color(0x99000000))
+                                    .padding(horizontal = 4.dp)
+                            )
+                            if (c.startMs > 0 || c.endMs > 0) {
+                                Text(
+                                    "✂️",
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.align(Alignment.BottomEnd)
+                                )
+                            }
+                            if (c.filter.isNotEmpty()) {
+                                Text(
+                                    "🎨",
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.align(Alignment.CenterEnd)
+                                )
+                            }
+                            if (c.flipH || c.flipV) {
+                                Text(
+                                    "✨",
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.align(Alignment.CenterStart)
+                                )
+                            }
+                            if (!isVideoFile(File(c.file))) {
+                                Text(
+                                    "⏱" + String.format("%.1f", c.photoMs / 1000f) + "s",
+                                    color = Color.White,
+                                    fontSize = 9.sp,
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .background(Color(0x99000000))
+                                        .padding(horizontal = 3.dp)
+                                )
+                            }
+                            if (c.rotation != 0) {
+                                Text(
+                                    "↻" + c.rotation,
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .background(Color(0x99000000))
+                                        .padding(horizontal = 3.dp)
+                                )
+                            }
+                            if (c.fill) {
+                                Text(
+                                    "FILL",
+                                    color = Color.White,
+                                    fontSize = 9.sp,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .background(Color(0x99000000))
+                                        .padding(horizontal = 3.dp)
+                                )
+                            }
+                        }
                     }
-                    Box(
-                        Modifier
-                            .size(width = 72.dp, height = 48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .then(border)
-                            .clickable { selected = i }
-                    ) {
-                        if (mediaFolder != null) {
-                            MediaThumb(File(mediaFolder, c.file), 200, Modifier.fillMaxSize(), ContentScale.Crop)
-                        }
-                        Text(
-                            (i + 1).toString(),
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .background(Color(0x99000000))
-                                .padding(horizontal = 4.dp)
-                        )
-                        if (c.startMs > 0 || c.endMs > 0) {
-                            Text(
-                                "✂️",
-                                fontSize = 12.sp,
-                                modifier = Modifier.align(Alignment.BottomEnd)
-                            )
-                        }
-                        if (c.filter.isNotEmpty()) {
-                            Text(
-                                "🎨",
-                                fontSize = 11.sp,
-                                modifier = Modifier.align(Alignment.CenterEnd)
-                            )
-                        }
-                        if (c.flipH || c.flipV) {
-                            Text(
-                                "✨",
-                                fontSize = 11.sp,
-                                modifier = Modifier.align(Alignment.CenterStart)
-                            )
-                        }
-                        if (!isVideoFile(File(c.file))) {
-                            Text(
-                                "⏱" + String.format("%.1f", c.photoMs / 1000f) + "s",
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .background(Color(0x99000000))
-                                    .padding(horizontal = 3.dp)
-                            )
-                        }
-                        if (c.rotation != 0) {
-                            Text(
-                                "↻" + c.rotation,
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .background(Color(0x99000000))
-                                    .padding(horizontal = 3.dp)
-                            )
-                        }
-                        if (c.fill) {
-                            Text(
-                                "FILL",
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .background(Color(0x99000000))
-                                    .padding(horizontal = 3.dp)
-                            )
+                    item {
+                        Box(
+                            Modifier
+                                .size(width = 48.dp, height = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Theme.gradient)
+                                .clickable { onAdd() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("+", color = Color.White, fontSize = 24.sp)
                         }
                     }
                 }
-                item {
-                    Box(
-                        Modifier
-                            .size(width = 48.dp, height = 48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Theme.gradient)
-                            .clickable { onAdd() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("+", color = Color.White, fontSize = 24.sp)
-                    }
+                if (hasMusic) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "🎵 " + settings.musicName +
+                            (if (settings.muteOriginal) "   (video sound off)" else ""),
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Theme.surface2)
+                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                    )
                 }
-            }
-            if (hasMusic) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "🎵 " + settings.musicName +
-                        (if (settings.muteOriginal) "   (video sound off)" else ""),
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Theme.surface2)
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
-                )
-            }
-            if (settings.overlays.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "🔤 " + settings.overlays.size + " text / sticker / photo item(s) on the video",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Theme.surface2)
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
-                )
+                if (settings.overlays.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "🔤 " + settings.overlays.size + " text / sticker / photo item(s) on the video",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Theme.surface2)
+                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                    )
+                }
             }
         }
 
