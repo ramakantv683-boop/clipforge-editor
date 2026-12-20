@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -31,7 +30,6 @@ import androidx.media3.ui.PlayerView
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -62,7 +60,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var totalMs by remember { mutableStateOf(0L) }
     var durations by remember(key) { mutableStateOf<Map<String, Long>>(emptyMap()) }
     var playMs by remember(key) { mutableStateOf(0L) }
+    var playingAll by remember { mutableStateOf(false) }
     val pendingSeek = remember { longArrayOf(-1L) }
+    val loadedId = remember { arrayOfNulls<String>(1) }
 
     val canvas = settings.canvas
     val sel = if (selected < clips.size) selected else maxOf(0, clips.size - 1)
@@ -82,18 +82,14 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
     val items = remember(clips, durations) { tlBuild(clips, durations) }
     val tlTotal = tlTotalMs(items)
-    val itemsState = rememberUpdatedState(items)
 
     val exo = remember { ExoPlayer.Builder(context).build() }
     val musicPlayer = remember { ExoPlayer.Builder(context).build() }
     val pvRef = remember { arrayOfNulls<PlayerView>(1) }
-    var isPlaying by remember { mutableStateOf(false) }
-    var pos by remember { mutableStateOf(0L) }
     var dur by remember { mutableStateOf(0L) }
     var vidSize by remember { mutableStateOf(IntSize.Zero) }
     val photoSize = remember(curFile?.path) { photoDims(curFile) }
 
-    val curState = rememberUpdatedState(cur)
     val filterName = cur?.filter ?: ""
 
     SideEffect {
@@ -132,10 +128,6 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
     DisposableEffect(exo) {
         val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-            }
-
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 val swap = videoSize.unappliedRotationDegrees % 180 == 90
                 vidSize = if (swap) {
@@ -157,13 +149,15 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         if (cur != null && curFile != null && isVideoFile(curFile)) {
             exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(curFile)))
             exo.prepare()
-            exo.playWhenReady = false
             exo.seekTo(if (pendingSeek[0] >= 0L) pendingSeek[0] else cur.startMs)
             pendingSeek[0] = -1L
+            exo.playWhenReady = playingAll
+            loadedId[0] = cur.id
         } else {
             exo.stop()
             exo.clearMediaItems()
             pendingSeek[0] = -1L
+            loadedId[0] = cur?.id
         }
     }
 
@@ -179,38 +173,22 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
-    LaunchedEffect(settings.musicVolume, settings.muteOriginal) {
-        musicPlayer.volume = settings.musicVolume
-        exo.volume = if (settings.muteOriginal) 0f else 1f
-    }
-
-    LaunchedEffect(isPlaying, hasMusic) {
-        if (isPlaying && hasMusic) {
-            musicPlayer.play()
-        } else {
-            musicPlayer.pause()
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            pos = exo.currentPosition
-            dur = if (exo.duration > 0) exo.duration else 0L
-            val c = curState.value
-            if (c != null && exo.isPlaying) {
-                val endMs = if (c.endMs > 0) c.endMs else dur
-                if (endMs > 0 && pos >= endMs) {
-                    exo.pause()
-                    exo.seekTo(c.startMs)
-                }
-                val item = itemsState.value.firstOrNull { x -> x.clip.id == c.id }
-                if (item != null) {
-                    playMs = (item.startAtMs + (pos - c.startMs)).coerceIn(item.startAtMs, item.endAtMs)
-                }
-            }
-            delay(80)
-        }
-    }
+    PlaybackDriver(
+        exo = exo,
+        musicPlayer = musicPlayer,
+        playingAll = playingAll,
+        items = items,
+        cur = cur,
+        playMs = playMs,
+        loadedId = loadedId,
+        pendingSeek = pendingSeek,
+        hasMusic = hasMusic,
+        settings = settings,
+        onDur = { d -> dur = d },
+        onPlayMs = { t -> playMs = t },
+        onGoTo = { i -> selected = i },
+        onStop = { playingAll = false }
+    )
 
     fun toast(msg: String) {
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -293,9 +271,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         if (items.isEmpty()) return
         val tt = t.coerceIn(0L, tlTotalMs(items))
         playMs = tt
+        playingAll = false
+        exo.pause()
         val idx = tlIndexAt(items, tt)
         val item = items[idx]
-        if (isPlaying) exo.pause()
         if (idx != sel) {
             pendingSeek[0] = if (item.isVideo) item.clip.startMs + (tt - item.startAtMs) else -1L
             selected = idx
@@ -307,12 +286,39 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     fun selectClip(i: Int) {
         val item = items.getOrNull(i) ?: return
         playMs = item.startAtMs
-        if (isPlaying) exo.pause()
+        playingAll = false
+        exo.pause()
         if (i == sel) {
             if (item.isVideo) exo.seekTo(item.clip.startMs)
         } else {
             pendingSeek[0] = -1L
             selected = i
+        }
+    }
+
+    fun togglePlay() {
+        if (items.isEmpty()) {
+            toast("Add a clip first")
+        } else if (playingAll) {
+            playingAll = false
+            exo.pause()
+        } else {
+            var t = playMs
+            if (t >= tlTotalMs(items) - 50L) t = 0L
+            val idx = tlIndexAt(items, t)
+            val item = items[idx]
+            playMs = t
+            playingAll = true
+            if (idx != sel) {
+                pendingSeek[0] = if (item.isVideo) item.clip.startMs + (t - item.startAtMs) else -1L
+                selected = idx
+            } else {
+                loadedId[0] = item.clip.id
+                if (item.isVideo) {
+                    exo.seekTo(item.clip.startMs + (t - item.startAtMs))
+                    exo.play()
+                }
+            }
         }
     }
 
@@ -454,28 +460,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         )
 
         PlayBar(
-            pos = pos,
-            dur = dur,
-            isPlaying = isPlaying,
-            onSeek = { f -> if (dur > 0) exo.seekTo((f * dur).toLong()) },
-            onPlayPause = {
-                if (!currentIsVideo) {
-                    toast("Select a video clip to play")
-                } else if (isPlaying) {
-                    exo.pause()
-                } else {
-                    if (exo.playbackState == Player.STATE_ENDED) exo.seekTo(0)
-                    val c = cur
-                    if (c != null) {
-                        val endMs = if (c.endMs > 0) c.endMs else dur
-                        val p = exo.currentPosition
-                        if (p < c.startMs || (endMs > 0 && p >= endMs - 50)) {
-                            exo.seekTo(c.startMs)
-                        }
-                    }
-                    exo.play()
-                }
-            }
+            pos = playMs,
+            dur = tlTotal,
+            isPlaying = playingAll,
+            onSeek = { f -> scrubTo((f * tlTotal).toLong()) },
+            onPlayPause = { togglePlay() }
         )
 
         if (exportOpen) {
