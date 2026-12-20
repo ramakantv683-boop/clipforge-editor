@@ -3,41 +3,67 @@ package com.clipforge.editor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 
+const val TL_DP_PER_SEC = 40
+
 @Composable
 fun TimelineBar(
-    clips: List<Clip>,
+    items: List<TlItem>,
+    playMs: Long,
+    totalMs: Long,
     sel: Int,
-    canvas: String,
     mediaFolder: File?,
     hasMusic: Boolean,
     settings: Settings,
-    onSelect: (Int) -> Unit,
+    onScrub: (Long) -> Unit,
+    onSelectClip: (Int) -> Unit,
     onAdd: () -> Unit
 ) {
+    val density = LocalDensity.current
+    val pxPerMs = with(density) { TL_DP_PER_SEC.dp.toPx() } / 1000f
+    var areaSize by remember { mutableStateOf(IntSize.Zero) }
+    val nowMs = rememberUpdatedState(playMs)
+    val nowTotal = rememberUpdatedState(totalMs)
+    val scrub = rememberUpdatedState(onScrub)
+    val halfPx = areaSize.width / 2f
+    val shift = (halfPx - playMs * pxPerMs).toInt()
+    val rowTop = with(density) { 24.dp.roundToPx() }
+
     Column(
         Modifier
             .fillMaxWidth()
@@ -45,107 +71,107 @@ fun TimelineBar(
             .padding(vertical = 10.dp)
     ) {
         Text(
-            "Timeline  •  " + clips.size + " clip(s)  •  canvas " + canvas,
+            "Timeline  •  " + fmtTime(playMs) + " / " + fmtTime(totalMs) +
+                "  •  " + items.size + " clip(s)",
             color = Theme.sub,
             fontSize = 12.sp,
             modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
         )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(96.dp)
+                .clipToBounds()
+                .background(Theme.surface2)
+                .onSizeChanged { areaSize = it }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { change, dx ->
+                        change.consume()
+                        val t = (nowMs.value - dx / pxPerMs).toLong().coerceIn(0L, nowTotal.value)
+                        scrub.value(t)
+                    }
+                }
         ) {
-            itemsIndexed(clips, key = { _, c -> c.id }) { i, c ->
-                val border = if (i == sel) {
+            val halfMs = if (pxPerMs > 0f) (halfPx / pxPerMs).toLong() else 0L
+            val fromSec = maxOf(0L, (playMs - halfMs) / 1000L - 1L).toInt()
+            val toSec = minOf(totalMs / 1000L, (playMs + halfMs) / 1000L + 1L).toInt()
+            for (s in fromSec..toSec) {
+                val x = (s * 1000 * pxPerMs).toInt() + shift
+                Box(
+                    Modifier
+                        .offset { IntOffset(x, 0) }
+                        .width(1.dp)
+                        .height(6.dp)
+                        .background(Theme.sub)
+                )
+                if (s % 2 == 0) {
+                    Text(
+                        s.toString() + "s",
+                        color = Theme.sub,
+                        fontSize = 10.sp,
+                        modifier = Modifier.offset { IntOffset(x + 4, 6) }
+                    )
+                }
+            }
+            for (item in items) {
+                val x = (item.startAtMs * pxPerMs).toInt() + shift
+                val wPx = (item.lenMs * pxPerMs).toInt()
+                if (areaSize.width > 0 && (x + wPx < 0 || x > areaSize.width)) continue
+                val wDp = with(density) { wPx.toDp() } - 3.dp
+                val showW = if (wDp < 6.dp) 6.dp else wDp
+                val borderMod = if (item.index == sel) {
                     Modifier.border(2.dp, Theme.accent, RoundedCornerShape(8.dp))
                 } else {
                     Modifier
                 }
                 Box(
                     Modifier
-                        .size(width = 72.dp, height = 48.dp)
+                        .offset { IntOffset(x, rowTop) }
+                        .requiredWidth(showW)
+                        .height(60.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .then(border)
-                        .clickable { onSelect(i) }
+                        .then(borderMod)
+                        .clickable { onSelectClip(item.index) }
                 ) {
                     if (mediaFolder != null) {
-                        MediaThumb(File(mediaFolder, c.file), 200, Modifier.fillMaxSize(), ContentScale.Crop)
+                        MediaThumb(
+                            File(mediaFolder, item.clip.file),
+                            200,
+                            Modifier.fillMaxSize(),
+                            ContentScale.Crop
+                        )
                     }
                     Text(
-                        (i + 1).toString(),
+                        (item.index + 1).toString() + "  " +
+                            (if (!item.isVideo) "Photo " else "") +
+                            String.format("%.1f", item.lenMs / 1000f) + "s",
                         color = Color.White,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .background(Color(0x99000000))
                             .padding(horizontal = 4.dp)
                     )
-                    if (c.startMs > 0 || c.endMs > 0) {
-                        Text(
-                            "✂️",
-                            fontSize = 12.sp,
-                            modifier = Modifier.align(Alignment.BottomEnd)
-                        )
-                    }
-                    if (c.filter.isNotEmpty()) {
-                        Text(
-                            "🎨",
-                            fontSize = 11.sp,
-                            modifier = Modifier.align(Alignment.CenterEnd)
-                        )
-                    }
-                    if (c.flipH || c.flipV) {
-                        Text(
-                            "✨",
-                            fontSize = 11.sp,
-                            modifier = Modifier.align(Alignment.CenterStart)
-                        )
-                    }
-                    if (!isVideoFile(File(c.file))) {
-                        Text(
-                            "⏱" + String.format("%.1f", c.photoMs / 1000f) + "s",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .background(Color(0x99000000))
-                                .padding(horizontal = 3.dp)
-                        )
-                    }
-                    if (c.rotation != 0) {
-                        Text(
-                            "↻" + c.rotation,
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .background(Color(0x99000000))
-                                .padding(horizontal = 3.dp)
-                        )
-                    }
-                    if (c.fill) {
-                        Text(
-                            "FILL",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .background(Color(0x99000000))
-                                .padding(horizontal = 3.dp)
-                        )
-                    }
                 }
             }
-            item {
-                Box(
-                    Modifier
-                        .size(width = 48.dp, height = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Theme.gradient)
-                        .clickable { onAdd() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("+", color = Color.White, fontSize = 24.sp)
-                }
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .width(2.dp)
+                    .fillMaxHeight()
+                    .background(Color.White)
+            )
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 6.dp)
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Theme.gradient)
+                    .clickable { onAdd() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("+", color = Color.White, fontSize = 24.sp)
             }
         }
         if (hasMusic) {
