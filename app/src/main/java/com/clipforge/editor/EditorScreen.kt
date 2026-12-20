@@ -60,6 +60,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var animClock by remember { mutableStateOf(0L) }
     var animBase by remember { mutableStateOf(0L) }
     var totalMs by remember { mutableStateOf(0L) }
+    var durations by remember(key) { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var playMs by remember(key) { mutableStateOf(0L) }
+    val pendingSeek = remember { longArrayOf(-1L) }
 
     val canvas = settings.canvas
     val sel = if (selected < clips.size) selected else maxOf(0, clips.size - 1)
@@ -76,6 +79,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val hasMusic = musicFile != null && musicFile.exists()
     val animPreviewOn = activeTool == "Text" && textTab == "anim" && selOv != null
     val animTabOpen = activeTool == "Text" && textTab == "anim"
+
+    val items = remember(clips, durations) { tlBuild(clips, durations) }
+    val tlTotal = tlTotalMs(items)
+    val itemsState = rememberUpdatedState(items)
 
     val exo = remember { ExoPlayer.Builder(context).build() }
     val musicPlayer = remember { ExoPlayer.Builder(context).build() }
@@ -113,6 +120,14 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
     LaunchedEffect(clips) {
         totalMs = withContext(Dispatchers.IO) { computeTotalMs(mediaFolder, clips) }
+        durations = withContext(Dispatchers.IO) { tlLoadDurations(mediaFolder, clips) }
+    }
+
+    LaunchedEffect(items) {
+        val item = items.getOrNull(sel)
+        if (item != null && (playMs < item.startAtMs || playMs > item.endAtMs)) {
+            playMs = item.startAtMs
+        }
     }
 
     DisposableEffect(exo) {
@@ -143,10 +158,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(curFile)))
             exo.prepare()
             exo.playWhenReady = false
-            exo.seekTo(cur.startMs)
+            exo.seekTo(if (pendingSeek[0] >= 0L) pendingSeek[0] else cur.startMs)
+            pendingSeek[0] = -1L
         } else {
             exo.stop()
             exo.clearMediaItems()
+            pendingSeek[0] = -1L
         }
     }
 
@@ -185,6 +202,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 if (endMs > 0 && pos >= endMs) {
                     exo.pause()
                     exo.seekTo(c.startMs)
+                }
+                val item = itemsState.value.firstOrNull { x -> x.clip.id == c.id }
+                if (item != null) {
+                    playMs = (item.startAtMs + (pos - c.startMs)).coerceIn(item.startAtMs, item.endAtMs)
                 }
             }
             delay(80)
@@ -265,6 +286,33 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             java.util.Collections.swap(list, sel, to)
             commit(list)
             selected = to
+        }
+    }
+
+    fun scrubTo(t: Long) {
+        if (items.isEmpty()) return
+        val tt = t.coerceIn(0L, tlTotalMs(items))
+        playMs = tt
+        val idx = tlIndexAt(items, tt)
+        val item = items[idx]
+        if (isPlaying) exo.pause()
+        if (idx != sel) {
+            pendingSeek[0] = if (item.isVideo) item.clip.startMs + (tt - item.startAtMs) else -1L
+            selected = idx
+        } else if (item.isVideo) {
+            exo.seekTo(item.clip.startMs + (tt - item.startAtMs))
+        }
+    }
+
+    fun selectClip(i: Int) {
+        val item = items.getOrNull(i) ?: return
+        playMs = item.startAtMs
+        if (isPlaying) exo.pause()
+        if (i == sel) {
+            if (item.isVideo) exo.seekTo(item.clip.startMs)
+        } else {
+            pendingSeek[0] = -1L
+            selected = i
         }
     }
 
@@ -487,14 +535,16 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
         if (!animTabOpen) {
             TimelineBar(
-                clips,
-                sel,
-                canvas,
-                mediaFolder,
-                hasMusic,
-                settings,
-                { i -> selected = i },
-                { onAdd() }
+                items = items,
+                playMs = playMs,
+                totalMs = tlTotal,
+                sel = sel,
+                mediaFolder = mediaFolder,
+                hasMusic = hasMusic,
+                settings = settings,
+                onScrub = { t -> scrubTo(t) },
+                onSelectClip = { i -> selectClip(i) },
+                onAdd = { onAdd() }
             )
         }
 
