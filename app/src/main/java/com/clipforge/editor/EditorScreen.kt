@@ -379,23 +379,33 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 toast("Rotated to " + newRot + " degrees")
             }
         } else if (name == "Split") {
-            val c = cur
-            if (c == null || !currentIsVideo) {
-                toast("Select a video clip first")
+            val item = items.getOrNull(tlIndexAt(items, playMs))
+            if (item == null) {
+                toast("Add a clip first")
             } else {
-                val sMs = c.startMs
-                val eMs = if (c.endMs > 0) c.endMs else dur
-                val at = exo.currentPosition
-                if (dur <= 0 || at < sMs + 300 || at > eMs - 300) {
-                    toast("Move the playhead inside the clip (not at its ends), then tap Split")
+                val off = playMs - item.startAtMs
+                if (off < 500L || off > item.lenMs - 500L) {
+                    toast("Move the white line inside a clip (not at its ends), then tap Split")
                 } else {
+                    val c = item.clip
                     val list = ArrayList<Clip>(clips)
                     val idx = list.indexOfFirst { it.id == c.id }
                     if (idx >= 0) {
-                        list[idx] = c.copy(endMs = at)
-                        list.add(idx + 1, c.copy(id = UUID.randomUUID().toString(), startMs = at))
+                        playingAll = false
+                        exo.pause()
+                        val newId = UUID.randomUUID().toString()
+                        if (item.isVideo) {
+                            val at = c.startMs + off
+                            list[idx] = c.copy(endMs = at)
+                            list.add(idx + 1, c.copy(id = newId, startMs = at))
+                        } else {
+                            val a = Math.round(off / 100f) * 100L
+                            val b = maxOf(500L, item.lenMs - a)
+                            list[idx] = c.copy(photoMs = a)
+                            list.add(idx + 1, c.copy(id = newId, photoMs = b))
+                        }
                         commit(list)
-                        toast("Split at " + fmtTime(at))
+                        toast("Split at " + fmtTime(playMs))
                     }
                 }
             }
@@ -456,7 +466,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             animPreviewOn = animPreviewOn,
             animClock = animClock,
             animBase = animBase,
-            onMoveOverlay = { id, nx, ny -> updateOverlay(id) { it.copy(x = nx, y = ny) } }
+            onMoveOverlay = { id, nx, ny -> updateOverlay(id) { it.copy(x = nx, y = ny) } },
+            playMs = playMs,
+            playing = playingAll
         )
 
         PlayBar(
