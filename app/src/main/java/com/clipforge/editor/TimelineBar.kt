@@ -53,19 +53,31 @@ fun TimelineBar(
     settings: Settings,
     onScrub: (Long) -> Unit,
     onSelectClip: (Int) -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    onResizePhoto: (String, Long) -> Unit = { _, _ -> }
 ) {
     val density = LocalDensity.current
     val pxPerMs = with(density) { TL_DP_PER_SEC.dp.toPx() } / 1000f
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
+    var liveLen by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
     val nowMs = rememberUpdatedState(playMs)
     val nowTotal = rememberUpdatedState(totalMs)
     val scrub = rememberUpdatedState(onScrub)
+    val resizeCb = rememberUpdatedState(onResizePhoto)
     val areaW = areaSize.width
     val halfPx = areaW / 2f
     val shift = (halfPx - playMs * pxPerMs).toInt()
     val rowTop = with(density) { 24.dp.roundToPx() }
     val tilePx = with(density) { TL_ROW_H.dp.roundToPx() }
+    val handlePx = with(density) { 24.dp.roundToPx() }
+
+    val views = ArrayList<TlItem>()
+    var runAt = 0L
+    for (x in items) {
+        val l = liveLen[x.clip.id]?.toLong() ?: x.lenMs
+        views.add(TlItem(x.clip, x.index, x.isVideo, x.fullMs, l, runAt))
+        runAt += l
+    }
 
     Column(
         Modifier
@@ -97,7 +109,7 @@ fun TimelineBar(
         ) {
             val halfMs = if (pxPerMs > 0f) (halfPx / pxPerMs).toLong() else 0L
             val fromSec = maxOf(0L, (playMs - halfMs) / 1000L - 1L).toInt()
-            val toSec = minOf(totalMs / 1000L, (playMs + halfMs) / 1000L + 1L).toInt()
+            val toSec = minOf(runAt / 1000L, (playMs + halfMs) / 1000L + 1L).toInt()
             for (s in fromSec..toSec) {
                 val x = (s * 1000 * pxPerMs).toInt() + shift
                 Box(
@@ -116,7 +128,7 @@ fun TimelineBar(
                     )
                 }
             }
-            for (item in items) {
+            for (item in views) {
                 val left = (item.startAtMs * pxPerMs).toInt() + shift
                 val wPx = (item.lenMs * pxPerMs).toInt()
                 val right = left + wPx
@@ -171,6 +183,45 @@ fun TimelineBar(
                             .background(Color(0x99000000))
                             .padding(horizontal = 4.dp)
                     )
+                }
+            }
+            for (item in views) {
+                if (item.index != sel || item.isVideo || areaW <= 0) continue
+                val orig = items.getOrNull(item.index) ?: continue
+                val cid = item.clip.id
+                val hx = (item.startAtMs * pxPerMs).toInt() + shift +
+                    (item.lenMs * pxPerMs).toInt() - handlePx
+                if (hx < -handlePx || hx > areaW) continue
+                Box(
+                    Modifier
+                        .offset { IntOffset(hx, rowTop) }
+                        .width(24.dp)
+                        .height(TL_ROW_H.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White)
+                        .pointerInput(cid, orig.lenMs) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    val v = liveLen[cid]
+                                    liveLen = liveLen - cid
+                                    if (v != null) {
+                                        val ms = Math.round(v / 100f) * 100L
+                                        resizeCb.value(cid, ms)
+                                    }
+                                },
+                                onDragCancel = {
+                                    liveLen = liveLen - cid
+                                }
+                            ) { change, dx ->
+                                change.consume()
+                                val base = liveLen[cid] ?: orig.lenMs.toFloat()
+                                val nv = (base + dx / pxPerMs).coerceIn(1000f, 60000f)
+                                liveLen = liveLen + (cid to nv)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("‹ ›", color = Color.Black, fontSize = 13.sp)
                 }
             }
             Box(
