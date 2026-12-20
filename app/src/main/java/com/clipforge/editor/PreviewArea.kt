@@ -57,7 +57,9 @@ fun PreviewArea(
     animPreviewOn: Boolean,
     animClock: Long,
     animBase: Long,
-    onMoveOverlay: (String, Float, Float) -> Unit
+    onMoveOverlay: (String, Float, Float) -> Unit,
+    playMs: Long = 0L,
+    playing: Boolean = false
 ) {
     val density = LocalDensity.current
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -112,6 +114,10 @@ fun PreviewArea(
                     }
                 }
                 for (ov in settings.overlays) {
+                    val inWindow = playMs >= ov.startMs &&
+                        (ov.durMs <= 0L || playMs < ov.startMs + ov.durMs)
+                    val keepForEdit = selOv == ov.id && !playing
+                    if (!inWindow && !keepForEdit) continue
                     val live = liveOv[ov.id]
                     val ox = live?.first ?: ov.x
                     val oy = live?.second ?: ov.y
