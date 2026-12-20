@@ -5,25 +5,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -35,16 +18,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -217,10 +195,6 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
 
-    fun soon(name: String) {
-        toast(name + ": coming in a later step")
-    }
-
     fun commit(newClips: List<Clip>, newSettings: Settings = settings) {
         undoStack = undoStack + listOf(Snap(clips, settings))
         redoStack = emptyList()
@@ -283,13 +257,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun moveClip(dir: Int) {
-        val from = sel
         val to = sel + dir
         if (to < 0 || to >= clips.size) {
             toast(if (dir < 0) "This clip is already first" else "This clip is already last")
         } else {
             val list = ArrayList<Clip>(clips)
-            java.util.Collections.swap(list, from, to)
+            java.util.Collections.swap(list, sel, to)
             commit(list)
             selected = to
         }
@@ -366,17 +339,14 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     val idx = list.indexOfFirst { it.id == c.id }
                     if (idx >= 0) {
                         list[idx] = c.copy(endMs = at)
-                        list.add(
-                            idx + 1,
-                            c.copy(id = UUID.randomUUID().toString(), startMs = at)
-                        )
+                        list.add(idx + 1, c.copy(id = UUID.randomUUID().toString(), startMs = at))
                         commit(list)
                         toast("Split at " + fmtTime(at))
                     }
                 }
             }
         } else {
-            soon(name)
+            toast(name + ": coming in a later step")
         }
     }
 
@@ -407,31 +377,127 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             .fillMaxSize()
             .background(Theme.bg)
     ) {
-        Spacer(Modifier.height(40.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconBtn("←") { onBack() }
-            Spacer(Modifier.weight(1f))
-            IconBtn("↶") { doUndo() }
-            IconBtn("↷") { doRedo() }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Theme.gradient)
-                    .clickable { exportOpen = !exportOpen }
-                    .padding(horizontal = 18.dp, vertical = 8.dp)
-            ) {
-                Text("Export", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-        }
+        EditorTopBar(
+            onBack = { onBack() },
+            onUndo = { doUndo() },
+            onRedo = { doRedo() },
+            onExport = { exportOpen = !exportOpen }
+        )
 
         PreviewArea(
-            Modifier.weight(1f),
-            cur,
-            curFile,
-            currentIsVideo,
+            modifier = Modifier.weight(1f),
+            cur = cur,
+            curFile = curFile,
+            currentIsVideo = currentIsVideo,
+            vidSize = vidSize,
+            photoSize = photoSize,
+            canvas = canvas,
+            filterName = filterName,
+            exo = exo,
+            pvRef = pvRef,
+            settings = settings,
+            overlayDir = overlayDir,
+            selOv = selOv,
+            onSelOv = { id -> selOv = id },
+            animPreviewOn = animPreviewOn,
+            animClock = animClock,
+            animBase = animBase,
+            onMoveOverlay = { id, nx, ny -> updateOverlay(id) { it.copy(x = nx, y = ny) } }
+        )
+
+        PlayBar(
+            pos = pos,
+            dur = dur,
+            isPlaying = isPlaying,
+            onSeek = { f -> if (dur > 0) exo.seekTo((f * dur).toLong()) },
+            onPlayPause = {
+                if (!currentIsVideo) {
+                    toast("Select a video clip to play")
+                } else if (isPlaying) {
+                    exo.pause()
+                } else {
+                    if (exo.playbackState == Player.STATE_ENDED) exo.seekTo(0)
+                    val c = cur
+                    if (c != null) {
+                        val endMs = if (c.endMs > 0) c.endMs else dur
+                        val p = exo.currentPosition
+                        if (p < c.startMs || (endMs > 0 && p >= endMs - 50)) {
+                            exo.seekTo(c.startMs)
+                        }
+                    }
+                    exo.play()
+                }
+            }
+        )
+
+        if (exportOpen) {
+            ExportPanel(
+                exportItems,
+                settings,
+                if (hasMusic) musicFile else null,
+                overlayDir,
+                photoForExport,
+                totalMs
+            )
+        }
+
+        ToolPanelHost(
+            activeTool = activeTool,
+            cur = cur,
+            sel = sel,
+            clipCount = clips.size,
+            currentIsVideo = currentIsVideo,
+            dur = dur,
+            exo = exo,
+            musicPlayer = musicPlayer,
+            hasMusic = hasMusic,
+            settings = settings,
+            selOv = selOv,
+            textTab = textTab,
+            animTab = animTab,
+            animClock = animClock,
+            totalMs = totalMs,
+            newText = newText,
+            onTextTab = { t -> textTab = t },
+            onAnimTab = { t -> animTab = t },
+            onAnimRestart = { animBase = animClock },
+            onNewText = { t -> newText = t },
+            onAddOverlay = { t, s -> addOverlay(t, s) },
+            onUpdateOverlay = { id, ch -> updateOverlay(id, ch) },
+            onDeleteOverlay = { id -> deleteOverlay(id) },
+            onUpdateClip = { id, ch -> updateClip(id, ch) },
+            onMoveClip = { d -> moveClip(d) },
+            onApplyFilterAll = { f ->
+                commit(clips.map { it.copy(filter = f) })
+                toast("Filter applied to all clips")
+            },
+            onSettings = { s -> commit(clips, s) },
+            onRemoveClip = {
+                val c = cur
+                if (c != null) {
+                    commit(clips.filter { it.id != c.id })
+                    activeTool = null
+                    toast("Clip removed")
+                }
+            },
+            onCloseTool = { activeTool = null },
+            onPickMusic = { musicPicker.launch("audio/*") },
+            onPickPhoto = { overlayPicker.launch("image/*") }
+        )
+
+        if (!animTabOpen) {
+            TimelineBar(
+                clips,
+                sel,
+                canvas,
+                mediaFolder,
+                hasMusic,
+                settings,
+                { i -> selected = i },
+                { onAdd() }
+            )
+        }
+
+        ToolStrip(activeTool) { name -> onTool(name) }
+    }
+}
