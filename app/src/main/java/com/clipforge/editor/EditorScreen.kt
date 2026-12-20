@@ -533,7 +533,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 settings = settings,
                 onScrub = { t -> scrubTo(t) },
                 onSelectClip = { i -> selectClip(i) },
-                onAdd = { onAdd() }
+                onAdd = { onAdd() },
+                onResizePhoto = { id, ms -> updateClip(id) { it.copy(photoMs = ms) } }
             )
         }
 
