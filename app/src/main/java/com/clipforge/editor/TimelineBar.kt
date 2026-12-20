@@ -13,9 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import java.io.File
 
 const val TL_DP_PER_SEC = 40
+const val TL_ROW_H = 60
 
 @Composable
 fun TimelineBar(
@@ -60,9 +61,11 @@ fun TimelineBar(
     val nowMs = rememberUpdatedState(playMs)
     val nowTotal = rememberUpdatedState(totalMs)
     val scrub = rememberUpdatedState(onScrub)
-    val halfPx = areaSize.width / 2f
+    val areaW = areaSize.width
+    val halfPx = areaW / 2f
     val shift = (halfPx - playMs * pxPerMs).toInt()
     val rowTop = with(density) { 24.dp.roundToPx() }
+    val tilePx = with(density) { TL_ROW_H.dp.roundToPx() }
 
     Column(
         Modifier
@@ -114,11 +117,14 @@ fun TimelineBar(
                 }
             }
             for (item in items) {
-                val x = (item.startAtMs * pxPerMs).toInt() + shift
+                val left = (item.startAtMs * pxPerMs).toInt() + shift
                 val wPx = (item.lenMs * pxPerMs).toInt()
-                if (areaSize.width > 0 && (x + wPx < 0 || x > areaSize.width)) continue
-                val wDp = with(density) { wPx.toDp() } - 3.dp
-                val showW = if (wDp < 6.dp) 6.dp else wDp
+                val right = left + wPx
+                val visL = maxOf(left, 0)
+                val visR = minOf(right, areaW)
+                if (areaW <= 0 || visR - visL < 2) continue
+                val rawDp = with(density) { (visR - visL).toDp() } - 2.dp
+                val sliceDp = if (rawDp < 2.dp) 2.dp else rawDp
                 val borderMod = if (item.index == sel) {
                     Modifier.border(2.dp, Theme.accent, RoundedCornerShape(8.dp))
                 } else {
@@ -126,20 +132,33 @@ fun TimelineBar(
                 }
                 Box(
                     Modifier
-                        .offset { IntOffset(x, rowTop) }
-                        .requiredWidth(showW)
-                        .height(60.dp)
+                        .offset { IntOffset(visL, rowTop) }
+                        .width(sliceDp)
+                        .height(TL_ROW_H.dp)
                         .clip(RoundedCornerShape(8.dp))
+                        .background(Theme.surface)
                         .then(borderMod)
                         .clickable { onSelectClip(item.index) }
                 ) {
                     if (mediaFolder != null) {
-                        MediaThumb(
-                            File(mediaFolder, item.clip.file),
-                            200,
-                            Modifier.fillMaxSize(),
-                            ContentScale.Crop
-                        )
+                        val firstTile = (visL - left) / tilePx
+                        val lastTile = (visR - left - 1) / tilePx
+                        for (k in firstTile..lastTile) {
+                            val tileX = left + k * tilePx - visL
+                            Box(
+                                Modifier
+                                    .offset { IntOffset(tileX, 0) }
+                                    .wrapContentSize(Alignment.TopStart, unbounded = true)
+                                    .size(TL_ROW_H.dp)
+                            ) {
+                                MediaThumb(
+                                    File(mediaFolder, item.clip.file),
+                                    200,
+                                    Modifier.fillMaxSize(),
+                                    ContentScale.Crop
+                                )
+                            }
+                        }
                     }
                     Text(
                         (item.index + 1).toString() + "  " +
