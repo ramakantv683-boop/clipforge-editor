@@ -550,6 +550,18 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
+        if (!animTabOpen && settings.overlays.isNotEmpty()) {
+            OverlayTracks(
+                overlays = settings.overlays,
+                playMs = playMs,
+                totalMs = tlTotal,
+                selOv = selOv,
+                overlayDir = overlayDir,
+                onSelect = { id -> selOv = id },
+                onScrub = { t -> scrubTo(t) }
+            )
+        }
+
         ToolStrip(activeTool) { name -> onTool(name) }
     }
 }
