@@ -251,6 +251,19 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         selOv = null
     }
 
+    fun editOverlay(id: String) {
+        val o = settings.overlays.firstOrNull { it.id == id }
+        if (o != null) {
+            selOv = id
+            if (o.image.isNotEmpty()) {
+                activeTool = "Overlay"
+            } else {
+                activeTool = "Text"
+                textTab = "text"
+            }
+        }
+    }
+
     fun updateClip(id: String, change: (Clip) -> Clip) {
         commit(clips.map { if (it.id == id) change(it) else it })
     }
@@ -469,10 +482,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             onMoveOverlay = { id, nx, ny -> updateOverlay(id) { it.copy(x = nx, y = ny) } },
             playMs = playMs,
             playing = playingAll,
-            onTransformOverlay = { id, nx, ny, ns, nr ->
-                updateOverlay(id) { it.copy(x = nx, y = ny, size = ns, rot = nr) }
-            },
-            onDeleteOverlay = { id -> deleteOverlay(id) }
+            onDeleteOverlay = { id -> deleteOverlay(id) },
+            onPatchOverlay = { id, ch -> updateOverlay(id, ch) },
+            onEditOverlay = { id -> editOverlay(id) }
         )
 
         PlayBar(
