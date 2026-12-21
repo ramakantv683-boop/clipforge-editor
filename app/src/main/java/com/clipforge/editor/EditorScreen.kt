@@ -559,7 +559,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 overlayDir = overlayDir,
                 onSelect = { id -> selOv = id },
                 onScrub = { t -> scrubTo(t) },
-                onChangeTime = { id, s, d -> updateOverlay(id) { it.copy(startMs = s, durMs = d) } }
+                onChangeTime = { id, s, d -> updateOverlay(id) { it.copy(startMs = s, durMs = d) } },
+                onReorder = { m -> commit(clips, settings.copy(overlays = m)) }
             )
         }
 
