@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,14 +30,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -45,6 +52,82 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import java.io.File
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+
+private val PAD = 18.dp
+
+private fun normRot(r: Float): Float {
+    return ((r % 360f) + 360f) % 360f
+}
+
+private fun edgeStretch(
+    g: Overlay,
+    side: Int,
+    d: Float,
+    w: Float,
+    h: Float,
+    bw: Float,
+    bh: Float
+): Overlay {
+    val horiz = side < 2
+    val cur = if (horiz) w else h
+    if (cur < 1f) return g
+    val minus = side == 0 || side == 2
+    val grow0 = if (minus) -d else d
+    val nl = (cur + grow0).coerceIn(24f, maxOf(48f, (if (horiz) bw else bh) * 3f))
+    val grow = nl - cur
+    val factor = nl / cur
+    val shift = if (minus) -grow / 2f else grow / 2f
+    val rad = Math.toRadians(g.rot.toDouble())
+    val cosR = cos(rad).toFloat()
+    val sinR = sin(rad).toFloat()
+    val lx = if (horiz) shift else 0f
+    val ly = if (horiz) 0f else shift
+    val sxs = lx * cosR - ly * sinR
+    val sys = lx * sinR + ly * cosR
+    val nW = if (horiz) nl else w
+    val nH = if (horiz) h else nl
+    val cx = g.x * bw + w / 2f + sxs
+    val cy = g.y * bh + h / 2f + sys
+    return g.copy(
+        x = (cx - nW / 2f) / bw,
+        y = (cy - nH / 2f) / bh,
+        sx = if (horiz) g.sx * factor else g.sx,
+        sy = if (horiz) g.sy else g.sy * factor
+    )
+}
+
+@Composable
+private fun FrameBtn(modifier: Modifier, bg: Color, fg: Color, symbol: String) {
+    Box(
+        modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(bg),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, color = fg, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun EdgeDot(modifier: Modifier) {
+    Box(
+        modifier.size(28.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .size(11.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+                .border(1.dp, Color(0xFF444444), CircleShape)
+        )
+    }
+}
 
 @Composable
 fun PreviewArea(
@@ -69,14 +152,17 @@ fun PreviewArea(
     playMs: Long = 0L,
     playing: Boolean = false,
     onTransformOverlay: (String, Float, Float, Float, Float) -> Unit = { _, _, _, _, _ -> },
-    onDeleteOverlay: (String) -> Unit = {}
+    onDeleteOverlay: (String) -> Unit = {},
+    onPatchOverlay: (String, (Overlay) -> Overlay) -> Unit = { _, _ -> },
+    onEditOverlay: (String) -> Unit = {}
 ) {
     val density = LocalDensity.current
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
-    var liveOv by remember { mutableStateOf<Map<String, Pair<Float, Float>>>(emptyMap()) }
-    var liveSz by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
-    var liveRot by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
-    val itemSizes = remember { HashMap<String, IntSize>() }
+    var live by remember { mutableStateOf<Map<String, Overlay>>(emptyMap()) }
+    val frameSz = remember { HashMap<String, IntSize>() }
+    val frameCo = remember { HashMap<String, LayoutCoordinates>() }
+    val handleCo = remember { HashMap<String, LayoutCoordinates>() }
+    val padPx = with(density) { PAD.roundToPx() }
 
     Box(
         modifier
@@ -131,23 +217,36 @@ fun PreviewArea(
                         (ov.durMs <= 0L || playMs < ov.startMs + ov.durMs)
                     val keepForEdit = selOv == ov.id && !playing
                     if (!inWindow && !keepForEdit) continue
-                    val live = liveOv[ov.id]
-                    val ox = live?.first ?: ov.x
-                    val oy = live?.second ?: ov.y
-                    val szNow = liveSz[ov.id] ?: ov.size
-                    val rotNow = liveRot[ov.id] ?: ov.rot
+                    val o = live[ov.id] ?: ov
                     val isSel = selOv == ov.id
                     val editing = isSel && !playing
                     val isImg = ov.image.isNotEmpty()
+                    val lo = if (isImg) 0.1f else 0.03f
+                    val hi = if (isImg) 1.0f else 0.6f
+                    val bw = boxSize.width.toFloat()
+                    val bh = boxSize.height.toFloat()
 
-                    val gestureMod: Modifier = if (editing) {
-                        Modifier.pointerInput(ov.id, boxSize, ov.x, ov.y, ov.size, ov.rot) {
+                    val finish: (Overlay) -> Unit = { fin ->
+                        live = live - ov.id
+                        onPatchOverlay(ov.id) {
+                            it.copy(
+                                x = fin.x,
+                                y = fin.y,
+                                size = fin.size,
+                                rot = normRot(fin.rot),
+                                sx = fin.sx,
+                                sy = fin.sy
+                            )
+                        }
+                    }
+
+                    val bodyGesture: Modifier = if (editing) {
+                        Modifier.pointerInput(ov.id, boxSize, ov.x, ov.y, ov.size, ov.rot, ov.sx, ov.sy) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
-                                var gx = ov.x
-                                var gy = ov.y
-                                var gs = ov.size
-                                var gr = ov.rot
+                                var g = ov
+                                val fw0 = (frameSz[ov.id]?.width ?: 0).toFloat()
+                                val fh0 = (frameSz[ov.id]?.height ?: 0).toFloat()
                                 var accX = 0f
                                 var accY = 0f
                                 var active = false
@@ -161,28 +260,26 @@ fun PreviewArea(
                                         accX += pan.x
                                         accY += pan.y
                                         if (!active) {
-                                            val dist = Math.hypot(accX.toDouble(), accY.toDouble()).toFloat()
+                                            val dist = hypot(accX, accY)
                                             if (event.changes.size >= 2 || dist > viewConfiguration.touchSlop) {
                                                 active = true
                                             }
                                         }
-                                        if (active && boxSize.width > 0 && boxSize.height > 0) {
-                                            val bw = boxSize.width.toFloat()
-                                            val bh = boxSize.height.toFloat()
-                                            val lo = if (isImg) 0.1f else 0.03f
-                                            val hi = if (isImg) 1.0f else 0.6f
-                                            val newS = (gs * zoom).coerceIn(lo, hi)
-                                            val f = if (gs > 0f) newS / gs else 1f
-                                            val sz0 = itemSizes[ov.id]
-                                            val w0 = (sz0?.width ?: 0).toFloat()
-                                            val h0 = (sz0?.height ?: 0).toFloat()
-                                            gx = (gx + pan.x / bw - w0 * (f - 1f) / (2f * bw)).coerceIn(-0.2f, 1.0f)
-                                            gy = (gy + pan.y / bh - h0 * (f - 1f) / (2f * bh)).coerceIn(-0.2f, 1.0f)
-                                            gs = newS
-                                            gr = gr + rotation
-                                            liveOv = liveOv + (ov.id to Pair(gx, gy))
-                                            liveSz = liveSz + (ov.id to gs)
-                                            liveRot = liveRot + (ov.id to gr)
+                                        if (active && bw > 0f && bh > 0f) {
+                                            val newS = (g.size * zoom).coerceIn(lo, hi)
+                                            val f = if (g.size > 0f) newS / g.size else 1f
+                                            val ratio = if (ov.size > 0f) g.size / ov.size else 1f
+                                            val wPrev = fw0 * ratio
+                                            val hPrev = fh0 * ratio
+                                            g = g.copy(
+                                                x = (g.x + pan.x / bw - wPrev * (f - 1f) / (2f * bw))
+                                                    .coerceIn(-0.3f, 1.0f),
+                                                y = (g.y + pan.y / bh - hPrev * (f - 1f) / (2f * bh))
+                                                    .coerceIn(-0.3f, 1.0f),
+                                                size = newS,
+                                                rot = g.rot + rotation
+                                            )
+                                            live = live + (ov.id to g)
                                             event.changes.forEach {
                                                 if (it.positionChanged()) it.consume()
                                             }
@@ -190,11 +287,7 @@ fun PreviewArea(
                                     }
                                 } while (!cancelled && event.changes.any { it.pressed })
                                 if (active) {
-                                    val fr = ((gr % 360f) + 360f) % 360f
-                                    liveOv = liveOv - ov.id
-                                    liveSz = liveSz - ov.id
-                                    liveRot = liveRot - ov.id
-                                    onTransformOverlay(ov.id, gx, gy, gs, fr)
+                                    finish(g)
                                 }
                             }
                         }
@@ -202,10 +295,82 @@ fun PreviewArea(
                         Modifier
                     }
 
-                    val borderMod: Modifier = if (isSel) {
-                        Modifier.border(1.dp, Color.White)
-                    } else {
-                        Modifier
+                    val cornerGesture: Modifier = Modifier.pointerInput(
+                        ov.id, boxSize, ov.x, ov.y, ov.size, ov.rot, ov.sx, ov.sy
+                    ) {
+                        var g = ov
+                        var cx = 0f
+                        var cy = 0f
+                        var a0 = 0f
+                        var d0 = 1f
+                        var fw0 = 0f
+                        var fh0 = 0f
+                        detectDragGestures(
+                            onDragStart = { start ->
+                                g = ov
+                                val hc = handleCo[ov.id]
+                                val fc = frameCo[ov.id]
+                                if (hc != null && fc != null && hc.isAttached && fc.isAttached) {
+                                    val p = hc.localToRoot(start)
+                                    val c = fc.localToRoot(
+                                        Offset(fc.size.width / 2f, fc.size.height / 2f)
+                                    )
+                                    cx = c.x
+                                    cy = c.y
+                                    a0 = atan2(p.y - cy, p.x - cx)
+                                    d0 = maxOf(1f, hypot(p.x - cx, p.y - cy))
+                                }
+                                fw0 = (frameSz[ov.id]?.width ?: 0).toFloat()
+                                fh0 = (frameSz[ov.id]?.height ?: 0).toFloat()
+                            },
+                            onDragEnd = { finish(g) },
+                            onDragCancel = { live = live - ov.id }
+                        ) { change, _ ->
+                            change.consume()
+                            val hc = handleCo[ov.id]
+                            if (hc != null && hc.isAttached && bw > 0f && bh > 0f) {
+                                val p = hc.localToRoot(change.position)
+                                val a = atan2(p.y - cy, p.x - cx)
+                                val d = hypot(p.x - cx, p.y - cy)
+                                val newS = (ov.size * d / d0).coerceIn(lo, hi)
+                                val r = if (ov.size > 0f) newS / ov.size else 1f
+                                g = ov.copy(
+                                    x = ov.x - (r - 1f) * fw0 / (2f * bw),
+                                    y = ov.y - (r - 1f) * fh0 / (2f * bh),
+                                    size = newS,
+                                    rot = ov.rot + (a - a0) * 180f / Math.PI.toFloat()
+                                )
+                                live = live + (ov.id to g)
+                            }
+                        }
+                    }
+
+                    val edgeGesture: (Int) -> Modifier = { side ->
+                        Modifier.pointerInput(
+                            ov.id, boxSize, ov.x, ov.y, ov.size, ov.rot, ov.sx, ov.sy, side
+                        ) {
+                            var g = ov
+                            var w0 = 0f
+                            var h0 = 0f
+                            detectDragGestures(
+                                onDragStart = {
+                                    g = ov
+                                    w0 = (frameSz[ov.id]?.width ?: 0).toFloat()
+                                    h0 = (frameSz[ov.id]?.height ?: 0).toFloat()
+                                },
+                                onDragEnd = { finish(g) },
+                                onDragCancel = { live = live - ov.id }
+                            ) { change, drag ->
+                                change.consume()
+                                if (bw > 0f && bh > 0f) {
+                                    val w = w0 * (g.sx / ov.sx)
+                                    val h = h0 * (g.sy / ov.sy)
+                                    val d = if (side < 2) drag.x else drag.y
+                                    g = edgeStretch(g, side, d, w, h, bw, bh)
+                                    live = live + (ov.id to g)
+                                }
+                            }
+                        }
                     }
 
                     Box(
@@ -213,65 +378,141 @@ fun PreviewArea(
                             .align(Alignment.TopStart)
                             .offset {
                                 IntOffset(
-                                    (ox * boxSize.width).toInt(),
-                                    (oy * boxSize.height).toInt()
+                                    (o.x * boxSize.width).toInt() - padPx,
+                                    (o.y * boxSize.height).toInt() - padPx
                                 )
                             }
-                            .onSizeChanged { itemSizes[ov.id] = it }
-                            .then(gestureMod)
-                            .graphicsLayer(rotationZ = rotNow)
-                            .then(borderMod)
-                            .clickable { onSelOv(ov.id) }
+                            .then(bodyGesture)
+                            .graphicsLayer(rotationZ = o.rot)
                     ) {
-                        if (!isImg) {
-                            val sizePx = szNow * boxSize.height
-                            val fontSp = with(density) { sizePx.toSp() }
-                            val isAnimSel = animPreviewOn && selOv == ov.id
-                            if (isAnimSel) {
-                                val inMs = animById[ov.animIn]?.let { effMs(it, ov.animSpeed) } ?: 0f
-                                val outMs = animById[ov.animOut]?.let { effMs(it, ov.animSpeed) } ?: 0f
-                                val life = (inMs + outMs + 1400f).toLong()
-                                val cyc = life + 500L
-                                val relT = animClock - animBase
-                                val tt = if (relT < 0L) 0L else minOf(relT % cyc, life)
-                                AnimLetters(
-                                    ov.text,
-                                    Color(ov.color),
-                                    fontSp,
-                                    boxSize.width.toFloat(),
-                                    boxSize.height.toFloat(),
-                                    isLetterMode(ov),
-                                    { i, n -> evalAnim(ov, tt, life, i, n) },
-                                    Modifier
-                                )
-                            } else {
-                                Text(
-                                    ov.text,
-                                    color = Color(ov.color),
-                                    fontSize = fontSp
+                        Box(
+                            Modifier
+                                .padding(PAD)
+                                .layout { measurable, constraints ->
+                                    val p = measurable.measure(
+                                        constraints.copy(minWidth = 0, minHeight = 0)
+                                    )
+                                    val w = (p.width * o.sx).toInt().coerceAtLeast(1)
+                                    val h = (p.height * o.sy).toInt().coerceAtLeast(1)
+                                    layout(w, h) {
+                                        p.placeWithLayer(0, 0) {
+                                            scaleX = o.sx
+                                            scaleY = o.sy
+                                            transformOrigin = TransformOrigin(0f, 0f)
+                                        }
+                                    }
+                                }
+                                .onSizeChanged { frameSz[ov.id] = it }
+                                .onGloballyPositioned { frameCo[ov.id] = it }
+                                .then(if (editing) Modifier.border(1.dp, Color.White) else Modifier)
+                                .clickable { onSelOv(ov.id) }
+                        ) {
+                            val flipMod = Modifier.graphicsLayer(scaleX = if (o.flip) -1f else 1f)
+                            if (!isImg) {
+                                val sizePx = o.size * boxSize.height
+                                val fontSp = with(density) { sizePx.toSp() }
+                                val isAnimSel = animPreviewOn && selOv == ov.id
+                                if (isAnimSel) {
+                                    val inMs = animById[ov.animIn]?.let { effMs(it, ov.animSpeed) } ?: 0f
+                                    val outMs = animById[ov.animOut]?.let { effMs(it, ov.animSpeed) } ?: 0f
+                                    val life = (inMs + outMs + 1400f).toLong()
+                                    val cyc = life + 500L
+                                    val relT = animClock - animBase
+                                    val tt = if (relT < 0L) 0L else minOf(relT % cyc, life)
+                                    AnimLetters(
+                                        ov.text,
+                                        Color(ov.color),
+                                        fontSp,
+                                        boxSize.width.toFloat(),
+                                        boxSize.height.toFloat(),
+                                        isLetterMode(ov),
+                                        { i, n -> evalAnim(ov, tt, life, i, n) },
+                                        flipMod
+                                    )
+                                } else {
+                                    Text(
+                                        ov.text,
+                                        color = Color(ov.color),
+                                        fontSize = fontSp,
+                                        modifier = flipMod
+                                    )
+                                }
+                            } else if (overlayDir != null) {
+                                val wDp = with(density) { (o.size * boxSize.width).toDp() }
+                                MediaThumb(
+                                    File(overlayDir, ov.image),
+                                    800,
+                                    Modifier.width(wDp).then(flipMod),
+                                    ContentScale.Fit
                                 )
                             }
-                        } else if (overlayDir != null) {
-                            val wDp = with(density) { (szNow * boxSize.width).toDp() }
-                            MediaThumb(
-                                File(overlayDir, ov.image),
-                                800,
-                                Modifier.width(wDp),
-                                ContentScale.Fit
-                            )
                         }
                         if (editing) {
-                            Box(
+                            val inset: Dp = PAD - 15.dp
+                            val einset: Dp = PAD - 14.dp
+                            FrameBtn(
+                                Modifier
+                                    .align(Alignment.TopStart)
+                                    .offset(x = inset, y = inset)
+                                    .clickable { onDeleteOverlay(ov.id) },
+                                Color(0xFFE8484F),
+                                Color.White,
+                                "✕"
+                            )
+                            FrameBtn(
                                 Modifier
                                     .align(Alignment.TopEnd)
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFE8484F))
-                                    .clickable { onDeleteOverlay(ov.id) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("✕", color = Color.White, fontSize = 12.sp)
-                            }
+                                    .offset(x = -inset, y = inset)
+                                    .clickable { onEditOverlay(ov.id) },
+                                Color.White,
+                                Color(0xFF222222),
+                                "✎"
+                            )
+                            FrameBtn(
+                                Modifier
+                                    .align(Alignment.BottomStart)
+                                    .offset(x = inset, y = -inset)
+                                    .clickable {
+                                        onPatchOverlay(ov.id) { it.copy(flip = !it.flip) }
+                                    },
+                                Color.White,
+                                Color(0xFF222222),
+                                "⇄"
+                            )
+                            FrameBtn(
+                                Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .offset(x = -inset, y = -inset)
+                                    .onGloballyPositioned { handleCo[ov.id] = it }
+                                    .then(cornerGesture),
+                                Color.White,
+                                Color(0xFF222222),
+                                "↘"
+                            )
+                            EdgeDot(
+                                Modifier
+                                    .align(Alignment.CenterStart)
+                                    .offset(x = einset)
+                                    .then(edgeGesture(0))
+                            )
+                            EdgeDot(
+                                Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .offset(x = -einset)
+                                    .then(edgeGesture(1))
+                            )
+                            EdgeDot(
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .offset(y = einset)
+                                    .then(edgeGesture(2))
+                            )
+                            EdgeDot(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .offset(y = -einset)
+                                    .then(edgeGesture(3))
+                            )
                         }
                     }
                 }
