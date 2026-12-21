@@ -49,7 +49,8 @@ data class Overlay(
     val animLoop: String = "",
     val startMs: Long = 0L,
     val durMs: Long = 0L,
-    val animSpeed: Int = 0
+    val animSpeed: Int = 0,
+    val rot: Float = 0f
 )
 
 data class Settings(
@@ -113,7 +114,7 @@ fun projectsRoot(context: Context): File {
 
 fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings = Settings()) {
     val o = JSONObject()
-    o.put("version", 12)
+    o.put("version", 13)
     o.put("name", name)
     o.put("canvas", settings.canvas)
     o.put("muteOriginal", settings.muteOriginal)
@@ -138,6 +139,7 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("startMs", ov.startMs)
         one.put("durMs", ov.durMs)
         one.put("animSpeed", ov.animSpeed)
+        one.put("rot", ov.rot.toDouble())
         ovArr.put(one)
     }
     o.put("overlays", ovArr)
@@ -196,7 +198,8 @@ fun readProject(dir: File): Project? {
                             animLoop = one.optString("animLoop", ""),
                             startMs = one.optLong("startMs", 0L),
                             durMs = one.optLong("durMs", 0L),
-                            animSpeed = one.optInt("animSpeed", 0)
+                            animSpeed = one.optInt("animSpeed", 0),
+                            rot = one.optDouble("rot", 0.0).toFloat()
                         )
                     )
                 }
