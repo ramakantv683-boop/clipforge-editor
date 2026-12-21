@@ -480,7 +480,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         )
 
         if (exportOpen) {
-            ExportPanel(
+            ExportPanel2(
                 exportItems,
                 settings,
                 if (hasMusic) musicFile else null,
