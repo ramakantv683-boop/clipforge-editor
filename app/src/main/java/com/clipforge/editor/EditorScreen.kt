@@ -468,7 +468,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             animBase = animBase,
             onMoveOverlay = { id, nx, ny -> updateOverlay(id) { it.copy(x = nx, y = ny) } },
             playMs = playMs,
-            playing = playingAll
+            playing = playingAll,
+            onTransformOverlay = { id, nx, ny, ns, nr ->
+                updateOverlay(id) { it.copy(x = nx, y = ny, size = ns, rot = nr) }
+            },
+            onDeleteOverlay = { id -> deleteOverlay(id) }
         )
 
         PlayBar(
