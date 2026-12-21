@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,19 @@ import java.io.File
 const val OT_ROW_H = 30
 
 @Composable
+fun OtBtn(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (enabled) Theme.accent else Theme.surface)
+            .then(if (enabled) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+    ) {
+        Text(label, color = if (enabled) Color.White else Theme.sub, fontSize = 12.sp)
+    }
+}
+
+@Composable
 fun OverlayTracks(
     overlays: List<Overlay>,
     playMs: Long,
@@ -51,7 +65,62 @@ fun OverlayTracks(
     overlayDir: File?,
     onSelect: (String) -> Unit,
     onScrub: (Long) -> Unit,
-    onChangeTime: (String, Long, Long) -> Unit = { _, _, _ -> }
+    onChangeTime: (String, Long, Long) -> Unit = { _, _, _ -> },
+    onReorder: (List<Overlay>) -> Unit = {}
+) {
+    val selIdx = overlays.indexOfFirst { it.id == selOv }
+    Column(Modifier.fillMaxWidth()) {
+        if (selIdx >= 0) {
+            val canUp = selIdx < overlays.size - 1
+            val canDown = selIdx > 0
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OtBtn("▲ Up", canUp) {
+                    val m = ArrayList<Overlay>(overlays)
+                    java.util.Collections.swap(m, selIdx, selIdx + 1)
+                    onReorder(m)
+                }
+                OtBtn("▼ Down", canDown) {
+                    val m = ArrayList<Overlay>(overlays)
+                    java.util.Collections.swap(m, selIdx, selIdx - 1)
+                    onReorder(m)
+                }
+                Text(
+                    "Layer " + (selIdx + 1) + " / " + overlays.size + "  (higher = on top)",
+                    color = Theme.sub,
+                    fontSize = 11.sp
+                )
+            }
+        }
+        OverlayTracksBody(
+            overlays,
+            playMs,
+            totalMs,
+            selOv,
+            overlayDir,
+            onSelect,
+            onScrub,
+            onChangeTime
+        )
+    }
+}
+
+@Composable
+fun OverlayTracksBody(
+    overlays: List<Overlay>,
+    playMs: Long,
+    totalMs: Long,
+    selOv: String?,
+    overlayDir: File?,
+    onSelect: (String) -> Unit,
+    onScrub: (Long) -> Unit,
+    onChangeTime: (String, Long, Long) -> Unit
 ) {
     val density = LocalDensity.current
     val pxPerMs = with(density) { TL_DP_PER_SEC.dp.toPx() } / 1000f
