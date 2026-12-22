@@ -35,6 +35,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
@@ -142,7 +143,12 @@ fun startExport2(
         Composition.Builder(videoSeq)
     }
 
-    val overlayList = buildAllOverlays(settings, overlayDir, width, height, totalMs)
+    val overlayList: List<TextureOverlay> = try {
+        buildAllOverlays(settings, overlayDir, width, height, totalMs)
+    } catch (e: Throwable) {
+        onDone("Overlay build failed: " + e.toString())
+        return null
+    }
     if (overlayList.isNotEmpty()) {
         val overlayEffect: Effect = OverlayEffect(ImmutableList.copyOf(overlayList))
         compBuilder.setEffects(Effects(emptyList(), listOf(overlayEffect)))
@@ -187,8 +193,8 @@ fun startExport2(
             .build()
         transformer.start(composition, out.absolutePath)
         transformer
-    } catch (e: Exception) {
-        onDone("Export could not start: " + e.message)
+    } catch (e: Throwable) {
+        onDone("Export could not start: " + e.toString())
         null
     }
 }
@@ -213,9 +219,15 @@ fun ExportPanel2(
     var png by remember { mutableStateOf(false) }
     var savingPhoto by remember { mutableStateOf(false) }
     var photoMessage by remember { mutableStateOf("") }
+    var crashText by remember { mutableStateOf("") }
 
     DisposableEffect(Unit) {
         onDispose { job?.cancel() }
+    }
+
+    LaunchedEffect(Unit) {
+        CrashLog.install(context)
+        crashText = CrashLog.read(context)
     }
 
     LaunchedEffect(exporting) {
@@ -254,6 +266,20 @@ fun ExportPanel2(
             .background(Theme.surface2)
             .padding(16.dp)
     ) {
+        if (crashText.isNotEmpty()) {
+            Text(
+                "Last crash report (send a screenshot of this to Claude):",
+                color = Color(0xFFFFB4A9),
+                fontSize = 12.sp
+            )
+            Text(crashText.take(1800), color = Color.White, fontSize = 9.sp)
+            Spacer(Modifier.height(6.dp))
+            Chip("Clear report", false) {
+                CrashLog.clear(context)
+                crashText = ""
+            }
+            Spacer(Modifier.height(10.dp))
+        }
         Text(
             "Export video, shape " + settings.canvas +
                 (if (musicFile != null) ", with music" else "") +
