@@ -2,7 +2,7 @@ package com.clipforge.editor
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Matrix
+import android.graphics.Canvas
 import android.graphics.Paint
 import android.text.SpannableString
 import android.text.Spanned
@@ -60,11 +60,12 @@ class XfTextOverlay(
             ?: return OverlaySettings.Builder().setAlphaScale(0f).build()
         val px2 = centerX + xf.dx * outW
         val py2 = centerY + xf.dy * outH
-        val flipK = if (ov.flip) -1f else 1f
-        val sxF = Math.max(0.001f, xf.sx) * Math.max(0.001f, ov.sx) * kx * flipK
+        val ax = (px2 / outW * 2f - 1f).coerceIn(-1f, 1f)
+        val ay = (1f - py2 / outH * 2f).coerceIn(-1f, 1f)
+        val sxF = Math.max(0.001f, xf.sx) * Math.max(0.001f, ov.sx) * kx
         val syF = Math.max(0.001f, xf.sy) * Math.max(0.001f, ov.sy) * kx
         return OverlaySettings.Builder()
-            .setBackgroundFrameAnchor(px2 / outW * 2f - 1f, 1f - py2 / outH * 2f)
+            .setBackgroundFrameAnchor(ax, ay)
             .setOverlayFrameAnchor(0f, 0f)
             .setScale(sxF, syF)
             .setRotationDegrees(-(xf.rot + ov.rot))
@@ -109,8 +110,7 @@ fun buildXfTextOverlays(ov: Overlay, width: Int, height: Int, totalMs: Long): Li
             if (ch.isBlank()) continue
             val before = paint.measureText(ov.text.substring(0, i))
             val w = paint.measureText(ch)
-            var lx = before + w / 2f
-            if (ov.flip) lx = totalW - lx
+            val lx = before + w / 2f
             val ly = textH / 2f
             val vx = lx * sx - cxF
             val vy = ly * sy - cyF
@@ -139,7 +139,6 @@ fun buildAllOverlays(
     for (ov in settings.overlays) {
         val sx = Math.max(0.001f, ov.sx)
         val sy = Math.max(0.001f, ov.sy)
-        val flipK = if (ov.flip) -1f else 1f
         if (ov.image.isEmpty()) {
             if (ov.text.isEmpty()) continue
             val animated = ov.animIn.isNotEmpty() || ov.animOut.isNotEmpty() ||
@@ -148,25 +147,30 @@ fun buildAllOverlays(
                 out.addAll(buildXfTextOverlays(ov, width, height, totalMs))
             } else {
                 val px = Math.max(8, (ov.size * height).toInt())
-                val pxR = Math.min(px, 400)
-                val kx = px.toFloat() / pxR.toFloat()
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+                paint.color = ov.color
                 paint.textSize = px.toFloat()
                 val fm = paint.fontMetrics
                 val textH = fm.descent - fm.ascent
                 val textW = paint.measureText(ov.text)
-                val cxPx = ov.x * width + textW * sx / 2f
-                val cyPx = ov.y * height + textH * sy / 2f
-                val os = OverlaySettings.Builder()
-                    .setOverlayFrameAnchor(0f, 0f)
-                    .setBackgroundFrameAnchor(cxPx / width * 2f - 1f, 1f - cyPx / height * 2f)
-                    .setScale(sx * kx * flipK, sy * kx)
-                    .setRotationDegrees(-ov.rot)
-                    .build()
-                val sp = SpannableString(ov.text)
-                sp.setSpan(AbsoluteSizeSpan(pxR, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                sp.setSpan(ForegroundColorSpan(ov.color), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                out.add(TextOverlay.createStaticTextOverlay(sp, os))
+                val wS = textW * sx
+                val hS = textH * sy
+                val cx = ov.x * width + wS / 2f
+                val cy = ov.y * height + hS / 2f
+                val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val c = Canvas(bmp)
+                c.save()
+                c.translate(cx, cy)
+                c.rotate(ov.rot)
+                c.translate(-wS / 2f, -hS / 2f)
+                if (ov.flip) {
+                    c.translate(wS, 0f)
+                    c.scale(-1f, 1f)
+                }
+                c.scale(sx, sy)
+                c.drawText(ov.text, 0f, -fm.ascent, paint)
+                c.restore()
+                out.add(TimedBitmapOverlay(bmp, OverlaySettings.Builder().build(), 0L, Long.MAX_VALUE))
             }
         } else if (overlayDir != null) {
             val f = File(overlayDir, ov.image)
@@ -184,25 +188,31 @@ fun buildAllOverlays(
             val raw = BitmapFactory.decodeFile(f.absolutePath, o2) ?: continue
             val ratio = raw.height.toFloat() / raw.width.toFloat()
             val bmpH = Math.max(8, (bmpW * ratio).toInt())
-            var scaled = Bitmap.createScaledBitmap(raw, bmpW, bmpH, true)
-            if (ov.flip) {
-                val m = Matrix()
-                m.postScale(-1f, 1f)
-                scaled = Bitmap.createBitmap(scaled, 0, 0, scaled.width, scaled.height, m, true)
-            }
+            val scaled = Bitmap.createScaledBitmap(raw, bmpW, bmpH, true)
             val k = tW / bmpW.toFloat()
-            val naturalH = tW * ratio
-            val cxPx = ov.x * width + tW * sx / 2f
-            val cyPx = ov.y * height + naturalH * sy / 2f
-            val os = OverlaySettings.Builder()
-                .setOverlayFrameAnchor(0f, 0f)
-                .setBackgroundFrameAnchor(cxPx / width * 2f - 1f, 1f - cyPx / height * 2f)
-                .setScale(sx * k, sy * k)
-                .setRotationDegrees(-ov.rot)
-                .build()
+            val wS = tW * sx
+            val hS = tW * ratio * sy
+            val cx = ov.x * width + wS / 2f
+            val cy = ov.y * height + hS / 2f
+            val frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val c = Canvas(frame)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            c.save()
+            c.translate(cx, cy)
+            c.rotate(ov.rot)
+            c.translate(-wS / 2f, -hS / 2f)
+            if (ov.flip) {
+                c.translate(wS, 0f)
+                c.scale(-1f, 1f)
+            }
+            c.scale(sx * k, sy * k)
+            c.drawBitmap(scaled, 0f, 0f, p)
+            c.restore()
+            if (scaled !== raw) raw.recycle()
+            scaled.recycle()
             val startUs = ov.startMs * 1000L
             val endUs = if (ov.durMs > 0L) (ov.startMs + ov.durMs) * 1000L else Long.MAX_VALUE
-            out.add(TimedBitmapOverlay(scaled, os, startUs, endUs))
+            out.add(TimedBitmapOverlay(frame, OverlaySettings.Builder().build(), startUs, endUs))
         }
     }
     return out
