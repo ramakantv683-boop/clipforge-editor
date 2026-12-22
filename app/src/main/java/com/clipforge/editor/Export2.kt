@@ -1,15 +1,9 @@
 package com.clipforge.editor
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.AbsoluteSizeSpan
-import android.text.style.ForegroundColorSpan
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,11 +33,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.OverlayEffect
-import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
-import androidx.media3.effect.TextOverlay
-import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
@@ -151,45 +142,7 @@ fun startExport2(
         Composition.Builder(videoSeq)
     }
 
-    val overlayList = ArrayList<TextureOverlay>()
-    for (ov in settings.overlays) {
-        val os = OverlaySettings.Builder()
-            .setOverlayFrameAnchor(-1f, 1f)
-            .setBackgroundFrameAnchor(ov.x * 2f - 1f, 1f - ov.y * 2f)
-            .build()
-        if (ov.image.isEmpty()) {
-            if (ov.text.isEmpty()) continue
-            val animated = ov.animIn.isNotEmpty() || ov.animOut.isNotEmpty() ||
-                ov.animLoop.isNotEmpty() || ov.startMs > 0L || ov.durMs > 0L
-            if (animated) {
-                overlayList.addAll(buildAnimatedTextOverlays(ov, width, height, totalMs))
-            } else {
-                val sp = SpannableString(ov.text)
-                val px = Math.max(8, (ov.size * height).toInt())
-                sp.setSpan(AbsoluteSizeSpan(px, false), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                sp.setSpan(ForegroundColorSpan(ov.color), 0, sp.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                overlayList.add(TextOverlay.createStaticTextOverlay(sp, os))
-            }
-        } else if (overlayDir != null) {
-            val f = File(overlayDir, ov.image)
-            if (!f.exists()) continue
-            val targetW = Math.max(16, (ov.size * width).toInt())
-            val bounds = BitmapFactory.Options()
-            bounds.inJustDecodeBounds = true
-            BitmapFactory.decodeFile(f.absolutePath, bounds)
-            if (bounds.outWidth <= 0) continue
-            var sample = 1
-            while (bounds.outWidth / sample > targetW * 2) sample *= 2
-            val o2 = BitmapFactory.Options()
-            o2.inSampleSize = sample
-            val raw = BitmapFactory.decodeFile(f.absolutePath, o2) ?: continue
-            val targetH = Math.max(16, (raw.height.toFloat() * targetW / raw.width).toInt())
-            val scaled = Bitmap.createScaledBitmap(raw, targetW, targetH, true)
-            val startUs = ov.startMs * 1000L
-            val endUs = if (ov.durMs > 0L) (ov.startMs + ov.durMs) * 1000L else Long.MAX_VALUE
-            overlayList.add(TimedBitmapOverlay(scaled, os, startUs, endUs))
-        }
-    }
+    val overlayList = buildAllOverlays(settings, overlayDir, width, height, totalMs)
     if (overlayList.isNotEmpty()) {
         val overlayEffect: Effect = OverlayEffect(ImmutableList.copyOf(overlayList))
         compBuilder.setEffects(Effects(emptyList(), listOf(overlayEffect)))
@@ -375,4 +328,4 @@ fun ExportPanel2(
             }
         }
     }
-} 
+}
