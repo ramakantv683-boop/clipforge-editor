@@ -195,7 +195,14 @@ fun OverlayTracksBody(
                         val rawDp = with(density) { (visR - visL).toDp() } - 2.dp
                         val wDp = if (rawDp < 2.dp) 2.dp else rawDp
                         val isImg = ov.image.isNotEmpty()
-                        val barColor = if (isImg) Color(0xFF00A38C) else Color(0xFF6C5CE7)
+                        val isVid = ov.video.isNotEmpty()
+                        val barColor = if (isVid) {
+                            Color(0xFFE67E22)
+                        } else if (isImg) {
+                            Color(0xFF00A38C)
+                        } else {
+                            Color(0xFF6C5CE7)
+                        }
                         val borderMod = if (isSel) {
                             Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp))
                         } else {
@@ -244,7 +251,7 @@ fun OverlayTracksBody(
                                 )
                             }
                             Text(
-                                if (isImg) " Photo" else ov.text,
+                                if (isVid) " Video" else if (isImg) " Photo" else ov.text,
                                 color = Color.White,
                                 fontSize = 11.sp,
                                 maxLines = 1
