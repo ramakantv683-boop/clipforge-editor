@@ -66,7 +66,9 @@ fun OverlayTracks(
     onSelect: (String) -> Unit,
     onScrub: (Long) -> Unit,
     onChangeTime: (String, Long, Long) -> Unit = { _, _, _ -> },
-    onReorder: (List<Overlay>) -> Unit = {}
+    onReorder: (List<Overlay>) -> Unit = {},
+    videoMax: Map<String, Long> = emptyMap(),
+    onTrimLeft: ((String, Long, Long) -> Unit)? = null
 ) {
     val selIdx = overlays.indexOfFirst { it.id == selOv }
     Column(Modifier.fillMaxWidth()) {
@@ -106,7 +108,9 @@ fun OverlayTracks(
             overlayDir,
             onSelect,
             onScrub,
-            onChangeTime
+            onChangeTime,
+            videoMax,
+            onTrimLeft
         )
     }
 }
@@ -120,7 +124,9 @@ fun OverlayTracksBody(
     overlayDir: File?,
     onSelect: (String) -> Unit,
     onScrub: (Long) -> Unit,
-    onChangeTime: (String, Long, Long) -> Unit
+    onChangeTime: (String, Long, Long) -> Unit,
+    videoMax: Map<String, Long>,
+    onTrimLeft: ((String, Long, Long) -> Unit)?
 ) {
     val density = LocalDensity.current
     val pxPerMs = with(density) { TL_DP_PER_SEC.dp.toPx() } / 1000f
@@ -137,7 +143,7 @@ fun OverlayTracksBody(
     val handlePx = with(density) { 18.dp.roundToPx() }
     val totalF = totalMs.toFloat()
 
-    fun finishDrag(id: String) {
+    fun finishDrag(id: String, left: Boolean) {
         val s = liveStart[id]
         val d = liveDur[id]
         liveStart = liveStart - id
@@ -147,7 +153,11 @@ fun OverlayTracksBody(
             val ns = Math.round((s ?: base.startMs.toFloat()) / 100f) * 100L
             val d0 = d ?: base.durMs.toFloat()
             val nd = if (d0 > 0f) Math.round(d0 / 100f) * 100L else 0L
-            onChangeTime(id, ns, nd)
+            if (left && onTrimLeft != null) {
+                onTrimLeft(id, ns, nd)
+            } else {
+                onChangeTime(id, ns, nd)
+            }
         }
     }
 
@@ -191,11 +201,12 @@ fun OverlayTracksBody(
                     val right = (endF * pxPerMs).toInt() + shift
                     val visL = maxOf(left, 0)
                     val visR = minOf(right, areaW)
+                    val isVid = ov.video.isNotEmpty()
+                    val vidCap: Long? = if (isVid) videoMax[ov.id] else null
                     if (areaW > 0 && visR - visL >= 2) {
                         val rawDp = with(density) { (visR - visL).toDp() } - 2.dp
                         val wDp = if (rawDp < 2.dp) 2.dp else rawDp
                         val isImg = ov.image.isNotEmpty()
-                        val isVid = ov.video.isNotEmpty()
                         val barColor = if (isVid) {
                             Color(0xFFE67E22)
                         } else if (isImg) {
@@ -211,7 +222,7 @@ fun OverlayTracksBody(
                         val moveMod = if (isSel) {
                             Modifier.pointerInput(ov.id, ov.startMs, ov.durMs, totalMs) {
                                 detectHorizontalDragGestures(
-                                    onDragEnd = { finishDrag(ov.id) },
+                                    onDragEnd = { finishDrag(ov.id, false) },
                                     onDragCancel = { cancelDrag(ov.id) }
                                 ) { change, dx ->
                                     change.consume()
@@ -267,23 +278,28 @@ fun OverlayTracksBody(
                                     .height((OT_ROW_H - 4).dp)
                                     .clip(RoundedCornerShape(6.dp))
                                     .background(Color.White)
-                                    .pointerInput(ov.id, ov.startMs, ov.durMs, totalMs) {
+                                    .pointerInput(ov.id, ov.startMs, ov.durMs, ov.vOff, totalMs) {
                                         detectHorizontalDragGestures(
-                                            onDragEnd = { finishDrag(ov.id) },
+                                            onDragEnd = { finishDrag(ov.id, true) },
                                             onDragCancel = { cancelDrag(ov.id) }
                                         ) { change, dx ->
                                             change.consume()
                                             val s0 = liveStart[ov.id] ?: ov.startMs.toFloat()
                                             val d0 = liveDur[ov.id] ?: ov.durMs.toFloat()
+                                            val minNs = if (ov.video.isNotEmpty()) {
+                                                maxOf(0f, ov.startMs.toFloat() - ov.vOff.toFloat())
+                                            } else {
+                                                0f
+                                            }
                                             if (d0 > 0f) {
                                                 val e0 = s0 + d0
                                                 val ns = (s0 + dx / pxPerMs)
-                                                    .coerceIn(0f, maxOf(0f, e0 - 300f))
+                                                    .coerceIn(minNs, maxOf(minNs, e0 - 300f))
                                                 liveStart = liveStart + (ov.id to ns)
                                                 liveDur = liveDur + (ov.id to (e0 - ns))
                                             } else {
                                                 val ns = (s0 + dx / pxPerMs)
-                                                    .coerceIn(0f, maxOf(0f, totalF - 300f))
+                                                    .coerceIn(minNs, maxOf(minNs, totalF - 300f))
                                                 liveStart = liveStart + (ov.id to ns)
                                                 liveDur = liveDur + (ov.id to 0f)
                                             }
@@ -302,17 +318,22 @@ fun OverlayTracksBody(
                                     .height((OT_ROW_H - 4).dp)
                                     .clip(RoundedCornerShape(6.dp))
                                     .background(Color.White)
-                                    .pointerInput(ov.id, ov.startMs, ov.durMs, totalMs) {
+                                    .pointerInput(ov.id, ov.startMs, ov.durMs, ov.vOff, totalMs, vidCap) {
                                         detectHorizontalDragGestures(
-                                            onDragEnd = { finishDrag(ov.id) },
+                                            onDragEnd = { finishDrag(ov.id, false) },
                                             onDragCancel = { cancelDrag(ov.id) }
                                         ) { change, dx ->
                                             change.consume()
                                             val s0 = liveStart[ov.id] ?: ov.startMs.toFloat()
                                             val d0 = liveDur[ov.id] ?: ov.durMs.toFloat()
                                             val e0 = if (d0 > 0f) s0 + d0 else maxOf(totalF, s0 + 500f)
-                                            val ne = (e0 + dx / pxPerMs)
-                                                .coerceIn(s0 + 300f, maxOf(totalF, s0 + 300f))
+                                            val hiEnd = maxOf(totalF, s0 + 300f)
+                                            val capped = if (vidCap != null) {
+                                                minOf(hiEnd, s0 + maxOf(300f, (vidCap - ov.vOff).toFloat()))
+                                            } else {
+                                                hiEnd
+                                            }
+                                            val ne = (e0 + dx / pxPerMs).coerceIn(s0 + 300f, capped)
                                             liveStart = liveStart + (ov.id to s0)
                                             liveDur = liveDur + (ov.id to (ne - s0))
                                         }
