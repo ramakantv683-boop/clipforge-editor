@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -375,6 +378,45 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
+    val videoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null && projectDir != null) {
+            scope.launch {
+                val name = withContext(Dispatchers.IO) { copyOverlayImage(context, projectDir, uri) }
+                if (name == null) {
+                    toast("Could not add this video")
+                } else {
+                    val vf = File(File(projectDir, "overlays"), name)
+                    val len = withContext(Dispatchers.IO) { tlVideoFullMs(vf) }
+                    if (len <= 0L) {
+                        vf.delete()
+                        toast("This file is not a playable video")
+                    } else {
+                        val st = playMs.coerceAtMost(maxOf(0L, tlTotal - 500L))
+                        val d = minOf(len, maxOf(500L, tlTotal - st))
+                        val ov = Overlay(
+                            id = UUID.randomUUID().toString(),
+                            text = "",
+                            color = Color.White.toArgb(),
+                            size = 0.4f,
+                            x = 0.3f,
+                            y = 0.3f,
+                            image = name,
+                            startMs = st,
+                            durMs = d,
+                            video = name,
+                            vol = 1f,
+                            vOff = 0L
+                        )
+                        commit(clips, settings.copy(overlays = settings.overlays + ov))
+                        selOv = ov.id
+                    }
+                }
+            }
+        }
+    }
+
     fun onTool(name: String) {
         if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop" ||
             name == "Music" || name == "Text" || name == "Sticker" ||
@@ -504,6 +546,17 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 photoForExport,
                 totalMs
             )
+        }
+
+        if (activeTool == "Overlay") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            ) {
+                GradientButton("Add video (PIP) from phone") { videoPicker.launch("video/*") }
+            }
         }
 
         ToolPanelHost(
