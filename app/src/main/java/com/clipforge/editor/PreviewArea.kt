@@ -156,7 +156,8 @@ fun PreviewArea(
     onTransformOverlay: (String, Float, Float, Float, Float) -> Unit = { _, _, _, _, _ -> },
     onDeleteOverlay: (String) -> Unit = {},
     onPatchOverlay: (String, (Overlay) -> Overlay) -> Unit = { _, _ -> },
-    onEditOverlay: (String) -> Unit = {}
+    onEditOverlay: (String) -> Unit = {},
+    pips: PipPlayers? = null
 ) {
     val density = LocalDensity.current
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -443,12 +444,29 @@ fun PreviewArea(
                                         }
                                     } else if (overlayDir != null) {
                                         val wDp = with(density) { (o.size * boxSize.width).toDp() }
-                                        MediaThumb(
-                                            File(overlayDir, ov.image),
-                                            800,
-                                            Modifier.width(wDp).then(flipMod),
-                                            ContentScale.Fit
-                                        )
+                                        if (ov.video.isNotEmpty() && pips != null) {
+                                            val vr = pips.ratioOf(overlayDir, ov.video)
+                                            AndroidView(
+                                                factory = { ctx ->
+                                                    val v = LayoutInflater.from(ctx)
+                                                        .inflate(R.layout.player_texture, null, false) as PlayerView
+                                                    v.player = pips.get(ov, overlayDir)
+                                                    v
+                                                },
+                                                update = { v -> v.player = pips.get(ov, overlayDir) },
+                                                modifier = Modifier
+                                                    .width(wDp)
+                                                    .aspectRatio(vr)
+                                                    .then(flipMod)
+                                            )
+                                        } else {
+                                            MediaThumb(
+                                                File(overlayDir, ov.image),
+                                                800,
+                                                Modifier.width(wDp).then(flipMod),
+                                                ContentScale.Fit
+                                            )
+                                        }
                                     }
                                 }
                                 if (editing) {
