@@ -36,12 +36,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -116,10 +114,10 @@ fun loadThumb(file: File, size: Int): Bitmap? {
 
 @Composable
 fun MediaThumb(file: File, size: Int, modifier: Modifier, fit: ContentScale) {
-    val bmp by produceState<Bitmap?>(initialValue = null, file) {
+    val bmpState = produceState<Bitmap?>(initialValue = null, file) {
         value = withContext(Dispatchers.IO) { loadThumb(file, size) }
     }
-    val b = bmp
+    val b = bmpState.value
     if (b != null) {
         Image(b.asImageBitmap(), null, modifier, contentScale = fit)
     } else {
@@ -140,29 +138,32 @@ class MainActivity : ComponentActivity() {
 fun App() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var screen by remember { mutableStateOf("home") }
-    var projects by remember { mutableStateOf(listProjects(context)) }
-    var currentId by remember { mutableStateOf<String?>(null) }
-    var pickTarget by remember { mutableStateOf<String?>(null) }
-    var backupStatus by remember { mutableStateOf("Not backed up yet") }
-    var unused by remember { mutableStateOf<UnusedInfo?>(null) }
-    var driveFiles by remember { mutableStateOf<List<BackupFileInfo>>(emptyList()) }
-    var driveFilesMsg by remember { mutableStateOf("Tap Refresh to view Drive backup files.") }
-    var projectStates by remember { mutableStateOf>(emptyMap()) }
+    val screenState = remember { mutableStateOf("home") }
+    val projectsState = remember { mutableStateOf(listProjects(context)) }
+    val currentIdState = remember { mutableStateOf<String?>(null) }
+    val pickTargetState = remember { mutableStateOf<String?>(null) }
+    val backupStatusState = remember { mutableStateOf("Not backed up yet") }
+    val unusedState = remember { mutableStateOf<UnusedInfo?>(null) }
+    val driveFilesState = remember { mutableStateOf<List<BackupFileInfo>>(emptyList()) }
+    val driveFilesMsgState = remember { mutableStateOf("Tap Refresh to view Drive backup files.") }
+    val projectStatesMap = remember { mutableStateOf(HashMap<String, String>()) }
     val pending = remember { mutableStateOf<((String) -> Unit)?>(null) }
 
-    val setProjState: (String, String) -> Unit = { id, st ->
-        val next = HashMap(projectStates)
-        next[id] = st
-        projectStates = next
-    }
-
+    val screen = screenState.value
+    val projects = projectsState.value
+    val currentId = currentIdState.value
     val current = projects.firstOrNull { it.id == currentId }
+
+    val setProjState: (String, String) -> Unit = { id, st ->
+        val next = HashMap<String, String>(projectStatesMap.value)
+        next[id] = st
+        projectStatesMap.value = next
+    }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
-        val target = listProjects(context).firstOrNull { it.id == pickTarget }
+        val target = listProjects(context).firstOrNull { it.id == pickTargetState.value }
         if (target != null) {
             var ok = 0
             for (uri in uris) {
@@ -177,11 +178,11 @@ fun App() {
                 deleteProject(target)
             } else if (ok > 0) {
                 Toast.makeText(context, "$ok file(s) copied into the project", Toast.LENGTH_SHORT).show()
-                currentId = target.id
-                screen = "editor"
+                currentIdState.value = target.id
+                screenState.value = "editor"
             }
         }
-        projects = listProjects(context)
+        projectsState.value = listProjects(context)
     }
 
     val launchPicker: () -> Unit = {
@@ -190,13 +191,13 @@ fun App() {
 
     val startNew: () -> Unit = {
         val p = createProject(context)
-        pickTarget = p.id
-        projects = listProjects(context)
+        pickTargetState.value = p.id
+        projectsState.value = listProjects(context)
         launchPicker()
     }
 
     val addToCurrent: () -> Unit = {
-        pickTarget = currentId
+        pickTargetState.value = currentId
         launchPicker()
     }
 
@@ -211,16 +212,16 @@ fun App() {
             if (t != null && action != null) {
                 action(t)
             } else {
-                backupStatus = "Sign-in failed: no access token"
+                backupStatusState.value = "Sign-in failed: no access token"
             }
         } catch (e: Exception) {
-            backupStatus = "Sign-in cancelled or failed: " + e.message
+            backupStatusState.value = "Sign-in cancelled or failed: " + e.message
         }
     }
 
     val withToken: ((String) -> Unit) -> Unit = { action ->
         pending.value = action
-        backupStatus = "Opening Google sign-in..."
+        backupStatusState.value = "Opening Google sign-in..."
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.appdata")))
             .build()
@@ -233,28 +234,28 @@ fun App() {
                 } else if (t != null) {
                     action(t)
                 } else {
-                    backupStatus = "Sign-in failed: no access token"
+                    backupStatusState.value = "Sign-in failed: no access token"
                 }
             }
             .addOnFailureListener { e ->
-                backupStatus = "Sign-in failed: " + e.message
+                backupStatusState.value = "Sign-in failed: " + e.message
             }
     }
 
     LaunchedEffect(screen) {
         if (screen == "menu") {
-            unused = withContext(Dispatchers.IO) { findUnused(context) }
+            unusedState.value = withContext(Dispatchers.IO) { findUnused(context) }
         }
     }
 
     val doBackup: () -> Unit = {
         withToken { token ->
             scope.launch {
-                backupStatus = "Backing up..."
+                backupStatusState.value = "Backing up..."
                 val msg = withContext(Dispatchers.IO) {
-                    backupAll(context, token) { p: String -> backupStatus = p }
+                    backupAll(context, token) { p: String -> backupStatusState.value = p }
                 }
-                backupStatus = msg
+                backupStatusState.value = msg
             }
         }
     }
@@ -271,7 +272,7 @@ fun App() {
                     }
                 }
                 setProjState(pid, msg)
-                backupStatus = pname + ": " + msg
+                backupStatusState.value = pname + ": " + msg
             }
         }
     }
@@ -279,13 +280,17 @@ fun App() {
     val doLoadDriveFiles: () -> Unit = {
         withToken { token ->
             scope.launch {
-                driveFilesMsg = "Loading backup files from Drive..."
+                driveFilesMsgState.value = "Loading backup files from Drive..."
                 try {
                     val list = withContext(Dispatchers.IO) { listDriveBackups(token) }
-                    driveFiles = list
-                    driveFilesMsg = if (list.isEmpty()) "No backup files in Drive." else list.size.toString() + " file(s) in Drive."
+                    driveFilesState.value = list
+                    driveFilesMsgState.value = if (list.isEmpty()) {
+                        "No backup files in Drive."
+                    } else {
+                        list.size.toString() + " file(s) in Drive."
+                    }
                 } catch (e: Exception) {
-                    driveFilesMsg = "Error: " + (e.message ?: "failed")
+                    driveFilesMsgState.value = "Error: " + (e.message ?: "failed")
                 }
             }
         }
@@ -294,13 +299,13 @@ fun App() {
     val doRestore: () -> Unit = {
         withToken { token ->
             scope.launch {
-                backupStatus = "Restoring..."
+                backupStatusState.value = "Restoring..."
                 val msg = withContext(Dispatchers.IO) {
-                    restoreAll(context, token) { p: String -> backupStatus = p }
+                    restoreAll(context, token) { p: String -> backupStatusState.value = p }
                 }
-                projects = listProjects(context)
-                backupStatus = msg
-                unused = withContext(Dispatchers.IO) { findUnused(context) }
+                projectsState.value = listProjects(context)
+                backupStatusState.value = msg
+                unusedState.value = withContext(Dispatchers.IO) { findUnused(context) }
             }
         }
     }
@@ -308,11 +313,11 @@ fun App() {
     val doDriveCleanup: () -> Unit = {
         withToken { token ->
             scope.launch {
-                backupStatus = "Cleaning Google Drive..."
+                backupStatusState.value = "Cleaning Google Drive..."
                 val msg = withContext(Dispatchers.IO) {
-                    driveCleanup(context, token) { p: String -> backupStatus = p }
+                    driveCleanup(context, token) { p: String -> backupStatusState.value = p }
                 }
-                backupStatus = msg
+                backupStatusState.value = msg
             }
         }
     }
@@ -320,33 +325,33 @@ fun App() {
     val doDeleteUnused: () -> Unit = {
         scope.launch {
             val n = withContext(Dispatchers.IO) { deleteUnused(context) }
-            projects = listProjects(context)
-            backupStatus = "Deleted " + n + " unused file(s) from this phone."
-            unused = withContext(Dispatchers.IO) { findUnused(context) }
+            projectsState.value = listProjects(context)
+            backupStatusState.value = "Deleted " + n + " unused file(s) from this phone."
+            unusedState.value = withContext(Dispatchers.IO) { findUnused(context) }
         }
     }
 
     if (screen == "editor" && current != null) {
         BackHandler {
-            projects = listProjects(context)
-            screen = "home"
+            projectsState.value = listProjects(context)
+            screenState.value = "home"
         }
         EditorScreen(
             current.clipFiles(),
             onBack = {
-                projects = listProjects(context)
-                screen = "home"
+                projectsState.value = listProjects(context)
+                screenState.value = "home"
             },
             onAdd = addToCurrent
         )
     } else if (screen == "menu") {
-        BackHandler { screen = "home" }
+        BackHandler { screenState.value = "home" }
         StudioMenuScreen(
-            backupStatus = backupStatus,
-            unused = unused,
-            driveFiles = driveFiles,
-            driveFilesMsg = driveFilesMsg,
-            onBack = { screen = "home" },
+            backupStatus = backupStatusState.value,
+            unused = unusedState.value,
+            driveFiles = driveFilesState.value,
+            driveFilesMsg = driveFilesMsgState.value,
+            onBack = { screenState.value = "home" },
             onBackupAll = doBackup,
             onRestoreAll = doRestore,
             onRefreshDriveFiles = doLoadDriveFiles,
@@ -356,18 +361,18 @@ fun App() {
     } else {
         HomeScreen(
             projects = projects,
-            projectStates = projectStates,
+            projectStates = projectStatesMap.value,
             onNew = startNew,
             onOpen = { p ->
-                currentId = p.id
-                screen = "editor"
+                currentIdState.value = p.id
+                screenState.value = "editor"
             },
             onBackupProject = doBackupOne,
             onDelete = { p ->
                 deleteProject(p)
-                projects = listProjects(context)
+                projectsState.value = listProjects(context)
             },
-            onOpenMenu = { screen = "menu" }
+            onOpenMenu = { screenState.value = "menu" }
         )
     }
 }
@@ -398,8 +403,10 @@ fun StudioMenuScreen(
     onDeleteUnused: () -> Unit,
     onDriveCleanup: () -> Unit
 ) {
-    var tab by remember { mutableStateOf("backup") }
-    var confirm by remember { mutableStateOf("") }
+    val tabState = remember { mutableStateOf("backup") }
+    val confirmState = remember { mutableStateOf("") }
+    val tab = tabState.value
+    val confirm = confirmState.value
 
     Column(
         Modifier
@@ -429,9 +436,9 @@ fun StudioMenuScreen(
 
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Backup & Restore", tab == "backup") { tab = "backup" }
-            Chip("Drive Files", tab == "files") { tab = "files" }
-            Chip("App Info", tab == "info") { tab = "info" }
+            Chip("Backup & Restore", tab == "backup") { tabState.value = "backup" }
+            Chip("Drive Files", tab == "files") { tabState.value = "files" }
+            Chip("App Info", tab == "info") { tabState.value = "info" }
         }
 
         Spacer(Modifier.height(18.dp))
@@ -472,8 +479,8 @@ fun StudioMenuScreen(
                     Text(uText, color = Theme.sub, fontSize = 13.sp)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip("Clean Phone", confirm == "local") { confirm = "local" }
-                        Chip("Clean Drive", confirm == "drive") { confirm = "drive" }
+                        Chip("Clean Phone", confirm == "local") { confirmState.value = "local" }
+                        Chip("Clean Drive", confirm == "drive") { confirmState.value = "drive" }
                     }
                     if (confirm == "local") {
                         Spacer(Modifier.height(10.dp))
@@ -481,10 +488,10 @@ fun StudioMenuScreen(
                         Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             GradientButton("Yes, delete") {
-                                confirm = ""
+                                confirmState.value = ""
                                 onDeleteUnused()
                             }
-                            Chip("Cancel", false) { confirm = "" }
+                            Chip("Cancel", false) { confirmState.value = "" }
                         }
                     }
                     if (confirm == "drive") {
@@ -493,10 +500,10 @@ fun StudioMenuScreen(
                         Spacer(Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             GradientButton("Yes, remove") {
-                                confirm = ""
+                                confirmState.value = ""
                                 onDriveCleanup()
                             }
-                            Chip("Cancel", false) { confirm = "" }
+                            Chip("Cancel", false) { confirmState.value = "" }
                         }
                     }
                 }
@@ -571,7 +578,8 @@ fun HomeScreen(
     onDelete: (Project) -> Unit,
     onOpenMenu: () -> Unit
 ) {
-    var toDelete by remember { mutableStateOf<Project?>(null) }
+    val toDeleteState = remember { mutableStateOf<Project?>(null) }
+    val toDelete = toDeleteState.value
 
     Column(
         Modifier
@@ -761,7 +769,7 @@ fun HomeScreen(
                             Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .clickable { toDelete = p },
+                                .clickable { toDeleteState.value = p },
                             contentAlignment = Alignment.Center
                         ) {
                             Text("🗑️", fontSize = 16.sp)
@@ -777,10 +785,10 @@ fun HomeScreen(
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             GradientButton("Delete") {
-                                toDelete = null
+                                toDeleteState.value = null
                                 onDelete(p)
                             }
-                            Chip("Cancel", false) { toDelete = null }
+                            Chip("Cancel", false) { toDeleteState.value = null }
                         }
                     }
                 }
