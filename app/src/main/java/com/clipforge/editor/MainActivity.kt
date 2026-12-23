@@ -151,6 +151,12 @@ fun App() {
     var projectStates by remember { mutableStateOf>(emptyMap()) }
     val pending = remember { mutableStateOf<((String) -> Unit)?>(null) }
 
+    val setProjState: (String, String) -> Unit = { id, st ->
+        val next = HashMap(projectStates)
+        next[id] = st
+        projectStates = next
+    }
+
     val current = projects.firstOrNull { it.id == currentId }
 
     val picker = rememberLauncherForActivityResult(
@@ -246,7 +252,7 @@ fun App() {
             scope.launch {
                 backupStatus = "Backing up..."
                 val msg = withContext(Dispatchers.IO) {
-                    backupAll(context, token) { p -> backupStatus = p }
+                    backupAll(context, token) { p: String -> backupStatus = p }
                 }
                 backupStatus = msg
             }
@@ -254,16 +260,18 @@ fun App() {
     }
 
     val doBackupOne: (Project) -> Unit = { proj ->
+        val pid = proj.id
+        val pname = proj.name
         withToken { token ->
             scope.launch {
-                projectStates = projectStates + (proj.id to "Syncing...")
+                setProjState(pid, "Syncing...")
                 val msg = withContext(Dispatchers.IO) {
-                    backupProject(context, proj, token) { p ->
-                        projectStates = projectStates + (proj.id to p)
+                    backupProject(context, proj, token) { p: String ->
+                        setProjState(pid, p)
                     }
                 }
-                projectStates = projectStates + (proj.id to msg)
-                backupStatus = proj.name + ": " + msg
+                setProjState(pid, msg)
+                backupStatus = pname + ": " + msg
             }
         }
     }
@@ -288,7 +296,7 @@ fun App() {
             scope.launch {
                 backupStatus = "Restoring..."
                 val msg = withContext(Dispatchers.IO) {
-                    restoreAll(context, token) { p -> backupStatus = p }
+                    restoreAll(context, token) { p: String -> backupStatus = p }
                 }
                 projects = listProjects(context)
                 backupStatus = msg
@@ -302,7 +310,7 @@ fun App() {
             scope.launch {
                 backupStatus = "Cleaning Google Drive..."
                 val msg = withContext(Dispatchers.IO) {
-                    driveCleanup(context, token) { p -> backupStatus = p }
+                    driveCleanup(context, token) { p: String -> backupStatus = p }
                 }
                 backupStatus = msg
             }
