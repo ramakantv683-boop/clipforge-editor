@@ -2,7 +2,6 @@ package com.clipforge.editor
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,15 +26,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.SweepGradient
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
@@ -119,7 +116,6 @@ private fun InShotTextToolPanel(
             .background(Color(0xFF141414))
     ) {
         if (composerOpen) {
-            // टेक्स्ट इनपुट बॉक्स (स्क्रीनशॉट 2 की तरह)
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -161,7 +157,6 @@ private fun InShotTextToolPanel(
                 }
             }
 
-            // नीचे की टूल स्ट्रिप: ✕, कीबोर्ड, A, कलर व्हील, Aa, अलाइन, बॉर्डर, ✓
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -177,7 +172,6 @@ private fun InShotTextToolPanel(
                     modifier = Modifier.clickable { composerOpen = false }
                 )
 
-                // कीबोर्ड आइकन
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(5.dp))
@@ -188,7 +182,6 @@ private fun InShotTextToolPanel(
                     Text("⌨", color = Color.White, fontSize = 14.sp)
                 }
 
-                // 'A' कलर आइकन
                 Text(
                     "A",
                     color = selectedColor,
@@ -199,7 +192,6 @@ private fun InShotTextToolPanel(
                     }
                 )
 
-                // कलर व्हील
                 Box(
                     Modifier
                         .size(22.dp)
@@ -207,7 +199,7 @@ private fun InShotTextToolPanel(
                         .clickable { }
                 ) {
                     Canvas(Modifier.fillMaxSize()) {
-                        val brush = SweepGradient(
+                        val brush = Brush.sweepGradient(
                             center = Offset(size.width / 2f, size.height / 2f),
                             colors = listOf(
                                 Color(0xFFFF2D55),
@@ -222,7 +214,6 @@ private fun InShotTextToolPanel(
                     }
                 }
 
-                // 'Aa' फ़ॉन्ट आइकन
                 Text(
                     "Aa",
                     color = Color.White,
@@ -231,7 +222,6 @@ private fun InShotTextToolPanel(
                     modifier = Modifier.clickable { }
                 )
 
-                // अलाइनमेंट आइकन
                 Canvas(Modifier.size(20.dp).clickable { }) {
                     val w = size.width
                     val h = size.height
@@ -240,13 +230,11 @@ private fun InShotTextToolPanel(
                     drawLine(Color.White, Offset(w * 0.2f, h * 0.72f), Offset(w * 0.72f, h * 0.72f), 2f, StrokeCap.Round)
                 }
 
-                // बॉर्डर / लेबल आइकन
                 Canvas(Modifier.size(20.dp).clickable { }) {
                     drawCircle(Color.White, radius = size.minDimension * 0.36f, center = Offset(size.width * 0.42f, size.height * 0.55f))
                     drawCircle(Color(0xFF8E8E93), radius = size.minDimension * 0.32f, center = Offset(size.width * 0.62f, size.height * 0.42f))
                 }
 
-                // दाएँ ✓ टिक
                 Text(
                     "✓",
                     color = Color.White,
@@ -256,7 +244,6 @@ private fun InShotTextToolPanel(
                 )
             }
         } else {
-            // मुख्य Text सब-टूल बार (स्क्रीनशॉट 1 की तरह, Captions और AI Speech के बिना)
             Row(
                 Modifier
                     .fillMaxWidth()
