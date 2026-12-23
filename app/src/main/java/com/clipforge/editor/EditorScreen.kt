@@ -62,6 +62,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var animBase by remember { mutableStateOf(0L) }
     var totalMs by remember { mutableStateOf(0L) }
     var durations by remember(key) { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var pipLen by remember(key) { mutableStateOf<Map<String, Long>>(emptyMap()) }
     var playMs by remember(key) { mutableStateOf(0L) }
     var playingAll by remember { mutableStateOf(false) }
     val pendingSeek = remember { longArrayOf(-1L) }
@@ -88,6 +89,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
     val exo = remember { ExoPlayer.Builder(context).build() }
     val musicPlayer = remember { ExoPlayer.Builder(context).build() }
+    val pips = remember { PipPlayers(context) }
     val pvRef = remember { arrayOfNulls<PlayerView>(1) }
     var dur by remember { mutableStateOf(0L) }
     var vidSize by remember { mutableStateOf(IntSize.Zero) }
@@ -122,6 +124,21 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         durations = withContext(Dispatchers.IO) { tlLoadDurations(mediaFolder, clips) }
     }
 
+    LaunchedEffect(settings.overlays) {
+        val need = settings.overlays.filter { it.video.isNotEmpty() && !pipLen.containsKey(it.id) }
+        if (need.isNotEmpty() && overlayDir != null) {
+            val add = withContext(Dispatchers.IO) {
+                val m = HashMap<String, Long>()
+                for (o in need) {
+                    val len = tlVideoFullMs(File(overlayDir, o.video))
+                    if (len > 0L) m[o.id] = len
+                }
+                m
+            }
+            pipLen = pipLen + add
+        }
+    }
+
     LaunchedEffect(items) {
         val item = items.getOrNull(sel)
         if (item != null && (playMs < item.startAtMs || playMs > item.endAtMs)) {
@@ -145,6 +162,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             exo.removeListener(listener)
             exo.release()
             musicPlayer.release()
+            pips.releaseAll()
         }
     }
 
@@ -191,6 +209,13 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         onPlayMs = { t -> playMs = t },
         onGoTo = { i -> selected = i },
         onStop = { playingAll = false }
+    )
+
+    PipSync(
+        pips = pips,
+        overlays = settings.overlays,
+        playMs = playMs,
+        playingAll = playingAll
     )
 
     fun toast(msg: String) {
@@ -264,6 +289,15 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 activeTool = "Text"
                 textTab = "text"
             }
+        }
+    }
+
+    fun trimOverlayLeft(id: String, ns: Long, nd: Long) {
+        val o = settings.overlays.firstOrNull { it.id == id }
+        if (o != null) {
+            val delta = ns - o.startMs
+            val newOff = if (o.video.isNotEmpty()) maxOf(0L, o.vOff + delta) else o.vOff
+            updateOverlay(id) { it.copy(startMs = ns, durMs = nd, vOff = newOff) }
         }
     }
 
@@ -526,7 +560,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             playing = playingAll,
             onDeleteOverlay = { id -> deleteOverlay(id) },
             onPatchOverlay = { id, ch -> updateOverlay(id, ch) },
-            onEditOverlay = { id -> editOverlay(id) }
+            onEditOverlay = { id -> editOverlay(id) },
+            pips = pips
         )
 
         PlayBar(
@@ -629,7 +664,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 onSelect = { id -> selOv = id },
                 onScrub = { t -> scrubTo(t) },
                 onChangeTime = { id, s, d -> updateOverlay(id) { it.copy(startMs = s, durMs = d) } },
-                onReorder = { m -> commit(clips, settings.copy(overlays = m)) }
+                onReorder = { m -> commit(clips, settings.copy(overlays = m)) },
+                videoMax = pipLen,
+                onTrimLeft = { id, s, d -> trimOverlayLeft(id, s, d) }
             )
         }
 
