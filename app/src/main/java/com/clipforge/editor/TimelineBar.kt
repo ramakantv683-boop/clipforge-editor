@@ -36,6 +36,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -62,7 +63,7 @@ fun TimelineBar(
     val density = LocalDensity.current
     val pxPerMs = with(density) { TL_DP_PER_SEC.dp.toPx() } / 1000f
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
-    var liveLen by remember { mutableStateOf>(emptyMap()) }
+    var liveLen by remember { mutableStateOf(emptyMap<String, Float>()) }
     val nowMs = rememberUpdatedState(playMs)
     val nowTotal = rememberUpdatedState(totalMs)
     val scrub = rememberUpdatedState(onScrub)
