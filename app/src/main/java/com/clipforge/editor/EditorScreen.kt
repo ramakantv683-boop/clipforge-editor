@@ -61,8 +61,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var animClock by remember { mutableStateOf(0L) }
     var animBase by remember { mutableStateOf(0L) }
     var totalMs by remember { mutableStateOf(0L) }
-    var durations by remember(key) { mutableStateOf<Map<String, Long>>(emptyMap()) }
-    var pipLen by remember(key) { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var durations by remember(key) { mutableStateOf>(emptyMap()) }
+    var pipLen by remember(key) { mutableStateOf>(emptyMap()) }
     var playMs by remember(key) { mutableStateOf(0L) }
     var playingAll by remember { mutableStateOf(false) }
     val pendingSeek = remember { longArrayOf(-1L) }
@@ -569,8 +569,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             dur = tlTotal,
             isPlaying = playingAll,
             onSeek = { f -> scrubTo((f * tlTotal).toLong()) },
-            onPlayPause = { togglePlay() }
+            onPlayPause = { togglePlay() },
+            onUndo = { doUndo() },
+            onRedo = { doRedo() }
         )
+
+        ToolStrip(activeTool) { name -> onTool(name) }
 
         if (exportOpen) {
             ExportPanel2(
@@ -669,7 +673,5 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 onTrimLeft = { id, s, d -> trimOverlayLeft(id, s, d) }
             )
         }
-
-        ToolStrip(activeTool) { name -> onTool(name) }
     }
 }
