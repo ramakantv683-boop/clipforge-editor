@@ -128,7 +128,19 @@ fun startExport2(
     for (i in items) sb.addItem(i)
     val videoSeq = sb.build()
 
-    val compBuilder = if (musicFile != null && musicFile.exists()) {
+    val pipSlots: List<PipSlot> = try {
+        buildPipSlots(settings, overlayDir, width, height, totalMs)
+    } catch (e: Throwable) {
+        onDone("PIP build failed: " + e.toString())
+        return null
+    }
+
+    val seqs = ArrayList<EditedMediaItemSequence>()
+    seqs.add(videoSeq)
+    for (s in pipSlots) {
+        seqs.add(s.seq)
+    }
+    if (musicFile != null && musicFile.exists()) {
         val mi = MediaItem.fromUri(Uri.fromFile(musicFile))
         val audioFx = Effects(listOf<AudioProcessor>(VolumeProcessor(settings.musicVolume)), emptyList())
         val ai = EditedMediaItem.Builder(mi)
@@ -138,9 +150,17 @@ fun startExport2(
         val ab = EditedMediaItemSequence.Builder()
         ab.addItem(ai)
         ab.setIsLooping(true)
-        Composition.Builder(videoSeq, ab.build())
+        seqs.add(ab.build())
+    }
+
+    val compBuilder = if (seqs.size > 1) {
+        val rest = seqs.subList(1, seqs.size).toTypedArray()
+        Composition.Builder(seqs[0], *rest)
     } else {
-        Composition.Builder(videoSeq)
+        Composition.Builder(seqs[0])
+    }
+    if (pipSlots.isNotEmpty()) {
+        compBuilder.setVideoCompositorSettings(PipCompositor(width, height, pipSlots))
     }
 
     val overlayList: List<TextureOverlay> = try {
@@ -283,7 +303,7 @@ fun ExportPanel2(
         Text(
             "Export video, shape " + settings.canvas +
                 (if (musicFile != null) ", with music" else "") +
-                (if (settings.overlays.isNotEmpty()) ", with text/stickers/photos" else ""),
+                (if (settings.overlays.isNotEmpty()) ", with text/stickers/photos/PIP" else ""),
             color = Color.White,
             fontSize = 13.sp
         )
