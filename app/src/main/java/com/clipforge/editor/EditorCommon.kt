@@ -51,12 +51,14 @@ val toolList = listOf(
     "volume" to "Volume",
     "background" to "Background",
     "speed" to "Speed",
+    "animation" to "Animation",
     "cutout" to "Cutout",
     "mask" to "Mask",
     "opacity" to "Opacity",
     "replace" to "Replace",
     "voice_effect" to "Voice Effect",
-    "duplicate" to "Duplicate"
+    "duplicate" to "Duplicate",
+    "rotate" to "Rotate"
 )
 
 val canvasOptions = listOf("16:9", "9:16", "1:1", "4:5", "4:3")
@@ -216,6 +218,36 @@ fun TabIcon(symbol: String, selected: Boolean, gradient: Boolean, onClick: () ->
     }
 }
 
+fun DrawScope.drawSpeakerIcon(color: Color, muted: Boolean = false) {
+    val w = size.width
+    val h = size.height
+    val thin = Stroke(width = w * 0.08f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val sp = Path().apply {
+        moveTo(w * 0.22f, h * 0.38f)
+        lineTo(w * 0.38f, h * 0.38f)
+        lineTo(w * 0.56f, h * 0.22f)
+        lineTo(w * 0.56f, h * 0.78f)
+        lineTo(w * 0.38f, h * 0.62f)
+        lineTo(w * 0.22f, h * 0.62f)
+        close()
+    }
+    drawPath(sp, color = color)
+    if (muted) {
+        drawLine(color, Offset(w * 0.66f, h * 0.36f), Offset(w * 0.86f, h * 0.64f), thin.width, StrokeCap.Round)
+        drawLine(color, Offset(w * 0.86f, h * 0.36f), Offset(w * 0.66f, h * 0.64f), thin.width, StrokeCap.Round)
+    } else {
+        drawArc(
+            color = color,
+            startAngle = -45f,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = Offset(w * 0.52f, h * 0.28f),
+            size = Size(w * 0.28f, h * 0.44f),
+            style = thin
+        )
+    }
+}
+
 private fun DrawScope.drawInShotIcon(id: String, color: Color) {
     val w = size.width
     val h = size.height
@@ -226,16 +258,12 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
         "canvas" -> {
             val m = w * 0.16f
             val len = w * 0.22f
-            // Top-left
             drawLine(color, Offset(m, m + len), Offset(m, m), stroke.width, StrokeCap.Round)
             drawLine(color, Offset(m, m), Offset(m + len, m), stroke.width, StrokeCap.Round)
-            // Top-right
             drawLine(color, Offset(w - m - len, m), Offset(w - m, m), stroke.width, StrokeCap.Round)
             drawLine(color, Offset(w - m, m), Offset(w - m, m + len), stroke.width, StrokeCap.Round)
-            // Bottom-left
             drawLine(color, Offset(m, h - m - len), Offset(m, h - m), stroke.width, StrokeCap.Round)
             drawLine(color, Offset(m, h - m), Offset(m + len, h - m), stroke.width, StrokeCap.Round)
-            // Bottom-right
             drawLine(color, Offset(w - m - len, h - m), Offset(w - m, h - m), stroke.width, StrokeCap.Round)
             drawLine(color, Offset(w - m, h - m - len), Offset(w - m, h - m), stroke.width, StrokeCap.Round)
         }
@@ -303,7 +331,6 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
             )
         }
         "precut" -> {
-            // Scissor-like X with loops
             drawLine(color, Offset(w * 0.26f, h * 0.26f), Offset(w * 0.74f, h * 0.74f), stroke.width, StrokeCap.Round)
             drawLine(color, Offset(w * 0.74f, h * 0.26f), Offset(w * 0.26f, h * 0.74f), stroke.width, StrokeCap.Round)
             drawCircle(color, radius = w * 0.09f, center = Offset(w * 0.30f, h * 0.72f), style = thin)
@@ -335,25 +362,7 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
             )
         }
         "volume" -> {
-            val sp = Path().apply {
-                moveTo(w * 0.24f, h * 0.40f)
-                lineTo(w * 0.38f, h * 0.40f)
-                lineTo(w * 0.54f, h * 0.26f)
-                lineTo(w * 0.54f, h * 0.74f)
-                lineTo(w * 0.38f, h * 0.60f)
-                lineTo(w * 0.24f, h * 0.60f)
-                close()
-            }
-            drawPath(sp, color = color)
-            drawArc(
-                color = color,
-                startAngle = -45f,
-                sweepAngle = 90f,
-                useCenter = false,
-                topLeft = Offset(w * 0.48f, h * 0.30f),
-                size = Size(w * 0.28f, h * 0.40f),
-                style = thin
-            )
+            drawSpeakerIcon(color = color, muted = false)
         }
         "background" -> {
             drawRoundRect(
@@ -385,6 +394,18 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
                 style = stroke
             )
             drawLine(color, Offset(w * 0.50f, h * 0.52f), Offset(w * 0.70f, h * 0.32f), stroke.width, StrokeCap.Round)
+        }
+        "animation" -> {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.24f, h * 0.26f),
+                size = Size(w * 0.46f, h * 0.42f),
+                cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
+                style = stroke
+            )
+            drawLine(color, Offset(w * 0.32f, h * 0.76f), Offset(w * 0.78f, h * 0.76f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.72f, h * 0.70f), Offset(w * 0.78f, h * 0.76f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.72f, h * 0.82f), Offset(w * 0.78f, h * 0.76f), thin.width, StrokeCap.Round)
         }
         "cutout" -> {
             drawCircle(color, radius = w * 0.13f, center = Offset(w * 0.54f, h * 0.34f))
@@ -471,6 +492,19 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
                 cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
                 style = stroke
             )
+        }
+        "rotate" -> {
+            drawArc(
+                color = color,
+                startAngle = 30f,
+                sweepAngle = 290f,
+                useCenter = false,
+                topLeft = Offset(w * 0.22f, h * 0.22f),
+                size = Size(w * 0.56f, h * 0.56f),
+                style = stroke
+            )
+            drawLine(color, Offset(w * 0.72f, h * 0.24f), Offset(w * 0.78f, h * 0.36f), stroke.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.64f, h * 0.38f), Offset(w * 0.78f, h * 0.36f), stroke.width, StrokeCap.Round)
         }
     }
 }
