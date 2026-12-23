@@ -184,7 +184,37 @@ fun OverlayPanel(
                     activeTrackColor = Theme.accent
                 )
             )
-            Chip("Delete this photo", false) { onDeleteOv(chosenImg.id) }
+            if (chosenImg.video.isNotEmpty()) {
+                var pvol by remember(chosenImg.id, chosenImg.vol) {
+                    mutableStateOf(chosenImg.vol.coerceIn(0f, 1f))
+                }
+                Text("PIP Volume " + (pvol * 100).toInt() + "%", color = Theme.sub, fontSize = 12.sp)
+                Slider(
+                    value = pvol,
+                    onValueChange = { pvol = it },
+                    valueRange = 0f..1f,
+                    onValueChangeFinished = {
+                        updateOverlay(chosenImg.id) { it.copy(vol = pvol) }
+                    },
+                    colors = SliderDefaults.colors(
+                        thumbColor = Theme.accent,
+                        activeTrackColor = Theme.accent
+                    )
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Chip(
+                        if (pvol <= 0.001f) "Muted" else "Mute",
+                        pvol <= 0.001f
+                    ) {
+                        val nextVol = if (pvol <= 0.001f) 1f else 0f
+                        pvol = nextVol
+                        updateOverlay(chosenImg.id) { it.copy(vol = nextVol) }
+                    }
+                    Chip("Delete this PIP", false) { onDeleteOv(chosenImg.id) }
+                }
+            } else {
+                Chip("Delete this photo", false) { onDeleteOv(chosenImg.id) }
+            }
         } else {
             Spacer(Modifier.height(6.dp))
             Text(
