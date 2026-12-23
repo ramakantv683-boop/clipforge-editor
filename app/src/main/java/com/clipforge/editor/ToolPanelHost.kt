@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -26,13 +28,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
@@ -40,6 +45,145 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
+
+private val selectedTextActions = listOf(
+    "edit" to "Edit",
+    "split" to "Split",
+    "delete" to "Delete",
+    "add_speech" to "Add Speech",
+    "batch_edit" to "Batch Edit",
+    "tracking" to "Tracking",
+    "move_here" to "Move Here",
+    "edit_tracks" to "Edit Tracks",
+    "copy" to "Copy",
+    "duplicate" to "Duplicate",
+    "ease" to "Ease"
+)
+
+private fun DrawScope.drawTextActionIcon(id: String, color: Color) {
+    val w = size.width
+    val h = size.height
+    val stroke = Stroke(width = w * 0.08f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val thin = Stroke(width = w * 0.065f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+    when (id) {
+        "edit" -> {
+            drawLine(color, Offset(w * 0.28f, h * 0.72f), Offset(w * 0.72f, h * 0.28f), stroke.width * 1.3f, StrokeCap.Round)
+        }
+        "split" -> {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.20f, h * 0.28f),
+                size = Size(w * 0.22f, h * 0.44f),
+                cornerRadius = CornerRadius(w * 0.04f, w * 0.04f)
+            )
+            drawLine(color, Offset(w * 0.50f, h * 0.18f), Offset(w * 0.50f, h * 0.82f), stroke.width, StrokeCap.Round)
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.58f, h * 0.28f),
+                size = Size(w * 0.22f, h * 0.44f),
+                cornerRadius = CornerRadius(w * 0.04f, w * 0.04f)
+            )
+        }
+        "delete" -> {
+            drawLine(color, Offset(w * 0.26f, h * 0.28f), Offset(w * 0.74f, h * 0.28f), stroke.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.40f, h * 0.20f), Offset(w * 0.60f, h * 0.20f), stroke.width, StrokeCap.Round)
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.31f, h * 0.34f),
+                size = Size(w * 0.38f, h * 0.44f),
+                cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
+            )
+        }
+        "add_speech" -> {
+            drawCircle(color, radius = w * 0.11f, center = Offset(w * 0.42f, h * 0.32f), style = thin)
+            val arc = Path().apply {
+                moveTo(w * 0.24f, h * 0.72f)
+                quadraticTo(w * 0.24f, h * 0.50f, w * 0.42f, h * 0.50f)
+                quadraticTo(w * 0.60f, h * 0.50f, w * 0.60f, h * 0.72f)
+            }
+            drawPath(arc, color = color, style = thin)
+            drawLine(color, Offset(w * 0.65f, h * 0.56f), Offset(w * 0.65f, h * 0.72f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.74f, h * 0.48f), Offset(w * 0.74f, h * 0.76f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.83f, h * 0.58f), Offset(w * 0.83f, h * 0.70f), thin.width, StrokeCap.Round)
+        }
+        "batch_edit" -> {
+            drawLine(color, Offset(w * 0.24f, h * 0.34f), Offset(w * 0.66f, h * 0.34f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.24f, h * 0.52f), Offset(w * 0.54f, h * 0.52f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.24f, h * 0.70f), Offset(w * 0.74f, h * 0.70f), thin.width, StrokeCap.Round)
+        }
+        "tracking" -> {
+            drawCircle(color, radius = w * 0.22f, center = Offset(w * 0.5f, h * 0.5f), style = thin)
+            drawCircle(color, radius = w * 0.06f, center = Offset(w * 0.5f, h * 0.5f))
+            drawLine(color, Offset(w * 0.5f, h * 0.18f), Offset(w * 0.5f, h * 0.28f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.5f, h * 0.72f), Offset(w * 0.5f, h * 0.82f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.18f, h * 0.5f), Offset(w * 0.28f, h * 0.5f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.72f, h * 0.5f), Offset(w * 0.82f, h * 0.5f), thin.width, StrokeCap.Round)
+        }
+        "move_here" -> {
+            drawLine(color, Offset(w * 0.24f, h * 0.50f), Offset(w * 0.58f, h * 0.50f), stroke.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.46f, h * 0.38f), Offset(w * 0.58f, h * 0.50f), stroke.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.46f, h * 0.62f), Offset(w * 0.58f, h * 0.50f), stroke.width, StrokeCap.Round)
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.48f, h * 0.24f),
+                size = Size(w * 0.30f, h * 0.52f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+                style = thin
+            )
+        }
+        "edit_tracks" -> {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.24f, h * 0.24f),
+                size = Size(w * 0.52f, h * 0.52f),
+                cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+                style = stroke
+            )
+            drawLine(color, Offset(w * 0.38f, h * 0.52f), Offset(w * 0.48f, h * 0.62f), stroke.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.48f, h * 0.62f), Offset(w * 0.64f, h * 0.40f), stroke.width, StrokeCap.Round)
+        }
+        "copy" -> {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.36f, h * 0.22f),
+                size = Size(w * 0.40f, h * 0.42f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+                style = thin
+            )
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.24f, h * 0.36f),
+                size = Size(w * 0.40f, h * 0.42f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+                style = thin
+            )
+        }
+        "duplicate" -> {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.24f, h * 0.26f),
+                size = Size(w * 0.24f, h * 0.48f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+                style = stroke
+            )
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.54f, h * 0.26f),
+                size = Size(w * 0.24f, h * 0.48f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+                style = stroke
+            )
+        }
+        "ease" -> {
+            val p = Path().apply {
+                moveTo(w * 0.22f, h * 0.72f)
+                cubicTo(w * 0.45f, h * 0.72f, w * 0.55f, h * 0.28f, w * 0.78f, h * 0.28f)
+            }
+            drawPath(p, color = color, style = stroke)
+        }
+    }
+}
 
 @Composable
 private fun SubToolIcon(id: String, tint: Color, badgeColor: Color? = null) {
@@ -101,6 +245,7 @@ private fun SubToolIcon(id: String, tint: Color, badgeColor: Color? = null) {
 
 @Composable
 private fun InShotTextToolPanel(
+    selOv: String?,
     newText: String,
     onNewText: (String) -> Unit,
     onCloseTool: () -> Unit
@@ -244,6 +389,40 @@ private fun InShotTextToolPanel(
                 )
             }
         } else {
+            // जब कोई टेक्स्ट ओवरले चुना हो, तभी Edit / Split / Delete / Add Speech आदि आइकन पट्टी दिखती है
+            if (selOv != null) {
+                LazyRow(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF1A1A1A))
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(selectedTextActions) { act ->
+                        Column(
+                            Modifier
+                                .clickable { }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    drawTextActionIcon(act.first, Color.White)
+                                }
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                act.second,
+                                color = Color(0xFFD6D6D6),
+                                fontSize = 10.sp,
+                                fontStyle = FontStyle.Italic
+                            )
+                        }
+                    }
+                }
+            }
+
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -352,6 +531,7 @@ fun ToolPanelHost(
 ) {
     if (activeTool == "Text") {
         InShotTextToolPanel(
+            selOv = selOv,
             newText = newText,
             onNewText = onNewText,
             onCloseTool = onCloseTool
