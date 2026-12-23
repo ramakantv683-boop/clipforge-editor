@@ -159,22 +159,25 @@ fun startExport2(
     for (i in items) sb.addItem(i)
     val videoSeq = sb.build()
 
-    val pipSlots: List<PipSlot> = if (!includePip) {
-        emptyList()
-    } else {
+    val seqs = ArrayList<EditedMediaItemSequence>()
+    seqs.add(videoSeq)
+
+    if (includePip) {
         try {
-            buildPipSlots(settings, overlayDir, width, height, totalMs)
+            for (ov in settings.overlays) {
+                if (ov.video.isNotEmpty()) {
+                    val pipAudio = buildPipAudioSeq(ov, overlayDir, totalMs)
+                    if (pipAudio != null) {
+                        seqs.add(pipAudio)
+                    }
+                }
+            }
         } catch (e: Throwable) {
-            onDone("PIP build failed:\n" + errChain(e))
+            onDone("PIP audio build failed:\n" + errChain(e))
             return null
         }
     }
 
-    val seqs = ArrayList<EditedMediaItemSequence>()
-    seqs.add(videoSeq)
-    for (s in pipSlots) {
-        seqs.add(s.seq)
-    }
     if (musicFile != null && musicFile.exists()) {
         val mi = MediaItem.fromUri(Uri.fromFile(musicFile))
         val audioFx = Effects(listOf<AudioProcessor>(VolumeProcessor(settings.musicVolume)), emptyList())
@@ -194,12 +197,19 @@ fun startExport2(
     } else {
         Composition.Builder(seqs[0])
     }
-    if (pipSlots.isNotEmpty()) {
-        compBuilder.setVideoCompositorSettings(PipCompositor(width, height, pipSlots))
-    }
 
     val overlayList: List<TextureOverlay> = try {
-        buildAllOverlays(settings, overlayDir, width, height, totalMs)
+        val list = ArrayList<TextureOverlay>()
+        for (ov in settings.overlays) {
+            if (ov.video.isNotEmpty()) {
+                if (includePip) {
+                    list.addAll(buildPipFrameOverlays(ov, overlayDir, width, height, totalMs))
+                }
+            } else {
+                list.addAll(buildAllOverlays(settings.copy(overlays = listOf(ov)), overlayDir, width, height, totalMs))
+            }
+        }
+        list
     } catch (e: Throwable) {
         onDone("Overlay build failed:\n" + errChain(e))
         return null
