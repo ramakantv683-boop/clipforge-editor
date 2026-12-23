@@ -1,5 +1,6 @@
 package com.clipforge.editor
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -69,7 +71,7 @@ fun TimelineBar(
     val scrub = rememberUpdatedState(onScrub)
     val resizeCb = rememberUpdatedState(onResizePhoto)
     val areaW = areaSize.width
-    val leftPadPx = with(density) { 58.dp.roundToPx() }
+    val leftPadPx = with(density) { 112.dp.roundToPx() }
     val halfPx = leftPadPx + maxOf(0, areaW - leftPadPx) / 2f
     val shift = (halfPx - playMs * pxPerMs).toInt()
     val rowTop = with(density) { 22.dp.roundToPx() }
@@ -219,17 +221,42 @@ fun TimelineBar(
                     .fillMaxHeight()
                     .background(Color.White)
             )
-            Box(
+            Row(
                 Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 10.dp)
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFFF2D55))
-                    .clickable { onAdd() },
-                contentAlignment = Alignment.Center
+                    .padding(start = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("+", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFF2D55))
+                        .clickable { onAdd() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("+", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(
+                    Modifier
+                        .clickable { }
+                        .padding(horizontal = 2.dp, vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            drawSpeakerIcon(Color(0xFFD6D6D6), muted = settings.muteOriginal)
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "Mute Clip",
+                        color = Color(0xFFD6D6D6),
+                        fontSize = 10.sp,
+                        fontStyle = FontStyle.Italic
+                    )
+                }
             }
         }
 
