@@ -50,6 +50,36 @@ import com.google.common.collect.ImmutableList
 import java.io.File
 import kotlinx.coroutines.delay
 
+private fun errChain(e: Throwable): String {
+    val sb = StringBuilder()
+    var c: Throwable? = e
+    var last: Throwable = e
+    var depth = 0
+    while (c != null && depth < 6) {
+        sb.append(c.javaClass.simpleName)
+        sb.append(": ")
+        sb.append(c.message ?: "")
+        sb.append("\n")
+        last = c
+        c = c.cause
+        depth += 1
+    }
+    val st = last.stackTrace
+    var n = 0
+    for (el in st) {
+        if (n >= 7) break
+        sb.append("  at ")
+        sb.append(el.className.substringAfterLast('.'))
+        sb.append(".")
+        sb.append(el.methodName)
+        sb.append(":")
+        sb.append(el.lineNumber)
+        sb.append("\n")
+        n += 1
+    }
+    return sb.toString()
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 fun startExport2(
     context: Context,
@@ -60,6 +90,7 @@ fun startExport2(
     shortSide: Int,
     quality: Int,
     totalMs: Long,
+    includePip: Boolean,
     onDone: (String) -> Unit
 ): Transformer? {
     if (clips.isEmpty()) {
@@ -128,11 +159,15 @@ fun startExport2(
     for (i in items) sb.addItem(i)
     val videoSeq = sb.build()
 
-    val pipSlots: List<PipSlot> = try {
-        buildPipSlots(settings, overlayDir, width, height, totalMs)
-    } catch (e: Throwable) {
-        onDone("PIP build failed: " + e.toString())
-        return null
+    val pipSlots: List<PipSlot> = if (!includePip) {
+        emptyList()
+    } else {
+        try {
+            buildPipSlots(settings, overlayDir, width, height, totalMs)
+        } catch (e: Throwable) {
+            onDone("PIP build failed:\n" + errChain(e))
+            return null
+        }
     }
 
     val seqs = ArrayList<EditedMediaItemSequence>()
@@ -166,7 +201,7 @@ fun startExport2(
     val overlayList: List<TextureOverlay> = try {
         buildAllOverlays(settings, overlayDir, width, height, totalMs)
     } catch (e: Throwable) {
-        onDone("Overlay build failed: " + e.toString())
+        onDone("Overlay build failed:\n" + errChain(e))
         return null
     }
     if (overlayList.isNotEmpty()) {
@@ -207,14 +242,17 @@ fun startExport2(
                     exportException: ExportException
                 ) {
                     out.delete()
-                    onDone("Export failed: " + exportException.errorCodeName + " " + exportException.message)
+                    onDone(
+                        "Export failed: " + exportException.errorCodeName + "\n" +
+                            errChain(exportException)
+                    )
                 }
             })
             .build()
         transformer.start(composition, out.absolutePath)
         transformer
     } catch (e: Throwable) {
-        onDone("Export could not start: " + e.toString())
+        onDone("Export could not start:\n" + errChain(e))
         null
     }
 }
@@ -235,11 +273,13 @@ fun ExportPanel2(
     var job by remember { mutableStateOf<Transformer?>(null) }
     var vRes by remember { mutableStateOf(720) }
     var quality by remember { mutableStateOf(1) }
+    var withPip by remember { mutableStateOf(true) }
     var pRes by remember { mutableStateOf(1080) }
     var png by remember { mutableStateOf(false) }
     var savingPhoto by remember { mutableStateOf(false) }
     var photoMessage by remember { mutableStateOf("") }
     var crashText by remember { mutableStateOf("") }
+    val hasPip = settings.overlays.any { it.video.isNotEmpty() }
 
     DisposableEffect(Unit) {
         onDispose { job?.cancel() }
@@ -266,7 +306,9 @@ fun ExportPanel2(
         message = ""
         progress = 0
         exporting = true
-        val t = startExport2(context, clips, settings, musicFile, overlayDir, vRes, quality, totalMs) { msg ->
+        val t = startExport2(
+            context, clips, settings, musicFile, overlayDir, vRes, quality, totalMs, withPip
+        ) { msg ->
             exporting = false
             job = null
             message = msg
@@ -321,6 +363,14 @@ fun ExportPanel2(
             Chip("Medium", quality == 1) { quality = 1 }
             Chip("High", quality == 2) { quality = 2 }
         }
+        if (hasPip) {
+            Spacer(Modifier.height(6.dp))
+            Text("PIP videos in the export", color = Theme.sub, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("PIP: ON", withPip) { withPip = true }
+                Chip("PIP: OFF", !withPip) { withPip = false }
+            }
+        }
         Spacer(Modifier.height(10.dp))
         if (exporting) {
             Text("Exporting... " + progress + "%   (please stay on this screen)", color = Color.White, fontSize = 14.sp)
@@ -329,7 +379,7 @@ fun ExportPanel2(
         }
         if (message.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text(message, color = Color.White, fontSize = 13.sp)
+            Text(message, color = Color.White, fontSize = if (message.length > 120) 10.sp else 13.sp)
         }
 
         if (photo != null) {
