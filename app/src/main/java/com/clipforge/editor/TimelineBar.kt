@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,8 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 
-const val TL_DP_PER_SEC = 40
-const val TL_ROW_H = 60
+const val TL_DP_PER_SEC = 44
+const val TL_ROW_H = 56
 
 @Composable
 fun TimelineBar(
@@ -59,15 +62,16 @@ fun TimelineBar(
     val density = LocalDensity.current
     val pxPerMs = with(density) { TL_DP_PER_SEC.dp.toPx() } / 1000f
     var areaSize by remember { mutableStateOf(IntSize.Zero) }
-    var liveLen by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
+    var liveLen by remember { mutableStateOf>(emptyMap()) }
     val nowMs = rememberUpdatedState(playMs)
     val nowTotal = rememberUpdatedState(totalMs)
     val scrub = rememberUpdatedState(onScrub)
     val resizeCb = rememberUpdatedState(onResizePhoto)
     val areaW = areaSize.width
-    val halfPx = areaW / 2f
+    val leftPadPx = with(density) { 58.dp.roundToPx() }
+    val halfPx = leftPadPx + maxOf(0, areaW - leftPadPx) / 2f
     val shift = (halfPx - playMs * pxPerMs).toInt()
-    val rowTop = with(density) { 24.dp.roundToPx() }
+    val rowTop = with(density) { 22.dp.roundToPx() }
     val tilePx = with(density) { TL_ROW_H.dp.roundToPx() }
     val handlePx = with(density) { 24.dp.roundToPx() }
 
@@ -82,22 +86,15 @@ fun TimelineBar(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Theme.surface)
-            .padding(vertical = 10.dp)
+            .background(Theme.bg)
+            .padding(vertical = 6.dp)
     ) {
-        Text(
-            "Timeline  •  " + fmtTime(playMs) + " / " + fmtTime(totalMs) +
-                "  •  " + items.size + " clip(s)",
-            color = Theme.sub,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
-        )
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(96.dp)
+                .height(92.dp)
                 .clipToBounds()
-                .background(Theme.surface2)
+                .background(Theme.bg)
                 .onSizeChanged { areaSize = it }
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures { change, dx ->
@@ -112,19 +109,20 @@ fun TimelineBar(
             val toSec = minOf(runAt / 1000L, (playMs + halfMs) / 1000L + 1L).toInt()
             for (s in fromSec..toSec) {
                 val x = (s * 1000 * pxPerMs).toInt() + shift
+                if (x < leftPadPx) continue
                 Box(
                     Modifier
                         .offset { IntOffset(x, 0) }
                         .width(1.dp)
-                        .height(6.dp)
+                        .height(5.dp)
                         .background(Theme.sub)
                 )
                 if (s % 2 == 0) {
                     Text(
-                        s.toString() + "s",
+                        String.format("%02d:%02d", s / 60, s % 60),
                         color = Theme.sub,
                         fontSize = 10.sp,
-                        modifier = Modifier.offset { IntOffset(x + 4, 6) }
+                        modifier = Modifier.offset { IntOffset(x + 3, 4) }
                     )
                 }
             }
@@ -132,13 +130,13 @@ fun TimelineBar(
                 val left = (item.startAtMs * pxPerMs).toInt() + shift
                 val wPx = (item.lenMs * pxPerMs).toInt()
                 val right = left + wPx
-                val visL = maxOf(left, 0)
+                val visL = maxOf(left, leftPadPx)
                 val visR = minOf(right, areaW)
-                if (areaW <= 0 || visR - visL < 2) continue
+                if (areaW <= leftPadPx || visR - visL < 2) continue
                 val rawDp = with(density) { (visR - visL).toDp() } - 2.dp
                 val sliceDp = if (rawDp < 2.dp) 2.dp else rawDp
                 val borderMod = if (item.index == sel) {
-                    Modifier.border(2.dp, Theme.accent, RoundedCornerShape(8.dp))
+                    Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp))
                 } else {
                     Modifier
                 }
@@ -147,7 +145,7 @@ fun TimelineBar(
                         .offset { IntOffset(visL, rowTop) }
                         .width(sliceDp)
                         .height(TL_ROW_H.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(6.dp))
                         .background(Theme.surface)
                         .then(borderMod)
                         .clickable { onSelectClip(item.index) }
@@ -172,32 +170,21 @@ fun TimelineBar(
                             }
                         }
                     }
-                    Text(
-                        (item.index + 1).toString() + "  " +
-                            (if (!item.isVideo) "Photo " else "") +
-                            String.format("%.1f", item.lenMs / 1000f) + "s",
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .background(Color(0x99000000))
-                            .padding(horizontal = 4.dp)
-                    )
                 }
             }
             for (item in views) {
-                if (item.index != sel || item.isVideo || areaW <= 0) continue
+                if (item.index != sel || item.isVideo || areaW <= leftPadPx) continue
                 val orig = items.getOrNull(item.index) ?: continue
                 val cid = item.clip.id
                 val hx = (item.startAtMs * pxPerMs).toInt() + shift +
                     (item.lenMs * pxPerMs).toInt() - handlePx
-                if (hx < -handlePx || hx > areaW) continue
+                if (hx < leftPadPx - handlePx || hx > areaW) continue
                 Box(
                     Modifier
                         .offset { IntOffset(hx, rowTop) }
                         .width(24.dp)
                         .height(TL_ROW_H.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(6.dp))
                         .background(Color.White)
                         .pointerInput(cid, orig.lenMs) {
                             detectHorizontalDragGestures(
@@ -226,26 +213,37 @@ fun TimelineBar(
             }
             Box(
                 Modifier
-                    .align(Alignment.Center)
+                    .offset { IntOffset(halfPx.toInt(), 0) }
                     .width(2.dp)
                     .fillMaxHeight()
                     .background(Color.White)
             )
             Box(
                 Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 6.dp)
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Theme.gradient)
+                    .align(Alignment.CenterStart)
+                    .padding(start = 10.dp)
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFF2D55))
                     .clickable { onAdd() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("+", color = Color.White, fontSize = 24.sp)
+                Text("+", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
         }
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(fmtTime(playMs), color = Theme.sub, fontSize = 11.sp)
+            Text(fmtTime(totalMs), color = Theme.sub, fontSize = 11.sp)
+        }
+
         if (hasMusic) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 "🎵 " + settings.musicName +
                     (if (settings.muteOriginal) "   (video sound off)" else ""),
@@ -256,22 +254,9 @@ fun TimelineBar(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(6.dp))
                     .background(Theme.surface2)
-                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
-        if (settings.overlays.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "🔤 " + settings.overlays.size + " text / sticker / photo item(s) on the video",
-                color = Color.White,
-                fontSize = 11.sp,
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Theme.surface2)
-                    .padding(horizontal = 8.dp, vertical = 5.dp)
-            )
-        }
+        Spacer(Modifier.height(14.dp))
     }
 }
