@@ -12,6 +12,8 @@ class DriveItem(val id: String, val size: Long, val md5: String)
 
 class UnusedInfo(val files: List<File>, val bytes: Long)
 
+class BackupFileInfo(val name: String, val size: Long, val id: String)
+
 fun md5Of(file: File): String {
     val md = MessageDigest.getInstance("MD5")
     file.inputStream().use { input ->
@@ -60,6 +62,13 @@ fun driveList(token: String): Map<String, DriveItem> {
         page = if (json.has("nextPageToken")) json.getString("nextPageToken") else null
     } while (page != null)
     return result
+}
+
+fun listDriveBackups(token: String): List<BackupFileInfo> {
+    val map = driveList(token)
+    return map.entries
+        .map { BackupFileInfo(it.key, it.value.size, it.value.id) }
+        .sortedBy { it.name }
 }
 
 fun driveDelete(token: String, id: String) {
@@ -149,15 +158,21 @@ fun relName(dir: File, f: File): String {
     return f.relativeTo(dir).path.replace(File.separatorChar, '/')
 }
 
+fun projectKeptFiles(dir: File): List<File> {
+    val keep = keepSet(dir) ?: return emptyList()
+    val out = ArrayList<File>()
+    for (rel in keep) {
+        val f = File(dir, rel)
+        if (f.isFile) out.add(f)
+    }
+    return out
+}
+
 fun keptFiles(context: Context): List<File> {
     val result = ArrayList<File>()
     val dirs = projectsRoot(context).listFiles()?.filter { it.isDirectory } ?: emptyList()
     for (d in dirs) {
-        val keep = keepSet(d) ?: continue
-        for (rel in keep) {
-            val f = File(d, rel)
-            if (f.isFile) result.add(f)
-        }
+        result.addAll(projectKeptFiles(d))
     }
     return result
 }
@@ -210,6 +225,28 @@ fun driveCleanup(context: Context, token: String, onProgress: (String) -> Unit):
         return "Drive cleanup done: " + removed + " unused file(s) removed. Projects you deleted from this phone were not touched."
     } catch (e: Exception) {
         return "Drive cleanup failed: " + e.message
+    }
+}
+
+fun backupProject(context: Context, project: Project, token: String, onProgress: (String) -> Unit): String {
+    try {
+        val files = projectKeptFiles(project.dir)
+        if (files.isEmpty()) return "Nothing to back up for " + project.name
+        val existing = driveList(token)
+        var done = 0
+        for (f in files) {
+            val name = f.relativeTo(context.filesDir).path.replace(File.separatorChar, '/')
+            val ex = existing[name]
+            if (sameFile(ex, f)) continue
+            onProgress("Uploading " + project.name + " (" + (done + 1) + ")...")
+            if (ex != null) driveDelete(token, ex.id)
+            val err = driveUploadFile(token, name, f)
+            if (err != null) return "Backup stopped: " + err
+            done++
+        }
+        return "Synced ✓ (" + done + " file(s))"
+    } catch (e: Exception) {
+        return "Backup failed: " + e.message
     }
 }
 
