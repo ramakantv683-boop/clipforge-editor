@@ -44,13 +44,13 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val key = (projectDir?.path ?: "none") + "#" + files.size
 
     var clips by remember(key) {
-        mutableStateOf(if (projectDir != null) loadClips(projectDir) else emptyList<Clip>())
+        mutableStateOf(if (projectDir != null) loadClips(projectDir) else emptyList())
     }
     var settings by remember(key) {
         mutableStateOf(if (projectDir != null) loadSettings(projectDir) else Settings())
     }
-    var undoStack by remember(key) { mutableStateOf<List<Snap>>(emptyList()) }
-    var redoStack by remember(key) { mutableStateOf<List<Snap>>(emptyList()) }
+    var undoStack by remember(key) { mutableStateOf(emptyList<Snap>()) }
+    var redoStack by remember(key) { mutableStateOf(emptyList<Snap>()) }
     var selected by remember { mutableStateOf(0) }
     var activeTool by remember { mutableStateOf<String?>(null) }
     var exportOpen by remember { mutableStateOf(false) }
@@ -61,8 +61,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var animClock by remember { mutableStateOf(0L) }
     var animBase by remember { mutableStateOf(0L) }
     var totalMs by remember { mutableStateOf(0L) }
-    var durations by remember(key) { mutableStateOf>(emptyMap()) }
-    var pipLen by remember(key) { mutableStateOf>(emptyMap()) }
+    var durations by remember(key) { mutableStateOf(emptyMap<String, Long>()) }
+    var pipLen by remember(key) { mutableStateOf(emptyMap<String, Long>()) }
     var playMs by remember(key) { mutableStateOf(0L) }
     var playingAll by remember { mutableStateOf(false) }
     val pendingSeek = remember { longArrayOf(-1L) }
