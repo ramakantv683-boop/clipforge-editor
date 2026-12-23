@@ -574,7 +574,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             onRedo = { doRedo() }
         )
 
-        ToolStrip(activeTool) { name -> onTool(name) }
+        if (activeTool != "Text") {
+            ToolStrip(activeTool) { name -> onTool(name) }
+        }
 
         if (exportOpen) {
             ExportPanel2(
