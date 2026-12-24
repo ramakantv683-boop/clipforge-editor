@@ -53,6 +53,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var redoStack by remember(key) { mutableStateOf(emptyList<Snap>()) }
     var selected by remember { mutableStateOf(0) }
     var activeTool by remember { mutableStateOf<String?>(null) }
+    var textTyping by remember { mutableStateOf(false) }
     var exportOpen by remember { mutableStateOf(false) }
     var selOv by remember { mutableStateOf<String?>(null) }
     var newText by remember { mutableStateOf("") }
@@ -83,6 +84,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val hasMusic = musicFile != null && musicFile.exists()
     val animPreviewOn = activeTool == "Text" && textTab == "anim" && selOv != null
     val animTabOpen = activeTool == "Text" && textTab == "anim"
+
+    LaunchedEffect(activeTool) {
+        if (activeTool != "Text") textTyping = false
+    }
 
     val items = remember(clips, durations) { tlBuild(clips, durations) }
     val tlTotal = tlTotalMs(items)
@@ -530,12 +535,14 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             .fillMaxSize()
             .background(Theme.bg)
     ) {
-        EditorTopBar(
-            onBack = { onBack() },
-            onUndo = { doUndo() },
-            onRedo = { doRedo() },
-            onExport = { exportOpen = !exportOpen }
-        )
+        if (!textTyping) {
+            EditorTopBar(
+                onBack = { onBack() },
+                onUndo = { doUndo() },
+                onRedo = { doRedo() },
+                onExport = { exportOpen = !exportOpen }
+            )
+        }
 
         PreviewArea(
             modifier = Modifier.weight(1f),
@@ -564,21 +571,23 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             pips = pips
         )
 
-        PlayBar(
-            pos = playMs,
-            dur = tlTotal,
-            isPlaying = playingAll,
-            onSeek = { f -> scrubTo((f * tlTotal).toLong()) },
-            onPlayPause = { togglePlay() },
-            onUndo = { doUndo() },
-            onRedo = { doRedo() }
-        )
+        if (!textTyping) {
+            PlayBar(
+                pos = playMs,
+                dur = tlTotal,
+                isPlaying = playingAll,
+                onSeek = { f -> scrubTo((f * tlTotal).toLong()) },
+                onPlayPause = { togglePlay() },
+                onUndo = { doUndo() },
+                onRedo = { doRedo() }
+            )
+        }
 
-        if (activeTool != "Text") {
+        if (activeTool != "Text" && !textTyping) {
             ToolStrip(activeTool) { name -> onTool(name) }
         }
 
-        if (exportOpen) {
+        if (exportOpen && !textTyping) {
             ExportPanel2(
                 exportItems,
                 settings,
@@ -589,7 +598,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (activeTool == "Overlay") {
+        if (activeTool == "Overlay" && !textTyping) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -621,6 +630,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             onAnimTab = { t -> animTab = t },
             onAnimRestart = { animBase = animClock },
             onNewText = { t -> newText = t },
+            onTypingChange = { typing -> textTyping = typing },
             onAddOverlay = { t, s -> addOverlay(t, s) },
             onUpdateOverlay = { id, ch -> updateOverlay(id, ch) },
             onDeleteOverlay = { id -> deleteOverlay(id) },
@@ -644,7 +654,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             onPickPhoto = { overlayPicker.launch("image/*") }
         )
 
-        if (!animTabOpen) {
+        if (!animTabOpen && !textTyping) {
             TimelineBar(
                 items = items,
                 playMs = playMs,
@@ -660,7 +670,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (!animTabOpen && settings.overlays.isNotEmpty()) {
+        if (!animTabOpen && !textTyping && settings.overlays.isNotEmpty()) {
             OverlayTracks(
                 overlays = settings.overlays,
                 playMs = playMs,
