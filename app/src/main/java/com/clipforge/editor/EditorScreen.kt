@@ -53,6 +53,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var undoStack by remember(key) { mutableStateOf(emptyList<Snap>()) }
     var redoStack by remember(key) { mutableStateOf(emptyList<Snap>()) }
     var selected by remember { mutableStateOf(0) }
+    var clipPicked by remember { mutableStateOf(false) }
     var activeTool by remember { mutableStateOf<String?>(null) }
     var textTyping by remember { mutableStateOf(false) }
     var exportOpen by remember { mutableStateOf(false) }
@@ -656,22 +657,6 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             onPickPhoto = { overlayPicker.launch("image/*") }
         )
 
-        if (!animTabOpen && !textTyping) {
-            TimelineBar(
-                items = items,
-                playMs = playMs,
-                totalMs = tlTotal,
-                sel = sel,
-                mediaFolder = mediaFolder,
-                hasMusic = hasMusic,
-                settings = settings,
-                onScrub = { t -> scrubTo(t) },
-                onSelectClip = { i -> selectClip(i) },
-                onAdd = { onAdd() },
-                onResizePhoto = { id, ms -> updateClip(id) { it.copy(photoMs = ms) } }
-            )
-        }
-
         if (!animTabOpen && !textTyping && settings.overlays.isNotEmpty()) {
             OverlayTracks(
                 overlays = settings.overlays,
@@ -679,12 +664,39 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 totalMs = tlTotal,
                 selOv = selOv,
                 overlayDir = overlayDir,
-                onSelect = { id -> selOv = id },
+                onSelect = { id ->
+                    selOv = id
+                    clipPicked = false
+                },
                 onScrub = { t -> scrubTo(t) },
                 onChangeTime = { id, s, d -> updateOverlay(id) { it.copy(startMs = s, durMs = d) } },
                 onReorder = { m -> commit(clips, settings.copy(overlays = m)) },
                 videoMax = pipLen,
                 onTrimLeft = { id, s, d -> trimOverlayLeft(id, s, d) }
+            )
+        }
+
+        if (!animTabOpen && !textTyping) {
+            TimelineBar(
+                items = items,
+                playMs = playMs,
+                totalMs = tlTotal,
+                sel = if (clipPicked && selOv == null) sel else -1,
+                mediaFolder = mediaFolder,
+                hasMusic = hasMusic,
+                settings = settings,
+                onScrub = { t -> scrubTo(t) },
+                onSelectClip = { i ->
+                    if (clipPicked && selOv == null && i == sel) {
+                        clipPicked = false
+                    } else {
+                        selectClip(i)
+                        selOv = null
+                        clipPicked = true
+                    }
+                },
+                onAdd = { onAdd() },
+                onResizePhoto = { id, ms -> updateClip(id) { it.copy(photoMs = ms) } }
             )
         }
     }
