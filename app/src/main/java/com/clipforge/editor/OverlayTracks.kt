@@ -67,7 +67,8 @@ fun OverlayTracks(
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         overlays.forEach { ov ->
-            val isSelected = ov.id == selOv
+            val activeId = selOv ?: overlays.firstOrNull()?.id
+            val isSelected = ov.id == activeId
             val isText = ov.image.isEmpty()
             val barColor = if (isText) Color(0xFF47B86C) else Color(0xFF7C4DFF)
 
@@ -75,9 +76,9 @@ fun OverlayTracks(
             var leftDragPx by remember(ov.id, ov.startMs, ov.durMs) { mutableFloatStateOf(0f) }
             var rightDragPx by remember(ov.id, ov.startMs, ov.durMs) { mutableFloatStateOf(0f) }
 
-            val startFraction = (ov.startMs.toFloat() / safeTotal.toFloat()).coerceIn(0f, 0.85f)
+            val startFraction = (ov.startMs.toFloat() / safeTotal.toFloat()).coerceIn(0f, 0.78f)
             val durMsSafe = maxOf(500L, ov.durMs)
-            val durFraction = (durMsSafe.toFloat() / safeTotal.toFloat()).coerceIn(0.24f, 1f - startFraction)
+            val durFraction = (durMsSafe.toFloat() / safeTotal.toFloat()).coerceIn(0.32f, 1f - startFraction)
 
             Row(
                 Modifier
