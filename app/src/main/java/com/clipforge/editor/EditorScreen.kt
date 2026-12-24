@@ -471,7 +471,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             name == "Move" || name == "Time"
         ) {
             activeTool = if (activeTool == name) null else name
-            if (activeTool == null) selOv = null
+            selOv = null
         } else if (name == "Rotate") {
             val c = cur
             if (c == null) {
@@ -679,7 +679,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
         if (showTracks && !animTabOpen && !textTyping && settings.overlays.isNotEmpty()) {
             OverlayTracks(
-                overlays = settings.overlays,
+                overlays = settings.overlays.filter {
+                    if (activeTool == "Overlay") it.image.isNotEmpty()
+                    else if (activeTool == "Sticker") it.image.isEmpty() && it.text in emojiList
+                    else it.image.isEmpty() && it.text !in emojiList
+                },
                 playMs = playMs,
                 totalMs = tlTotal,
                 selOv = selOv,
