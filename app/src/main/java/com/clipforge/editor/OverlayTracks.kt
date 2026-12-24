@@ -58,17 +58,16 @@ fun OverlayTracks(
     val density = LocalDensity.current
     val handleWidthDp = 22.dp
     val handleWidthPx = with(density) { handleWidthDp.toPx() }
-    val trackHeightDp = 34.dp
+    val trackHeightDp = 36.dp
 
     Column(
         Modifier
             .fillMaxWidth()
             .background(Color(0xFF0E0E11))
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         overlays.forEach { ov ->
-            val activeId = selOv ?: overlays.firstOrNull()?.id
-            val isSelected = ov.id == activeId
+            val isSelected = ov.id == selOv
             val isText = ov.image.isEmpty()
             val barColor = if (isText) Color(0xFF47B86C) else Color(0xFF7C4DFF)
 
@@ -76,14 +75,14 @@ fun OverlayTracks(
             var leftDragPx by remember(ov.id, ov.startMs, ov.durMs) { mutableFloatStateOf(0f) }
             var rightDragPx by remember(ov.id, ov.startMs, ov.durMs) { mutableFloatStateOf(0f) }
 
-            val startFraction = (ov.startMs.toFloat() / safeTotal.toFloat()).coerceIn(0f, 0.78f)
+            val startFraction = (ov.startMs.toFloat() / safeTotal.toFloat()).coerceIn(0f, 0.92f)
             val durMsSafe = maxOf(500L, ov.durMs)
-            val durFraction = (durMsSafe.toFloat() / safeTotal.toFloat()).coerceIn(0.32f, 1f - startFraction)
+            val durFraction = (durMsSafe.toFloat() / safeTotal.toFloat()).coerceIn(0.18f, 1f - startFraction)
 
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 2.dp),
+                    .padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Spacer(Modifier.width(96.dp))
@@ -94,6 +93,15 @@ fun OverlayTracks(
                         .height(trackHeightDp + 10.dp)
                         .onGloballyPositioned { coords ->
                             trackWidthPx = coords.size.width.toFloat()
+                        }
+                        .pointerInput(trackWidthPx, safeTotal) {
+                            detectHorizontalDragGestures { change, _ ->
+                                if (trackWidthPx > 0f) {
+                                    change.consume()
+                                    val frac = (change.position.x / trackWidthPx).coerceIn(0f, 1f)
+                                    onScrub((frac * safeTotal).toLong())
+                                }
+                            }
                         }
                 ) {
                     Box(Modifier.fillMaxSize()) {
