@@ -627,7 +627,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             }
         }
 
-        ToolPanelHost(
+            ToolRouter(
             activeTool = activeTool,
             cur = cur,
             sel = sel,
