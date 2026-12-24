@@ -6,31 +6,34 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +42,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlin.math.roundToInt
+
+private fun Modifier.otAtX(x: Float): Modifier =
+    this.offset { IntOffset(x.roundToInt(), 0) }
+
+@Composable
+private fun OtHandle(x: Float, label: String, drag: Modifier) {
+    Box(
+        Modifier
+            .otAtX(x)
+            .width(22.dp)
+            .height(36.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(Color.White)
+            .then(drag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
 
 @Composable
 fun OverlayTracks(
@@ -54,205 +76,147 @@ fun OverlayTracks(
     videoMax: Map<String, Long> = emptyMap(),
     onTrimLeft: ((String, Long, Long) -> Unit)? = null
 ) {
-    val safeTotal = maxOf(1000L, totalMs)
+    if (overlays.isEmpty()) return
     val density = LocalDensity.current
-    val handleWidthDp = 22.dp
-    val handleWidthPx = with(density) { handleWidthDp.toPx() }
-    val trackHeightDp = 36.dp
+    val pxPerMs = with(density) { 56.dp.toPx() } / 1000f
+    val handlePx = with(density) { 22.dp.toPx() }
+    val total = maxOf(1000L, totalMs)
+    val latestPlay by rememberUpdatedState(playMs)
+    val latestTotal by rememberUpdatedState(total)
+    val latestScrub by rememberUpdatedState(onScrub)
+    val latestChange by rememberUpdatedState(onChangeTime)
+    val latestTrim by rememberUpdatedState(onTrimLeft)
+    val latestMax by rememberUpdatedState(videoMax)
+    // id, mode (0 move, 1 left, 2 right), change in ms
+    var drag by remember { mutableStateOf<Triple<String, Int, Long>?>(null) }
 
-    Column(
+    fun times(o: Overlay, d: Triple<String, Int, Long>?): Pair<Long, Long> {
+        val start = o.startMs
+        val dur = if (o.durMs > 0) o.durMs else maxOf(500L, latestTotal - start)
+        if (d == null || d.first != o.id) return start to dur
+        return when (d.second) {
+            0 -> (start + d.third).coerceIn(0L, maxOf(0L, latestTotal - 500L)) to dur
+            1 -> {
+                val end = start + dur
+                val s = (start + d.third).coerceIn(0L, maxOf(0L, end - 500L))
+                s to (end - s)
+            }
+            else -> {
+                val most = latestMax[o.id] ?: (latestTotal - start)
+                start to (dur + d.third).coerceIn(500L, maxOf(500L, most))
+            }
+        }
+    }
+
+    BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .background(Color(0xFF0E0E11))
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clipToBounds()
+            .pointerInput(Unit) {
+                var t = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { t = latestPlay.toFloat() },
+                    onHorizontalDrag = { change, dx ->
+                        change.consume()
+                        t = (t - dx / pxPerMs).coerceIn(0f, latestTotal.toFloat())
+                        latestScrub(t.toLong())
+                    }
+                )
+            }
     ) {
-        overlays.forEach { ov ->
-            val isSelected = ov.id == selOv
-            val isText = ov.image.isEmpty()
-            val barColor = if (isText) Color(0xFF47B86C) else Color(0xFF7C4DFF)
+        val widthPx = constraints.maxWidth.toFloat()
+        val center = widthPx / 2f
 
-            var trackWidthPx by remember(ov.id) { mutableFloatStateOf(0f) }
-            var leftDragPx by remember(ov.id, ov.startMs, ov.durMs) { mutableFloatStateOf(0f) }
-            var rightDragPx by remember(ov.id, ov.startMs, ov.durMs) { mutableFloatStateOf(0f) }
-
-            val startFraction = (ov.startMs.toFloat() / safeTotal.toFloat()).coerceIn(0f, 0.92f)
-            val durMsSafe = maxOf(500L, ov.durMs)
-            val durFraction = (durMsSafe.toFloat() / safeTotal.toFloat()).coerceIn(0.18f, 1f - startFraction)
-
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Spacer(Modifier.width(96.dp))
-
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(trackHeightDp + 10.dp)
-                        .onGloballyPositioned { coords ->
-                            trackWidthPx = coords.size.width.toFloat()
-                        }
-                        .pointerInput(trackWidthPx, safeTotal) {
-                            detectHorizontalDragGestures { change, _ ->
-                                if (trackWidthPx > 0f) {
-                                    change.consume()
-                                    val frac = (change.position.x / trackWidthPx).coerceIn(0f, 1f)
-                                    onScrub((frac * safeTotal).toLong())
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 132.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            overlays.asReversed().forEach { ov ->
+                key(ov.id) {
+                    val latestOv by rememberUpdatedState(ov)
+                    fun dragger(mode: Int): Modifier = Modifier.pointerInput(ov.id, mode) {
+                        var moved = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = {
+                                moved = 0f
+                                onSelect(latestOv.id)
+                            },
+                            onDragCancel = { drag = null },
+                            onDragEnd = {
+                                val d = drag
+                                if (d != null) {
+                                    val (s, len) = times(latestOv, d)
+                                    val trim = latestTrim
+                                    if (mode == 1 && trim != null) trim(latestOv.id, s, len)
+                                    else latestChange(latestOv.id, s, len)
                                 }
+                                drag = null
+                            },
+                            onHorizontalDrag = { change, dx ->
+                                change.consume()
+                                moved += dx
+                                drag = Triple(latestOv.id, mode, (moved / pxPerMs).toLong())
                             }
-                        }
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        Row(
-                            Modifier
-                                .align(Alignment.CenterStart)
-                                .fillMaxWidth(durFraction)
-                                .offset {
-                                    val maxOffset = maxOf(0f, trackWidthPx - handleWidthPx * 2.5f)
-                                    val xOffset = if (trackWidthPx > 0f) {
-                                        (startFraction * trackWidthPx + leftDragPx).coerceIn(0f, maxOffset)
-                                    } else {
-                                        0f
-                                    }
-                                    IntOffset(xOffset.roundToInt(), 0)
-                                },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (isSelected) {
-                                Box(
-                                    Modifier
-                                        .width(handleWidthDp)
-                                        .height(trackHeightDp)
-                                        .clip(RoundedCornerShape(topStart = 7.dp, bottomStart = 7.dp))
-                                        .background(Color.White)
-                                        .pointerInput(ov.id, ov.startMs, ov.durMs, safeTotal, trackWidthPx) {
-                                            detectHorizontalDragGestures(
-                                                onDragEnd = {
-                                                    if (trackWidthPx > 0f) {
-                                                        val deltaMs = ((leftDragPx / trackWidthPx) * safeTotal).toLong()
-                                                        val maxStart = ov.startMs + ov.durMs - 500L
-                                                        val newStart = (ov.startMs + deltaMs).coerceIn(0L, maxStart)
-                                                        val newDur = maxOf(500L, (ov.startMs + ov.durMs) - newStart)
-                                                        if (onTrimLeft != null) {
-                                                            onTrimLeft(ov.id, newStart, newDur)
-                                                        } else {
-                                                            onChangeTime(ov.id, newStart, newDur)
-                                                        }
-                                                    }
-                                                    leftDragPx = 0f
-                                                },
-                                                onDragCancel = { leftDragPx = 0f },
-                                                onHorizontalDrag = { change, dragAmount ->
-                                                    change.consume()
-                                                    leftDragPx += dragAmount
-                                                }
-                                            )
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "‹",
-                                        color = Color(0xFF141414),
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            }
+                        )
+                    }
 
+                    val (start, dur) = times(ov, drag)
+                    val x0 = center + (start - playMs) * pxPerMs
+                    val x1 = x0 + dur * pxPerMs
+                    val left = maxOf(0f, x0)
+                    val right = minOf(widthPx, x1)
+                    val isSel = ov.id == selOv
+                    val color = when {
+                        ov.video.isNotEmpty() -> Color(0xFFE08A3C)
+                        ov.image.isNotEmpty() -> Color(0xFF7C4DFF)
+                        else -> Color(0xFF82B578)
+                    }
+
+                    Box(Modifier.fillMaxWidth().height(44.dp)) {
+                        if (right > left) {
                             Box(
                                 Modifier
-                                    .weight(1f)
-                                    .height(trackHeightDp)
-                                    .clip(
-                                        if (isSelected) {
-                                            RoundedCornerShape(0.dp)
-                                        } else {
-                                            RoundedCornerShape(7.dp)
-                                        }
-                                    )
-                                    .background(barColor)
-                                    .then(
-                                        if (isSelected) {
-                                            Modifier.border(
-                                                width = 2.dp,
-                                                color = Color.White,
-                                                shape = RoundedCornerShape(0.dp)
-                                            )
-                                        } else {
-                                            Modifier
-                                        }
+                                    .otAtX(left)
+                                    .width(with(density) { (right - left).toDp() })
+                                    .height(36.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(color)
+                                    .border(
+                                        if (isSel) 3.dp else 0.dp,
+                                        if (isSel) Color.White else color,
+                                        RoundedCornerShape(7.dp)
                                     )
                                     .clickable { onSelect(ov.id) }
-                                    .padding(horizontal = 8.dp),
+                                    .then(dragger(0))
+                                    .padding(horizontal = 10.dp),
                                 contentAlignment = Alignment.CenterStart
                             ) {
-                                val label = if (ov.text.isNotEmpty()) {
-                                    ov.text
-                                } else if (ov.image.isNotEmpty()) {
-                                    overlayDir?.let { File(it, ov.image).name } ?: "Overlay"
-                                } else {
-                                    "Text"
-                                }
                                 Text(
-                                    text = label,
+                                    text = when {
+                                        ov.video.isNotEmpty() -> "Video"
+                                        ov.image.isNotEmpty() -> "Photo"
+                                        else -> ov.text
+                                    },
                                     color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
-                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-
-                            if (isSelected) {
-                                Box(
-                                    Modifier
-                                        .width(handleWidthDp)
-                                        .height(trackHeightDp)
-                                        .clip(RoundedCornerShape(topEnd = 7.dp, bottomEnd = 7.dp))
-                                        .background(Color.White)
-                                        .pointerInput(ov.id, ov.startMs, ov.durMs, safeTotal, trackWidthPx) {
-                                            detectHorizontalDragGestures(
-                                                onDragEnd = {
-                                                    if (trackWidthPx > 0f) {
-                                                        val deltaMs = ((rightDragPx / trackWidthPx) * safeTotal).toLong()
-                                                        val maxAllowedDur = videoMax[ov.id] ?: maxOf(500L, safeTotal - ov.startMs)
-                                                        val newDur = (ov.durMs + deltaMs).coerceIn(500L, maxAllowedDur)
-                                                        onChangeTime(ov.id, ov.startMs, newDur)
-                                                    }
-                                                    rightDragPx = 0f
-                                                },
-                                                onDragCancel = { rightDragPx = 0f },
-                                                onHorizontalDrag = { change, dragAmount ->
-                                                    change.consume()
-                                                    rightDragPx += dragAmount
-                                                }
-                                            )
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "›",
-                                        color = Color(0xFF141414),
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            }
                         }
-
-                        if (isSelected) {
-                            Canvas(Modifier.fillMaxSize()) {
-                                val xPos = (startFraction * size.width + leftDragPx + handleWidthPx)
-                                    .coerceIn(0f, size.width)
+                        if (isSel) {
+                            OtHandle(x0 - handlePx, "‹", dragger(1))
+                            OtHandle(x1, "›", dragger(2))
+                            Canvas(Modifier.otAtX(x0).padding(top = 36.dp).size(2.dp, 8.dp)) {
                                 drawLine(
-                                    color = Color.White,
-                                    start = Offset(xPos, trackHeightDp.toPx()),
-                                    end = Offset(xPos, size.height),
-                                    strokeWidth = 2f,
-                                    cap = StrokeCap.Round,
+                                    Color.White,
+                                    Offset(0f, 0f),
+                                    Offset(0f, size.height),
+                                    strokeWidth = size.width,
                                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
                                 )
                             }
