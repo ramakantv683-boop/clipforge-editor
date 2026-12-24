@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
@@ -290,7 +291,7 @@ private fun InShotTextToolPanel(
                     it.copy(text = trimmed, color = selectedColor.toArgb())
                 }
             } else {
-                onAddOverlay(trimmed, 0.24f)
+                onAddOverlay(trimmed, 0.09f)
             }
             onNewText("")
         }
@@ -436,8 +437,8 @@ private fun InShotTextToolPanel(
                     Modifier
                         .fillMaxWidth()
                         .background(Color(0xFF1A1A1A))
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     items(selectedTextActions) { act ->
@@ -465,7 +466,10 @@ private fun InShotTextToolPanel(
                                 act.second,
                                 color = Color.White,
                                 fontSize = 10.sp,
-                                fontStyle = FontStyle.Italic
+                                fontStyle = FontStyle.Italic,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Visible
                             )
                         }
                     }
