@@ -8,9 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -93,7 +94,8 @@ fun TimelineBar(
     onScrub: (Long) -> Unit,
     onSelectClip: (Int) -> Unit,
     onAdd: () -> Unit,
-    onResizePhoto: (String, Long) -> Unit = { _, _ -> }
+    onResizePhoto: (String, Long) -> Unit = { _, _ -> },
+    onToggleMute: () -> Unit = {}
 ) {
     val density = LocalDensity.current
     val secPx = with(density) { 56.dp.toPx() }
@@ -296,6 +298,24 @@ fun TimelineBar(
             contentAlignment = Alignment.Center
         ) {
             Text("+", color = Color.White, fontSize = 24.sp)
+        }
+
+        Column(
+            Modifier
+                .padding(start = 62.dp, top = 10.dp)
+                .size(52.dp, 48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xE60E0E11))
+                .clickable { onToggleMute() },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(if (settings.muteOriginal) "🔇" else "🔊", fontSize = 18.sp)
+            Text(
+                if (settings.muteOriginal) "Unmute" else "Mute",
+                color = Color(0xFFE4E4E7),
+                fontSize = 9.sp
+            )
         }
     }
 }
