@@ -263,13 +263,17 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun addOverlay(text: String, size: Float) {
+        val st = playMs.coerceAtMost(maxOf(0L, tlTotal - 500L))
+        val d = minOf(3000L, maxOf(500L, if (tlTotal > 0L) tlTotal - st else 3000L))
         val ov = Overlay(
             id = UUID.randomUUID().toString(),
             text = text,
             color = Color.White.toArgb(),
             size = size,
             x = 0.3f,
-            y = 0.4f
+            y = 0.4f,
+            startMs = st,
+            durMs = d
         )
         commit(clips, settings.copy(overlays = settings.overlays + ov))
         selOv = ov.id
@@ -656,22 +660,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             onPickPhoto = { overlayPicker.launch("image/*") }
         )
 
-        if (!animTabOpen && !textTyping) {
-            TimelineBar(
-                items = items,
-                playMs = playMs,
-                totalMs = tlTotal,
-                sel = sel,
-                mediaFolder = mediaFolder,
-                hasMusic = hasMusic,
-                settings = settings,
-                onScrub = { t -> scrubTo(t) },
-                onSelectClip = { i -> selectClip(i) },
-                onAdd = { onAdd() },
-                onResizePhoto = { id, ms -> updateClip(id) { it.copy(photoMs = ms) } }
-            )
-        }
-
+        // टेक्स्ट पट्टी (OverlayTracks) को वीडियो टाइमलाइन (TimelineBar) के ठीक ऊपर रखा गया है
         if (!animTabOpen && !textTyping && settings.overlays.isNotEmpty()) {
             OverlayTracks(
                 overlays = settings.overlays,
@@ -685,6 +674,22 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 onReorder = { m -> commit(clips, settings.copy(overlays = m)) },
                 videoMax = pipLen,
                 onTrimLeft = { id, s, d -> trimOverlayLeft(id, s, d) }
+            )
+        }
+
+        if (!animTabOpen && !textTyping) {
+            TimelineBar(
+                items = items,
+                playMs = playMs,
+                totalMs = tlTotal,
+                sel = sel,
+                mediaFolder = mediaFolder,
+                hasMusic = hasMusic,
+                settings = settings,
+                onScrub = { t -> scrubTo(t) },
+                onSelectClip = { i -> selectClip(i) },
+                onAdd = { onAdd() },
+                onResizePhoto = { id, ms -> updateClip(id) { it.copy(photoMs = ms) } }
             )
         }
     }
