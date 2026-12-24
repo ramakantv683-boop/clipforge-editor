@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -245,20 +246,55 @@ private fun SubToolIcon(id: String, tint: Color, badgeColor: Color? = null) {
 
 @Composable
 private fun InShotTextToolPanel(
+    settings: Settings,
     selOv: String?,
     newText: String,
     onNewText: (String) -> Unit,
     onTypingChange: (Boolean) -> Unit,
+    onAddOverlay: (String, Float) -> Unit,
+    onUpdateOverlay: (String, (Overlay) -> Overlay) -> Unit,
+    onDeleteOverlay: (String) -> Unit,
     onCloseTool: () -> Unit
 ) {
+    val activeOv = remember(settings.overlays, selOv) {
+        settings.overlays.firstOrNull { it.id == selOv && it.image.isEmpty() }
+    }
     var composerOpen by remember { mutableStateOf(false) }
+    var editingExistingId by remember { mutableStateOf<String?>(null) }
     var draftText by remember(newText) { mutableStateOf(newText) }
     var selectedColor by remember { mutableStateOf(Color.White) }
     val greenPlus = Color(0xFF2ECC71)
 
-    fun setComposer(open: Boolean) {
+    fun setComposer(open: Boolean, editId: String? = null) {
+        editingExistingId = editId
+        if (open) {
+            val existing = settings.overlays.firstOrNull { it.id == editId }
+            if (existing != null) {
+                draftText = existing.text
+                selectedColor = Color(existing.color)
+            } else {
+                draftText = ""
+                selectedColor = Color.White
+            }
+        }
         composerOpen = open
         onTypingChange(open)
+    }
+
+    fun confirmComposerText() {
+        val trimmed = draftText.trim()
+        if (trimmed.isNotEmpty()) {
+            val targetId = editingExistingId
+            if (targetId != null) {
+                onUpdateOverlay(targetId) {
+                    it.copy(text = trimmed, color = selectedColor.toArgb())
+                }
+            } else {
+                onAddOverlay(trimmed, 0.12f)
+            }
+            onNewText("")
+        }
+        setComposer(false, null)
     }
 
     Column(
@@ -320,7 +356,7 @@ private fun InShotTextToolPanel(
                     "✕",
                     color = Color.White,
                     fontSize = 18.sp,
-                    modifier = Modifier.clickable { setComposer(false) }
+                    modifier = Modifier.clickable { setComposer(false, null) }
                 )
 
                 Box(
@@ -391,11 +427,11 @@ private fun InShotTextToolPanel(
                     color = Color.White,
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { setComposer(false) }
+                    modifier = Modifier.clickable { confirmComposerText() }
                 )
             }
         } else {
-            if (selOv != null) {
+            if (activeOv != null) {
                 LazyRow(
                     Modifier
                         .fillMaxWidth()
@@ -407,7 +443,15 @@ private fun InShotTextToolPanel(
                     items(selectedTextActions) { act ->
                         Column(
                             Modifier
-                                .clickable { }
+                                .clickable {
+                                    when (act.first) {
+                                        "edit" -> setComposer(true, activeOv.id)
+                                        "delete" -> onDeleteOverlay(activeOv.id)
+                                        "duplicate", "copy" -> {
+                                            onUpdateOverlay(activeOv.id) { it }
+                                        }
+                                    }
+                                }
                                 .padding(horizontal = 4.dp, vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -452,7 +496,7 @@ private fun InShotTextToolPanel(
 
                     Column(
                         Modifier
-                            .clickable { setComposer(true) }
+                            .clickable { setComposer(true, null) }
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -537,44 +581,15 @@ fun ToolPanelHost(
 ) {
     if (activeTool == "Text") {
         InShotTextToolPanel(
+            settings = settings,
             selOv = selOv,
             newText = newText,
             onNewText = onNewText,
             onTypingChange = onTypingChange,
+            onAddOverlay = onAddOverlay,
+            onUpdateOverlay = onUpdateOverlay,
+            onDeleteOverlay = onDeleteOverlay,
             onCloseTool = onCloseTool
         )
-    }
-    if (activeTool == "Effects") {
-        EffectsPanel(cur, sel, onUpdateClip)
-    }
-    if (activeTool == "Move") {
-        MovePanel(cur, sel, clipCount, onMoveClip)
-    }
-    if (activeTool == "Time") {
-        TimePanel(cur, sel, currentIsVideo, onUpdateClip)
-    }
-    if (activeTool == "Filter") {
-        FilterPanel(cur, sel, onUpdateClip, onApplyFilterAll)
-    }
-    if (activeTool == "Overlay") {
-        OverlayPanel(settings, selOv, onPickPhoto, onUpdateOverlay, onDeleteOverlay)
-    }
-    if (activeTool == "Sticker") {
-        StickerPanel(settings, selOv, onAddOverlay, onUpdateOverlay, onDeleteOverlay)
-    }
-    if (activeTool == "Music") {
-        MusicPanel(hasMusic, settings, musicPlayer, onPickMusic, onSettings)
-    }
-    if (activeTool == "Crop") {
-        CropPanel(cur, sel, onUpdateClip)
-    }
-    if (activeTool == "Canvas") {
-        CanvasPanel(settings.canvas) { opt -> onSettings(settings.copy(canvas = opt)) }
-    }
-    if (activeTool == "Delete") {
-        DeletePanel(cur, sel, onRemoveClip, onCloseTool)
-    }
-    if (activeTool == "Trim") {
-        TrimPanel(cur, sel, currentIsVideo, dur, exo, onUpdateClip)
     }
 }
