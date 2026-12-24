@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -217,6 +219,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         onGoTo = { i -> selected = i },
         onStop = { playingAll = false }
     )
+
+    LaunchedEffect(settings.muteOriginal, cur?.id, playingAll) {
+        exo.volume = if (settings.muteOriginal) 0f else 1f
+    }
 
     PipSync(
         pips = pips,
@@ -536,6 +542,14 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(Theme.bg)
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = {
+                    if (activeTool == null) {
+                        selOv = null
+                        clipPicked = false
+                    }
+                })
+            }
             .imePadding()
     ) {
         if (!textTyping) {
@@ -696,7 +710,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     }
                 },
                 onAdd = { onAdd() },
-                onResizePhoto = { id, ms -> updateClip(id) { it.copy(photoMs = ms) } }
+                onResizePhoto = { id, ms -> updateClip(id) { it.copy(photoMs = ms) } },
+                onToggleMute = {
+                    commit(clips, settings.copy(muteOriginal = !settings.muteOriginal))
+                }
             )
         }
     }
