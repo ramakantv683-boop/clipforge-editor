@@ -290,7 +290,7 @@ private fun InShotTextToolPanel(
                     it.copy(text = trimmed, color = selectedColor.toArgb())
                 }
             } else {
-                onAddOverlay(trimmed, 0.12f)
+                onAddOverlay(trimmed, 0.24f)
             }
             onNewText("")
         }
@@ -448,7 +448,7 @@ private fun InShotTextToolPanel(
                                         "edit" -> setComposer(true, activeOv.id)
                                         "delete" -> onDeleteOverlay(activeOv.id)
                                         "duplicate", "copy" -> {
-                                            onUpdateOverlay(activeOv.id) { it }
+                                            onAddOverlay(activeOv.text, activeOv.size)
                                         }
                                     }
                                 }
@@ -463,7 +463,7 @@ private fun InShotTextToolPanel(
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 act.second,
-                                color = Color(0xFFD6D6D6),
+                                color = Color.White,
                                 fontSize = 10.sp,
                                 fontStyle = FontStyle.Italic
                             )
