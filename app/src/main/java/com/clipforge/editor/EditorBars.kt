@@ -133,6 +133,14 @@ fun PlayBar(
     }
 }
 
+private fun toolAction(label: String): String = when (label) {
+    "Audio" -> "Music"
+    "Effect" -> "Effects"
+    "PIP" -> "Overlay"
+    "Precut" -> "Trim"
+    else -> label
+}
+
 @Composable
 fun ToolStrip(activeTool: String?, onTool: (String) -> Unit) {
     Column {
@@ -144,8 +152,9 @@ fun ToolStrip(activeTool: String?, onTool: (String) -> Unit) {
             contentPadding = PaddingValues(horizontal = 8.dp)
         ) {
             items(toolList) { t ->
-                ToolItem(t.first, t.second, activeTool == t.second) {
-                    onTool(t.second)
+                val action = toolAction(t.second)
+                ToolItem(t.first, t.second, activeTool == action) {
+                    onTool(action)
                 }
             }
         }
