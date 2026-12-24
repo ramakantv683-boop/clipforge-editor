@@ -1,6 +1,18 @@
 package com.clipforge.editor
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
 
 @Composable
@@ -39,14 +51,29 @@ fun ToolRouter(
     onPickPhoto: () -> Unit
 ) {
     when (activeTool) {
-        "Text" -> ToolPanelHost(
-            activeTool, cur, sel, clipCount, currentIsVideo, dur, exo, musicPlayer,
-            hasMusic, settings, selOv, textTab, animTab, animClock, totalMs, newText,
-            onTextTab, onAnimTab, onAnimRestart, onNewText, onTypingChange,
-            onAddOverlay, onUpdateOverlay, onDeleteOverlay, onUpdateClip, onMoveClip,
-            onApplyFilterAll, onSettings, onRemoveClip, onCloseTool, onPickMusic,
-            onPickPhoto
-        )
+        "Text" -> Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Theme.surface2)
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Text(
+                    "✓",
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    modifier = Modifier
+                        .clickable { onCloseTool() }
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
+            TextPanel(
+                settings, selOv, textTab, onTextTab, animTab, onAnimTab, animClock,
+                onAnimRestart, totalMs, newText, onNewText, onAddOverlay,
+                onUpdateOverlay, onDeleteOverlay
+            )
+        }
         "Music" -> MusicPanel(hasMusic, settings, musicPlayer, onPickMusic, onSettings)
         "Sticker" -> StickerPanel(settings, selOv, onAddOverlay, onUpdateOverlay, onDeleteOverlay)
         "Overlay" -> OverlayPanel(settings, selOv, onPickPhoto, onUpdateOverlay, onDeleteOverlay)
