@@ -1,39 +1,85 @@
 package com.clipforge.editor
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private fun Modifier.atX(x: Float): Modifier =
+    this.offset { IntOffset(x.roundToInt(), 0) }
+
+private fun tlThumbBitmap(file: File, isVideo: Boolean, atMs: Long): Bitmap? {
+    return try {
+        if (isVideo) {
+            val r = MediaMetadataRetriever()
+            try {
+                r.setDataSource(file.absolutePath)
+                val b = r.getFrameAtTime(
+                    atMs * 1000L,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                )
+                if (b == null) null
+                else Bitmap.createScaledBitmap(
+                    b, 160, maxOf(1, 160 * b.height / b.width), true
+                )
+            } finally {
+                r.release()
+            }
+        } else {
+            val o = BitmapFactory.Options()
+            o.inJustDecodeBounds = true
+            BitmapFactory.decodeFile(file.absolutePath, o)
+            var s = 1
+            while (o.outWidth / (s * 2) >= 160) s *= 2
+            val o2 = BitmapFactory.Options()
+            o2.inSampleSize = s
+            BitmapFactory.decodeFile(file.absolutePath, o2)
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
 
 @Composable
 fun TimelineBar(
@@ -49,156 +95,207 @@ fun TimelineBar(
     onAdd: () -> Unit,
     onResizePhoto: (String, Long) -> Unit = { _, _ -> }
 ) {
-    val safeTotal = maxOf(1000L, totalMs)
-    var barWidthPx by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+    val secPx = with(density) { 56.dp.toPx() }
+    val pxPerMs = secPx / 1000f
+    val latestPlay by rememberUpdatedState(playMs)
+    val latestTotal by rememberUpdatedState(totalMs)
+    val latestScrub by rememberUpdatedState(onScrub)
+    val latestResize by rememberUpdatedState(onResizePhoto)
+    val thumbs = remember { mutableStateMapOf<String, ImageBitmap>() }
+    var resize by remember { mutableStateOf<Pair<Int, Long>?>(null) }
 
-    Column(
+    BoxWithConstraints(
         Modifier
             .fillMaxWidth()
+            .height(112.dp)
             .background(Color(0xFF0E0E11))
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clipToBounds()
+            .pointerInput(pxPerMs) {
+                var t = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { t = latestPlay.toFloat() },
+                    onHorizontalDrag = { change, dx ->
+                        change.consume()
+                        t = (t - dx / pxPerMs)
+                            .coerceIn(0f, latestTotal.toFloat())
+                        latestScrub(t.toLong())
+                    }
+                )
+            }
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        val widthPx = constraints.maxWidth.toFloat()
+        val center = widthPx / 2f
+        fun xOf(ms: Long): Float = center + (ms - playMs) * pxPerMs
+
+        var startMs = 0L
+        items.forEachIndexed { idx, item ->
+            val r = resize
+            val extra = if (r != null && r.first == idx) r.second else 0L
+            val len = maxOf(500L, item.lenMs + extra)
+            val x0 = xOf(startMs)
+            val x1 = xOf(startMs + len)
+            startMs += len
+            val left = maxOf(0f, x0)
+            val right = minOf(widthPx, x1)
+
+            if (right > left) {
+                val isSel = idx == sel
+                Box(
+                    Modifier
+                        .padding(top = 6.dp)
+                        .atX(left)
+                        .width(with(density) { (right - left).toDp() })
+                        .height(56.dp)
+                        .clipToBounds()
+                        .background(Color(0xFF22222A))
+                        .border(
+                            if (isSel) 2.dp else 0.5.dp,
+                            if (isSel) Color.White else Color(0xFF3F3F46)
+                        )
+                        .clickable { onSelectClip(idx) }
+                ) {
+                    val first = ((left - x0) / secPx).toInt()
+                    val last = ((right - x0) / secPx).toInt()
+                    for (k in first..last) {
+                        val atMs = item.clip.startMs + k * 1000L
+                        val key = if (item.isVideo) "${item.clip.file}@$atMs"
+                        else item.clip.file
+                        LaunchedEffect(key) {
+                            if (mediaFolder != null && !thumbs.containsKey(key)) {
+                                val b = withContext(Dispatchers.IO) {
+                                    tlThumbBitmap(
+                                        File(mediaFolder, item.clip.file),
+                                        item.isVideo,
+                                        atMs
+                                    )
+                                }
+                                if (b != null) thumbs[key] = b.asImageBitmap()
+                            }
+                        }
+                        val img = thumbs[key]
+                        if (img != null) {
+                            Image(
+                                bitmap = img,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .atX(x0 + k * secPx - left)
+                                    .size(56.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (idx == sel && !item.isVideo && x1 >= 0f && x1 <= widthPx) {
+                val latestItem by rememberUpdatedState(item)
+                Box(
+                    Modifier
+                        .padding(top = 6.dp)
+                        .atX(x1 - with(density) { 11.dp.toPx() })
+                        .width(22.dp)
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.White)
+                        .pointerInput(idx) {
+                            var moved = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { moved = 0f },
+                                onDragCancel = { resize = null },
+                                onDragEnd = {
+                                    val d = resize
+                                    if (d != null) {
+                                        latestResize(
+                                            latestItem.clip.id.toString(),
+                                            maxOf(500L, latestItem.lenMs + d.second)
+                                        )
+                                    }
+                                    resize = null
+                                },
+                                onHorizontalDrag = { change, dx ->
+                                    change.consume()
+                                    moved += dx
+                                    resize = idx to (moved / pxPerMs).toLong()
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("›", color = Color.Black, fontSize = 18.sp)
+                }
+            }
+        }
+
+        if (hasMusic && totalMs > 0) {
+            val a = maxOf(0f, xOf(0L))
+            val b = minOf(widthPx, xOf(totalMs))
+            if (b > a) {
+                Box(
+                    Modifier
+                        .padding(top = 68.dp)
+                        .atX(a)
+                        .width(with(density) { (b - a).toDp() })
+                        .height(3.dp)
+                        .background(Color(0xFF22B8E6))
+                )
+            }
+        }
+
+        val half = (center / pxPerMs).toLong()
+        val firstSec = maxOf(0L, (playMs - half) / 1000L)
+        val lastSec = minOf(totalMs / 1000L, (playMs + half) / 1000L + 1L)
+        for (s in firstSec..lastSec) {
             Text(
-                text = fmtTime(playMs),
-                color = Color(0xFFD4D4D8),
-                fontSize = 11.sp,
-                modifier = Modifier.width(96.dp)
-            )
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(2.dp)
-                    .background(Color(0xFF27272A))
-            )
-            Text(
-                text = fmtTime(totalMs),
-                color = Color(0xFFA1A1AA),
-                fontSize = 11.sp,
-                modifier = Modifier.padding(start = 8.dp)
+                text = if (s % 2L == 0L) fmtTime(s * 1000L) else "•",
+                color = Color(0xFF8A8A93),
+                fontSize = 10.sp,
+                modifier = Modifier
+                    .padding(top = 76.dp)
+                    .atX(
+                        xOf(s * 1000L) - with(density) {
+                            if (s % 2L == 0L) 14.dp.toPx() else 2.dp.toPx()
+                        }
+                    )
             )
         }
 
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            Modifier
+                .atX(center - with(density) { 1.5.dp.toPx() })
+                .width(3.dp)
+                .height(76.dp)
+                .background(Color.White)
+        )
+
+        Text(
+            text = fmtTime(playMs),
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 2.dp)
+        )
+        Text(
+            text = fmtTime(totalMs),
+            color = Color(0xFFA1A1AA),
+            fontSize = 12.sp,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 12.dp, bottom = 2.dp)
+        )
+
+        Box(
+            Modifier
+                .padding(start = 12.dp, top = 13.dp)
+                .size(42.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFFFF1E56))
+                .clickable { onAdd() },
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                Modifier.width(96.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .height(34.dp)
-                        .width(34.dp)
-                        .clip(RoundedCornerShape(17.dp))
-                        .background(Color(0xFFFF1E56))
-                        .clickable { onAdd() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "+",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "🔇 Mute",
-                    color = Color(0xFFE4E4E7),
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF1A1A20))
-                    .border(1.dp, Color(0xFF2E2E38), RoundedCornerShape(8.dp))
-                    .onGloballyPositioned { coords ->
-                        barWidthPx = coords.size.width.toFloat()
-                    }
-                    .pointerInput(barWidthPx, safeTotal) {
-                        detectHorizontalDragGestures { change, _ ->
-                            if (barWidthPx > 0f) {
-                                change.consume()
-                                val frac = (change.position.x / barWidthPx).coerceIn(0f, 1f)
-                                onScrub((frac * safeTotal).toLong())
-                            }
-                        }
-                    }
-                    .clickable {
-                        if (items.isNotEmpty()) {
-                            onSelectClip(sel.coerceIn(0, items.lastIndex))
-                        }
-                    }
-            ) {
-                if (items.isEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            "Tap + to add clip",
-                            color = Color(0xFF71717A),
-                            fontSize = 11.sp
-                        )
-                    }
-                } else {
-                    Row(Modifier.fillMaxSize()) {
-                        items.forEachIndexed { idx, item ->
-                            val isSel = idx == sel
-                            val weightVal = (item.lenMs.toFloat() / safeTotal.toFloat()).coerceAtLeast(0.15f)
-                            Box(
-                                Modifier
-                                    .weight(weightVal)
-                                    .height(48.dp)
-                                    .padding(1.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (isSel) Color(0xFF2E2A3B) else Color(0xFF22222A))
-                                    .border(
-                                        width = if (isSel) 1.5.dp else 0.5.dp,
-                                        color = if (isSel) Color.White else Color(0xFF3F3F46),
-                                        shape = RoundedCornerShape(6.dp)
-                                    )
-                                    .clickable { onSelectClip(idx) }
-                                    .padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                val title = mediaFolder?.let { File(it, item.clip.file).name } ?: "Clip ${idx + 1}"
-                                Text(
-                                    text = title,
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-
-                val needleFrac = (playMs.toFloat() / safeTotal.toFloat()).coerceIn(0f, 1f)
-                if (barWidthPx > 0f) {
-                    Box(
-                        Modifier
-                            .offset { IntOffset((needleFrac * barWidthPx).roundToInt(), 0) }
-                            .width(2.dp)
-                            .height(48.dp)
-                            .background(Color.White)
-                    )
-                }
-            }
+            Text("+", color = Color.White, fontSize = 24.sp)
         }
     }
 }
