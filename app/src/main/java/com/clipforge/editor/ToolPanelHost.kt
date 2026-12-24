@@ -329,4 +329,271 @@ private fun InShotTextToolPanel(
                         inner()
                     }
                 )
-                Spacer(Modifier.width(8.d
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF8E8E93))
+                        .clickable {
+                            draftText = ""
+                            onNewText("")
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("✕", color = Color(0xFF141414), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF1A1A1A))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "✕",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    modifier = Modifier.clickable { setComposer(false, null) }
+                )
+
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xFF3A3A3C))
+                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                        .clickable { }
+                ) {
+                    Text("⌨", color = Color.White, fontSize = 14.sp)
+                }
+
+                Text(
+                    "A",
+                    color = selectedColor,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable {
+                        selectedColor = if (selectedColor == Color.White) Color(0xFFFFEB3B) else Color.White
+                    }
+                )
+
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .clickable { }
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val brush = Brush.sweepGradient(
+                            center = Offset(size.width / 2f, size.height / 2f),
+                            colors = listOf(
+                                Color(0xFFFF2D55),
+                                Color(0xFFFFCC00),
+                                Color(0xFF34C759),
+                                Color(0xFF007AFF),
+                                Color(0xFFAF52DE),
+                                Color(0xFFFF2D55)
+                            )
+                        )
+                        drawCircle(brush = brush)
+                    }
+                }
+
+                Text(
+                    "Aa",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { }
+                )
+
+                Canvas(Modifier.size(20.dp).clickable { }) {
+                    val w = size.width
+                    val h = size.height
+                    drawLine(Color.White, Offset(w * 0.2f, h * 0.28f), Offset(w * 0.8f, h * 0.28f), 2f, StrokeCap.Round)
+                    drawLine(Color.White, Offset(w * 0.2f, h * 0.5f), Offset(w * 0.6f, h * 0.5f), 2f, StrokeCap.Round)
+                    drawLine(Color.White, Offset(w * 0.2f, h * 0.72f), Offset(w * 0.72f, h * 0.72f), 2f, StrokeCap.Round)
+                }
+
+                Canvas(Modifier.size(20.dp).clickable { }) {
+                    drawCircle(Color.White, radius = size.minDimension * 0.36f, center = Offset(size.width * 0.42f, size.height * 0.55f))
+                    drawCircle(Color(0xFF8E8E93), radius = size.minDimension * 0.32f, center = Offset(size.width * 0.62f, size.height * 0.42f))
+                }
+
+                Text(
+                    "✓",
+                    color = Color.White,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { confirmComposerText() }
+                )
+            }
+        } else {
+            if (activeOv != null) {
+                LazyRow(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF1A1A1A))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(selectedTextActions) { act ->
+                        Column(
+                            Modifier
+                                .clickable {
+                                    when (act.first) {
+                                        "edit" -> setComposer(true, activeOv.id)
+                                        "delete" -> onDeleteOverlay(activeOv.id)
+                                        "duplicate", "copy" -> {
+                                            onAddOverlay(activeOv.text, activeOv.size)
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    drawTextActionIcon(act.first, Color.White)
+                                }
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                act.second,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontStyle = FontStyle.Italic,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Visible
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        Modifier
+                            .clickable { }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        SubToolIcon("sticker", greenPlus, badgeColor = greenPlus)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Sticker", color = greenPlus, fontSize = 11.sp, fontStyle = FontStyle.Italic)
+                    }
+
+                    Column(
+                        Modifier
+                            .clickable { setComposer(true, null) }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        SubToolIcon("text", greenPlus, badgeColor = greenPlus)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Text", color = greenPlus, fontSize = 11.sp, fontStyle = FontStyle.Italic)
+                    }
+
+                    Column(
+                        Modifier
+                            .clickable { }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        SubToolIcon("detail", greenPlus, badgeColor = greenPlus)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Detail", color = greenPlus, fontSize = 11.sp, fontStyle = FontStyle.Italic)
+                    }
+
+                    Column(
+                        Modifier
+                            .clickable { }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        SubToolIcon("doodle", greenPlus, badgeColor = greenPlus)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Doodle", color = greenPlus, fontSize = 11.sp, fontStyle = FontStyle.Italic)
+                    }
+                }
+
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF222222))
+                        .clickable { onCloseTool() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("✓", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ToolPanelHost(
+    activeTool: String?,
+    cur: Clip?,
+    sel: Int,
+    clipCount: Int,
+    currentIsVideo: Boolean,
+    dur: Long,
+    exo: ExoPlayer,
+    musicPlayer: ExoPlayer,
+    hasMusic: Boolean,
+    settings: Settings,
+    selOv: String?,
+    textTab: String,
+    animTab: String,
+    animClock: Long,
+    totalMs: Long,
+    newText: String,
+    onTextTab: (String) -> Unit,
+    onAnimTab: (String) -> Unit,
+    onAnimRestart: () -> Unit,
+    onNewText: (String) -> Unit,
+    onTypingChange: (Boolean) -> Unit = {},
+    onAddOverlay: (String, Float) -> Unit,
+    onUpdateOverlay: (String, (Overlay) -> Overlay) -> Unit,
+    onDeleteOverlay: (String) -> Unit,
+    onUpdateClip: (String, (Clip) -> Clip) -> Unit,
+    onMoveClip: (Int) -> Unit,
+    onApplyFilterAll: (String) -> Unit,
+    onSettings: (Settings) -> Unit,
+    onRemoveClip: () -> Unit,
+    onCloseTool: () -> Unit,
+    onPickMusic: () -> Unit,
+    onPickPhoto: () -> Unit
+) {
+    if (activeTool == "Text") {
+        InShotTextToolPanel(
+            settings = settings,
+            selOv = selOv,
+            newText = newText,
+            onNewText = onNewText,
+            onTypingChange = onTypingChange,
+            onAddOverlay = onAddOverlay,
+            onUpdateOverlay = onUpdateOverlay,
+            onDeleteOverlay = onDeleteOverlay,
+            onCloseTool = onCloseTool
+        )
+    }
+}
