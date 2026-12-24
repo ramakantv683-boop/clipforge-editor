@@ -471,6 +471,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             name == "Move" || name == "Time"
         ) {
             activeTool = if (activeTool == name) null else name
+            if (activeTool == null) selOv = null
         } else if (name == "Rotate") {
             val c = cur
             if (c == null) {
@@ -544,7 +545,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             .background(Theme.bg)
             .pointerInput(Unit) {
                 detectTapGestures(onTap = {
-                    if (activeTool == null) {
+                    if (!textTyping) {
                         selOv = null
                         clipPicked = false
                     }
@@ -666,12 +667,17 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     toast("Clip removed")
                 }
             },
-            onCloseTool = { activeTool = null },
+            onCloseTool = {
+                activeTool = null
+                selOv = null
+            },
             onPickMusic = { musicPicker.launch("audio/*") },
             onPickPhoto = { overlayPicker.launch("image/*") }
         )
 
-        if (!animTabOpen && !textTyping && settings.overlays.isNotEmpty()) {
+        val showTracks = activeTool == "Text" || activeTool == "Sticker" || activeTool == "Overlay"
+
+        if (showTracks && !animTabOpen && !textTyping && settings.overlays.isNotEmpty()) {
             OverlayTracks(
                 overlays = settings.overlays,
                 playMs = playMs,
