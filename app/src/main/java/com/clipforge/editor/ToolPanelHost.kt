@@ -248,12 +248,18 @@ private fun InShotTextToolPanel(
     selOv: String?,
     newText: String,
     onNewText: (String) -> Unit,
+    onTypingChange: (Boolean) -> Unit,
     onCloseTool: () -> Unit
 ) {
     var composerOpen by remember { mutableStateOf(false) }
     var draftText by remember(newText) { mutableStateOf(newText) }
     var selectedColor by remember { mutableStateOf(Color.White) }
     val greenPlus = Color(0xFF2ECC71)
+
+    fun setComposer(open: Boolean) {
+        composerOpen = open
+        onTypingChange(open)
+    }
 
     Column(
         Modifier
@@ -264,10 +270,10 @@ private fun InShotTextToolPanel(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Color(0xFF262626))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BasicTextField(
@@ -281,7 +287,7 @@ private fun InShotTextToolPanel(
                     modifier = Modifier.weight(1f),
                     decorationBox = { inner ->
                         if (draftText.isEmpty()) {
-                            Text("T", color = Color(0xFF8E8E93), fontSize = 15.sp)
+                            Text("Text", color = Color(0xFF8E8E93), fontSize = 15.sp)
                         }
                         inner()
                     }
@@ -306,7 +312,7 @@ private fun InShotTextToolPanel(
                 Modifier
                     .fillMaxWidth()
                     .background(Color(0xFF1A1A1A))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -314,7 +320,7 @@ private fun InShotTextToolPanel(
                     "✕",
                     color = Color.White,
                     fontSize = 18.sp,
-                    modifier = Modifier.clickable { composerOpen = false }
+                    modifier = Modifier.clickable { setComposer(false) }
                 )
 
                 Box(
@@ -385,11 +391,10 @@ private fun InShotTextToolPanel(
                     color = Color.White,
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { composerOpen = false }
+                    modifier = Modifier.clickable { setComposer(false) }
                 )
             }
         } else {
-            // जब कोई टेक्स्ट ओवरले चुना हो, तभी Edit / Split / Delete / Add Speech आदि आइकन पट्टी दिखती है
             if (selOv != null) {
                 LazyRow(
                     Modifier
@@ -447,7 +452,7 @@ private fun InShotTextToolPanel(
 
                     Column(
                         Modifier
-                            .clickable { composerOpen = true }
+                            .clickable { setComposer(true) }
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -517,6 +522,7 @@ fun ToolPanelHost(
     onAnimTab: (String) -> Unit,
     onAnimRestart: () -> Unit,
     onNewText: (String) -> Unit,
+    onTypingChange: (Boolean) -> Unit = {},
     onAddOverlay: (String, Float) -> Unit,
     onUpdateOverlay: (String, (Overlay) -> Overlay) -> Unit,
     onDeleteOverlay: (String) -> Unit,
@@ -534,6 +540,7 @@ fun ToolPanelHost(
             selOv = selOv,
             newText = newText,
             onNewText = onNewText,
+            onTypingChange = onTypingChange,
             onCloseTool = onCloseTool
         )
     }
