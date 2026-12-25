@@ -303,7 +303,12 @@ private fun InShotTextToolPanel(
             .fillMaxWidth()
             .background(Color(0xFF141414))
     ) {
-        if (composerOpen) {
+                if (composerOpen) {
+            InShotComposer(
+                settings, selOv, editingExistingId, onNewText,
+                onAddOverlay, onUpdateOverlay
+            ) { setComposer(false, null) }
+        } else if (false) {
             Row(
                 Modifier
                     .fillMaxWidth()
