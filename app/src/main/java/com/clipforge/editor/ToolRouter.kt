@@ -1,10 +1,16 @@
 package com.clipforge.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Slider
@@ -17,10 +23,88 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
+
+fun bgBrush(bg: String): Brush {
+    val colors = bg.split(",").mapNotNull { s ->
+        runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrNull()
+    }
+    return when {
+        colors.isEmpty() -> SolidColor(Color(0xFF1A1A1A))
+        colors.size == 1 -> SolidColor(colors[0])
+        else -> Brush.verticalGradient(colors)
+    }
+}
+
+private val bgColorList = listOf(
+    "#FFFFFF", "#CCCCCC", "#999999", "#666666", "#000000", "#FFCDD2",
+    "#FF8A80", "#FF5252", "#FF1744", "#B71C1C", "#FFE0B2", "#FFD180",
+    "#FF8A3D", "#FFEB3B", "#C6FF00", "#34C759", "#00796B", "#80D8FF",
+    "#2196F3", "#1A237E", "#B388FF", "#7C4DFF", "#FF80AB", "#795548"
+)
+
+private val bgGradientList = listOf(
+    "#C2D4FF,#EDEBEA", "#DCD5C6,#E3EDE3", "#C2D4FF,#DDF3CC",
+    "#FF7EE2,#96D0F0", "#5EF0E8,#DDB0A8", "#DDF05E,#C8B0E0",
+    "#FFBC9A,#8CE0A8", "#FF512F,#DD2476", "#1FA2FF,#12D8FA",
+    "#232526,#414345", "#FDC830,#F37335", "#8E2DE2,#4A00E0"
+)
+
+@Composable
+private fun BgTile(bg: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .background(bgBrush(bg))
+            .border(if (selected) 3.dp else 0.dp, if (selected) Theme.accent else Color.Transparent)
+            .clickable { onClick() }
+    )
+}
+
+@Composable
+private fun BackgroundPanel(
+    settings: Settings,
+    onSettings: (Settings) -> Unit,
+    onClose: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Theme.surface2)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            Chip("None", settings.bg.isEmpty()) { onSettings(settings.copy(bg = "")) }
+            Spacer(Modifier.weight(1f))
+            Text(
+                "✓",
+                color = Color.White,
+                fontSize = 22.sp,
+                modifier = Modifier.clickable { onClose() }.padding(8.dp)
+            )
+        }
+        Text("COLOR", color = Theme.sub, fontSize = 11.sp)
+        LazyRow(Modifier.padding(vertical = 6.dp)) {
+            items(bgColorList) { c ->
+                BgTile(c, settings.bg == c) { onSettings(settings.copy(bg = c)) }
+            }
+        }
+        Text("GRADIENT", color = Theme.sub, fontSize = 11.sp)
+        LazyRow(
+            Modifier.padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(bgGradientList) { g ->
+                BgTile(g, settings.bg == g) { onSettings(settings.copy(bg = g)) }
+            }
+        }
+    }
+}
 
 @Composable
 private fun VolumePanel(
@@ -149,6 +233,7 @@ fun ToolRouter(
                 onPickPhoto
             )
         }
+        "Background" -> BackgroundPanel(settings, onSettings, onCloseTool)
         "Volume" -> VolumePanel(cur, sel, currentIsVideo, exo, onUpdateClip)
         "Speed" -> SpeedPanel(cur, sel, currentIsVideo, onUpdateClip)
         "Music" -> MusicPanel(hasMusic, settings, musicPlayer, onPickMusic, onSettings)
