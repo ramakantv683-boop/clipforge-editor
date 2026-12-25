@@ -51,7 +51,7 @@ fun tlBuild(clips: List<Clip>, durations: Map<String, Long>): List<TlItem> {
         val full = if (isVideo) (durations[c.file] ?: 0L) else c.photoMs
         val rawLen = if (isVideo) {
             val e = if (c.endMs > 0) c.endMs else full
-            e - c.startMs
+            ((e - c.startMs) / c.speed.coerceIn(0.25f, 4f)).toLong()
         } else {
             c.photoMs
         }
