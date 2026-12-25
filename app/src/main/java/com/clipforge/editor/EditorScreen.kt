@@ -430,6 +430,28 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
+    fun addElement(e: Element) {
+        if (projectDir == null) return
+        scope.launch {
+            val name = withContext(Dispatchers.IO) { saveElement(projectDir, e) }
+            if (name == null) {
+                toast("Could not add this element")
+            } else {
+                val ov = Overlay(
+                    id = UUID.randomUUID().toString(),
+                    text = "",
+                    color = Color.White.toArgb(),
+                    size = 0.35f,
+                    x = 0.3f,
+                    y = 0.3f,
+                    image = name
+                )
+                commit(clips, settings.copy(overlays = settings.overlays + ov))
+                selOv = ov.id
+            }
+        }
+    }
+
     val videoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -473,7 +495,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop" ||
             name == "Music" || name == "Text" || name == "Sticker" ||
             name == "Filter" || name == "Overlay" || name == "Effects" ||
-            name == "Move" || name == "Time" || name == "Volume" || name == "Speed"
+            name == "Move" || name == "Time" || name == "Volume" || name == "Speed" || name == "Elements"
         ) {
             activeTool = if (activeTool == name) null else name
             selOv = null
@@ -677,15 +699,17 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 selOv = null
             },
             onPickMusic = { musicPicker.launch("audio/*") },
-            onPickPhoto = { overlayPicker.launch("image/*") }
+            onPickPhoto = { overlayPicker.launch("image/*") },
+            onAddElement = { e -> addElement(e) }
         )
 
-        val showTracks = activeTool == "Text" || activeTool == "Sticker" || activeTool == "Overlay"
+        val showTracks = activeTool == "Text" || activeTool == "Sticker" || activeTool == "Overlay" ||
+            activeTool == "Elements"
 
         if (showTracks && !animTabOpen && !textTyping && settings.overlays.isNotEmpty()) {
             OverlayTracks(
                 overlays = settings.overlays.filter {
-                    if (activeTool == "Overlay") it.image.isNotEmpty()
+                    if (activeTool == "Overlay" || activeTool == "Elements") it.image.isNotEmpty()
                     else if (activeTool == "Sticker") it.image.isEmpty() && it.text in emojiList
                     else it.image.isEmpty() && it.text !in emojiList
                 },
