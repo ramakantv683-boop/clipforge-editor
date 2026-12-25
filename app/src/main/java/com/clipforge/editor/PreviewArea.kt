@@ -189,7 +189,7 @@ fun PreviewArea(
                 Modifier
                     .aspectRatio(canvasRatio(canvas))
                     .clipToBounds()
-                    .background(Color(0xFF1A1A1A))
+                    .background(bgBrush(settings.bg))
                     .onSizeChanged { boxSize = it },
                 contentAlignment = Alignment.Center
             ) {
