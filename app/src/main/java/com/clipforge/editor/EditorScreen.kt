@@ -515,7 +515,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             name == "Music" || name == "Text" || name == "Sticker" ||
             name == "Filter" || name == "Overlay" || name == "Effects" ||
             name == "Move" || name == "Time" || name == "Volume" || name == "Speed" ||
-            name == "Elements" || name == "Background"
+            name == "Elements" || name == "Background" || name == "Opacity" ||
+            name == "Mask" || name == "Replace"
         ) {
             activeTool = if (activeTool == name) null else name
             selOv = null
