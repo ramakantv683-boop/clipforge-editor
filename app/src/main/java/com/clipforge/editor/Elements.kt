@@ -46,7 +46,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.graphics.BitmapFactory
-import android.graphics.ColorMatrixColorFilter
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -564,139 +563,9 @@ private val extraMotifs: List<Element> = listOf(
     }
 )
 
-// name to tint colour (0 = original colours)
-private val themes = listOf(
-    "" to 0,
-    "Gold" to GOLD,
-    "Silver" to 0xFFC9D1DA.toInt(),
-    "Rose Gold" to 0xFFE8A598.toInt(),
-    "White" to WHITE,
-    "Red" to RED,
-    "Pink" to PINK,
-    "Purple" to PURPLE,
-    "Blue" to BLUE,
-    "Green" to GREEN,
-    "Orange" to ORANGE,
-    "Teal" to 0xFF1ABC9C.toInt()
-)
+val elementList: List<Element> = baseElements + extraMotifs
 
-private fun tinted(c: Canvas, tint: Int, draw: (Canvas) -> Unit) {
-    if (tint == 0) {
-        draw(c)
-        return
-    }
-    val m = FloatArray(20)
-    val parts = intArrayOf((tint shr 16) and 255, (tint shr 8) and 255, tint and 255)
-    for (i in 0..2) {
-        val k = parts[i] / 255f * 0.9f
-        m[i * 5] = 0.2126f * k
-        m[i * 5 + 1] = 0.7152f * k
-        m[i * 5 + 2] = 0.0722f * k
-        m[i * 5 + 4] = parts[i] * 0.35f
-    }
-    m[18] = 1f
-    val p = Paint()
-    p.colorFilter = ColorMatrixColorFilter(m)
-    c.saveLayer(RectF(0f, 0f, 100f, 100f), p)
-    draw(c)
-    c.restore()
-}
-
-private fun Canvas.small(x: Float, y: Float, size: Float, draw: (Canvas) -> Unit) {
-    save()
-    translate(x, y)
-    scale(size / 100f, size / 100f)
-    draw(this)
-    restore()
-}
-
-private val shapes: List<Pair<String, (Canvas, (Canvas) -> Unit) -> Unit>> = listOf(
-    "" to { c, d -> d(c) },
-    "Circle" to { c, d ->
-        c.drawCircle(50f, 50f, 47f, line(GOLD, 3f))
-        c.drawCircle(50f, 50f, 42f, line(DARK_GOLD, 1f))
-        c.small(19f, 19f, 62f, d)
-    },
-    "Badge" to { c, d ->
-        c.drawPath(starPath(50f, 50f, 49f, 42f, 20), fill(GOLD))
-        c.dot(50f, 50f, 39f, 0xFF4A0E1C.toInt())
-        c.small(21f, 21f, 58f, d)
-    },
-    "Trio" to { c, d ->
-        c.small(0f, 36f, 46f, d)
-        c.small(54f, 36f, 46f, d)
-        c.small(19f, 8f, 62f, d)
-    },
-    "Corner" to { c, d ->
-        c.drawLine(5f, 5f, 95f, 5f, line(GOLD, 2.5f))
-        c.drawLine(5f, 5f, 5f, 95f, line(GOLD, 2.5f))
-        c.small(3f, 3f, 52f, d)
-        c.small(58f, 8f, 28f, d)
-        c.small(8f, 58f, 28f, d)
-    }
-)
-
-private val phrases = listOf(
-    "शुभ|विवाह", "Save The|Date", "You are|Invited", "Wedding|Invitation", "श्री गणेशाय|नमः",
-    "सादर|आमंत्रण", "निमंत्रण|पत्र", "वर|वधू", "आपका|स्वागत है", "Welcome|Guests",
-    "Haldi|Ceremony", "हल्दी|रस्म", "Mehndi|Night", "मेहंदी|रस्म", "Sangeet|Sandhya",
-    "संगीत|संध्या", "Ring|Ceremony", "सगाई|समारोह", "Tilak|Ceremony", "बारात|प्रस्थान",
-    "प्रीति|भोज", "Wedding|Reception", "आशीर्वाद|समारोह", "Groom|Weds Bride", "Mr &|Mrs",
-    "Together|Forever", "With Love|& Blessings", "Venue|Details", "Date &|Time", "Thank|You",
-    "Please|Join Us", "Just|Married", "Happy|Anniversary", "Happy|Birthday", "जन्मदिन की|बधाई",
-    "Birthday|Party", "Baby|Shower", "गृह|प्रवेश", "मुंडन|संस्कार", "नामकरण|संस्कार"
-)
-
-private val textStyles = listOf("Text", "Ribbon", "Frame")
-
-private fun textElement(n: Int, phrase: String, theme: Pair<String, Int>, style: String): Element {
-    val first = phrase.substringBefore("|")
-    val second = phrase.substringAfter("|")
-    val color = if (theme.second == 0) GOLD else theme.second
-    val themeName = theme.first.ifEmpty { "Classic" }
-    val title = first + " " + second
-    return Element(
-        "txt_" + n + "_" + themeName + style,
-        title,
-        "Invitation",
-        "text invitation shaadi " + themeName + " " + style
-    ) { c ->
-        if (style == "Ribbon") {
-            c.drawRoundRect(RectF(1f, 16f, 99f, 84f), 10f, 10f, fill(0xE64A0E1C.toInt()))
-            c.drawRoundRect(RectF(5f, 20f, 95f, 80f), 7f, 7f, line(color, 1.5f))
-        } else if (style == "Frame") {
-            c.drawOval(RectF(2f, 8f, 98f, 92f), line(color, 2f))
-            c.dot(50f, 8f, 4f, color)
-            c.dot(50f, 92f, 4f, color)
-        }
-        c.words(first, second, color, if (theme.second == 0) WHITE else color)
-    }
-}
-
-val elementList: List<Element> by lazy {
-    val list = ArrayList<Element>(baseElements)
-    list.addAll(extraMotifs)
-    val motifs = list.filter { !it.keywords.contains("text") }
-    for ((shapeName, shape) in shapes) {
-        for ((themeName, tint) in themes) {
-            if (shapeName.isEmpty() && themeName.isEmpty()) continue
-            for (e in motifs) {
-                val name = listOf(themeName, e.name, shapeName).filter { it.isNotEmpty() }.joinToString(" ")
-                list.add(Element(e.id + "_" + themeName + shapeName, name, e.category, e.keywords) { c ->
-                    tinted(c, tint) { t -> shape(t, e.draw) }
-                })
-            }
-        }
-    }
-    for (style in textStyles) {
-        for (theme in themes) {
-            phrases.forEachIndexed { n, p -> list.add(textElement(n, p, theme, style)) }
-        }
-    }
-    list
-}
-
-private val categories = listOf("All", "My", "Wedding", "Invitation", "Birthday", "Decoration")
+private val categories = listOf("All", "My", "Wedding", "Birthday", "Decoration")
 
 private fun myElementsDir(context: Context) = File(context.filesDir, "my_elements")
 
@@ -865,7 +734,7 @@ fun ElementsPanel(
                     modifier = Modifier.weight(1f),
                     decorationBox = { inner ->
                         if (query.isEmpty()) {
-                            Text("Search: cake, haldi, gold rose…", color = Color(0xFF8E8E93), fontSize = 14.sp)
+                            Text("Search: cake, heart, phool…", color = Color(0xFF8E8E93), fontSize = 14.sp)
                         }
                         inner()
                     }
