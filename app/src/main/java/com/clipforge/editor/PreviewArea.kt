@@ -197,7 +197,8 @@ fun PreviewArea(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer(rotationZ = rot.toFloat(), scaleX = rel * fx, scaleY = rel * fy)
-                        .photoColorFilter(photoMatrix),
+                        .photoColorFilter(photoMatrix)
+                        .clipLook(cur, contentSize),
                     contentAlignment = Alignment.Center
                 ) {
                     if (currentIsVideo) {
