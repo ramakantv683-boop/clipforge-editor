@@ -452,6 +452,25 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
+    val myElementPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            scope.launch {
+                val n = withContext(Dispatchers.IO) { importMyElements(context, uris) }
+                if (n == 0) {
+                    toast("Could not add these files")
+                } else {
+                    myElementsVersion++
+                    elementsCategory = "My"
+                    activeTool = "Elements"
+                    selOv = null
+                    toast(n.toString() + " element(s) added")
+                }
+            }
+        }
+    }
+
     val videoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -499,6 +518,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         ) {
             activeTool = if (activeTool == name) null else name
             selOv = null
+        } else if (name == "Add Element") {
+            myElementPicker.launch("image/png")
         } else if (name == "Rotate") {
             val c = cur
             if (c == null) {
@@ -628,7 +649,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (activeTool != "Text" && !textTyping) {
+        if (activeTool != "Text" && activeTool != "Elements" && !textTyping) {
             ToolStrip(activeTool) { name -> onTool(name) }
         }
 
@@ -706,7 +727,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         val showTracks = activeTool == "Text" || activeTool == "Sticker" || activeTool == "Overlay" ||
             activeTool == "Elements"
 
-        if (showTracks && !animTabOpen && !textTyping && settings.overlays.isNotEmpty()) {
+        val bigElements = activeTool == "Elements" && elementsExpanded
+
+        if (showTracks && !bigElements && !animTabOpen && !textTyping && settings.overlays.isNotEmpty()) {
             OverlayTracks(
                 overlays = settings.overlays.filter {
                     if (activeTool == "Overlay" || activeTool == "Elements") it.image.isNotEmpty()
@@ -729,7 +752,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (!animTabOpen && !textTyping) {
+        if (!animTabOpen && !textTyping && !bigElements) {
             TimelineBar(
                 items = items,
                 playMs = playMs,
