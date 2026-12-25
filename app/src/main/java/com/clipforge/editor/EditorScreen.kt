@@ -39,6 +39,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private fun srcPos(item: TlItem, t: Long): Long {
+    val speed = item.clip.speed.coerceIn(0.25f, 4f)
+    return item.clip.startMs + ((t - item.startAtMs) * speed).toLong()
+}
+
 @Composable
 fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val context = LocalContext.current
@@ -339,10 +344,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         val idx = tlIndexAt(items, tt)
         val item = items[idx]
         if (idx != sel) {
-            pendingSeek[0] = if (item.isVideo) item.clip.startMs + (tt - item.startAtMs) else -1L
+            pendingSeek[0] = if (item.isVideo) srcPos(item, tt) else -1L
             selected = idx
         } else if (item.isVideo) {
-            exo.seekTo(item.clip.startMs + (tt - item.startAtMs))
+            exo.seekTo(srcPos(item, tt))
         }
     }
 
@@ -373,12 +378,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             playMs = t
             playingAll = true
             if (idx != sel) {
-                pendingSeek[0] = if (item.isVideo) item.clip.startMs + (t - item.startAtMs) else -1L
+                pendingSeek[0] = if (item.isVideo) srcPos(item, t) else -1L
                 selected = idx
             } else {
                 loadedId[0] = item.clip.id
                 if (item.isVideo) {
-                    exo.seekTo(item.clip.startMs + (t - item.startAtMs))
+                    exo.seekTo(srcPos(item, t))
                     exo.play()
                 }
             }
@@ -468,7 +473,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop" ||
             name == "Music" || name == "Text" || name == "Sticker" ||
             name == "Filter" || name == "Overlay" || name == "Effects" ||
-            name == "Move" || name == "Time" || name == "Volume"
+            name == "Move" || name == "Time" || name == "Volume" || name == "Speed"
         ) {
             activeTool = if (activeTool == name) null else name
             selOv = null
@@ -498,7 +503,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                         exo.pause()
                         val newId = UUID.randomUUID().toString()
                         if (item.isVideo) {
-                            val at = c.startMs + off
+                            val at = srcPos(item, playMs)
                             list[idx] = c.copy(endMs = at)
                             list.add(idx + 1, c.copy(id = newId, startMs = at))
                         } else {
