@@ -67,7 +67,8 @@ data class Settings(
     val musicName: String = "",
     val musicVolume: Float = 0.6f,
     val muteOriginal: Boolean = false,
-    val overlays: List<Overlay> = emptyList()
+    val overlays: List<Overlay> = emptyList(),
+    val bg: String = ""
 )
 
 class Project(
@@ -126,6 +127,7 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
     o.put("name", name)
     o.put("canvas", settings.canvas)
     o.put("muteOriginal", settings.muteOriginal)
+    o.put("bg", settings.bg)
     val m = JSONObject()
     m.put("file", settings.musicFile)
     m.put("name", settings.musicName)
@@ -232,7 +234,8 @@ fun readProject(dir: File): Project? {
                 musicName = mo?.optString("name", "") ?: "",
                 musicVolume = (mo?.optDouble("volume", 0.6) ?: 0.6).toFloat(),
                 muteOriginal = o.optBoolean("muteOriginal", false),
-                overlays = overlays
+                overlays = overlays,
+                bg = o.optString("bg", "")
             )
             val oldEdits = HashMap<String, ClipEdit>()
             val eo = o.optJSONObject("edits")
