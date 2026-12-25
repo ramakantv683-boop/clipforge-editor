@@ -220,8 +220,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         onStop = { playingAll = false }
     )
 
-    LaunchedEffect(settings.muteOriginal, cur?.id, playingAll) {
-        exo.volume = if (settings.muteOriginal) 0f else 1f
+    LaunchedEffect(settings.muteOriginal, cur?.id, cur?.volume, playingAll) {
+        exo.volume = if (settings.muteOriginal) 0f else (cur?.volume ?: 1f)
     }
 
     PipSync(
@@ -468,7 +468,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop" ||
             name == "Music" || name == "Text" || name == "Sticker" ||
             name == "Filter" || name == "Overlay" || name == "Effects" ||
-            name == "Move" || name == "Time"
+            name == "Move" || name == "Time" || name == "Volume"
         ) {
             activeTool = if (activeTool == name) null else name
             selOv = null
@@ -627,7 +627,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             }
         }
 
-            ToolRouter(
+        ToolRouter(
             activeTool = activeTool,
             cur = cur,
             sel = sel,
