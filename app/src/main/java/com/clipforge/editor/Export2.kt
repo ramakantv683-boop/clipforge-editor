@@ -31,10 +31,12 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
@@ -100,11 +102,19 @@ fun startExport2(
     val size = canvasSize(settings.canvas, shortSide)
     val width = size.first
     val height = size.second
+    val saved = clips.first().first.parentFile?.parentFile?.let { loadClips(it) } ?: emptyList()
+    var savedMs = 0L
     val items = ArrayList<EditedMediaItem>()
-    for (pair in clips) {
+    for ((index, pair) in clips.withIndex()) {
         val f = pair.first
         val t = pair.second
+        val c = saved.getOrNull(index)?.takeIf { it.file == f.name }
+        val speed = if (isVideoFile(f)) (c?.speed ?: 1f).coerceIn(0.25f, 4f) else 1f
+        val volume = (c?.volume ?: 1f).coerceIn(0f, 1f)
         val effectList = ArrayList<Effect>()
+        if (speed != 1f) {
+            effectList.add(SpeedChangeEffect(speed))
+        }
         if (t != null && (t.flipH || t.flipV)) {
             effectList.add(
                 ScaleAndRotateTransformation.Builder()
@@ -128,8 +138,22 @@ fun startExport2(
             Presentation.LAYOUT_SCALE_TO_FIT
         }
         effectList.add(Presentation.createForWidthAndHeight(width, height, layout))
-        val fx = Effects(emptyList(), effectList)
         if (isVideoFile(f)) {
+            val audioList = ArrayList<AudioProcessor>()
+            if (!settings.muteOriginal) {
+                if (speed != 1f) {
+                    val sonic = SonicAudioProcessor()
+                    sonic.setSpeed(speed)
+                    audioList.add(sonic)
+                }
+                if (volume < 1f) audioList.add(VolumeProcessor(volume))
+            }
+            if (speed != 1f) {
+                val start = t?.startMs ?: 0L
+                val end = if (t != null && t.endMs > 0) t.endMs else tlVideoFullMs(f)
+                val len = maxOf(0L, end - start)
+                savedMs += len - (len / speed).toLong()
+            }
             val clip = MediaItem.ClippingConfiguration.Builder()
             if (t != null) {
                 clip.setStartPositionMs(t.startMs)
@@ -139,7 +163,7 @@ fun startExport2(
                 .setUri(Uri.fromFile(f))
                 .setClippingConfiguration(clip.build())
                 .build()
-            val b = EditedMediaItem.Builder(mi).setEffects(fx)
+            val b = EditedMediaItem.Builder(mi).setEffects(Effects(audioList, effectList))
             if (settings.muteOriginal) b.setRemoveAudio(true)
             items.add(b.build())
         } else {
@@ -149,11 +173,12 @@ fun startExport2(
                 EditedMediaItem.Builder(mi)
                     .setDurationUs(photoUs)
                     .setFrameRate(30)
-                    .setEffects(fx)
+                    .setEffects(Effects(emptyList(), effectList))
                     .build()
             )
         }
     }
+    val realTotal = maxOf(0L, totalMs - savedMs)
 
     val sb = EditedMediaItemSequence.Builder()
     for (i in items) sb.addItem(i)
@@ -166,7 +191,7 @@ fun startExport2(
         try {
             for (ov in settings.overlays) {
                 if (ov.video.isNotEmpty()) {
-                    val pipAudio = buildPipAudioSeq(ov, overlayDir, totalMs)
+                    val pipAudio = buildPipAudioSeq(ov, overlayDir, realTotal)
                     if (pipAudio != null) {
                         seqs.add(pipAudio)
                     }
@@ -203,10 +228,10 @@ fun startExport2(
         for (ov in settings.overlays) {
             if (ov.video.isNotEmpty()) {
                 if (includePip) {
-                    list.addAll(buildPipFrameOverlays(ov, overlayDir, width, height, totalMs))
+                    list.addAll(buildPipFrameOverlays(ov, overlayDir, width, height, realTotal))
                 }
             } else {
-                list.addAll(buildAllOverlays(settings.copy(overlays = listOf(ov)), overlayDir, width, height, totalMs))
+                list.addAll(buildAllOverlays(settings.copy(overlays = listOf(ov)), overlayDir, width, height, realTotal))
             }
         }
         list
