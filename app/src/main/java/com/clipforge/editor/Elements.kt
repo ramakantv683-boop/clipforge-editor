@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -44,6 +45,23 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.graphics.BitmapFactory
+import android.graphics.ColorMatrixColorFilter
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import java.io.File
 import java.util.UUID
 import kotlin.math.cos
@@ -56,7 +74,15 @@ class Element(
     val category: String,
     val keywords: String,
     val draw: (Canvas) -> Unit
-)
+) {
+    // set only for PNG files added by the user
+    var file: File? = null
+}
+
+// Shared with EditorScreen
+var elementsCategory by mutableStateOf("All")
+var elementsExpanded by mutableStateOf(false)
+var myElementsVersion by mutableStateOf(0)
 
 private const val GOLD = 0xFFE8B84B.toInt()
 private const val DARK_GOLD = 0xFFB8860B.toInt()
@@ -153,7 +179,7 @@ private fun Canvas.words(first: String, second: String, c1: Int, c2: Int) {
     row(second, 72f, 26f, c2)
 }
 
-val elementList: List<Element> = listOf(
+private val baseElements: List<Element> = listOf(
     // Wedding
     Element("rings", "Rings", "Wedding", "ring anguthi engagement sagai shaadi") { c ->
         c.drawCircle(36f, 58f, 24f, line(GOLD, 6f))
@@ -408,7 +434,318 @@ val elementList: List<Element> = listOf(
     }
 )
 
-private val categories = listOf("All", "Wedding", "Birthday", "Decoration")
+private val extraMotifs: List<Element> = listOf(
+    Element("bell", "Bell", "Decoration", "ghanti wedding pooja") { c ->
+        c.drawCircle(50f, 14f, 6f, line(DARK_GOLD, 4f))
+        val p = Path().apply {
+            moveTo(18f, 76f)
+            quadTo(30f, 66f, 30f, 46f)
+            cubicTo(30f, 12f, 70f, 12f, 70f, 46f)
+            quadTo(70f, 66f, 82f, 76f)
+            close()
+        }
+        c.drawPath(p, fill(GOLD))
+        c.dot(50f, 84f, 8f, DARK_GOLD)
+    },
+    Element("envelope", "Envelope", "Wedding", "card patra invitation nimantran") { c ->
+        c.drawRoundRect(RectF(8f, 24f, 92f, 80f), 5f, 5f, fill(RED))
+        c.drawLine(10f, 27f, 50f, 56f, line(GOLD, 3f))
+        c.drawLine(90f, 27f, 50f, 56f, line(GOLD, 3f))
+        c.drawPath(heartPath(50f, 56f, 22f), fill(GOLD))
+    },
+    Element("calendar", "Calendar", "Wedding", "date tarikh din") { c ->
+        c.drawRoundRect(RectF(12f, 18f, 88f, 90f), 8f, 8f, fill(WHITE))
+        c.drawRoundRect(RectF(12f, 18f, 88f, 40f), 8f, 8f, fill(RED))
+        for (x in listOf(30f, 70f)) c.drawLine(x, 10f, x, 26f, line(DARK_GOLD, 6f))
+        for (i in 0..3) for (j in 0..2) c.dot(24f + i * 17f, 52f + j * 13f, 4f, 0xFF888888.toInt())
+        c.drawPath(heartPath(58f, 65f, 20f), fill(PINK))
+    },
+    Element("location", "Location", "Wedding", "venue sthan pata address map") { c ->
+        val p = Path().apply {
+            moveTo(50f, 94f)
+            cubicTo(28f, 66f, 20f, 52f, 20f, 37f)
+            cubicTo(20f, -2f, 80f, -2f, 80f, 37f)
+            cubicTo(80f, 52f, 72f, 66f, 50f, 94f)
+            close()
+        }
+        c.drawPath(p, fill(RED))
+        c.dot(50f, 37f, 13f, WHITE)
+    },
+    Element("mango_leaves", "Mango Leaves", "Decoration", "aam patte toran") { c ->
+        for (d in listOf(-50f, -25f, 0f, 25f, 50f)) c.leaf(50f, 18f, d, 66f)
+        c.marigold(50f, 18f, 13f, ORANGE)
+    },
+    Element("leaf_branch", "Leaf Branch", "Decoration", "patti greenery") { c ->
+        c.drawLine(14f, 90f, 82f, 16f, line(DARK_GOLD, 2.5f))
+        for (i in 0..4) {
+            val x = 22f + i * 13f
+            val y = 81f - i * 14f
+            c.leaf(x, y, 180f, 24f)
+            c.leaf(x, y, 270f, 24f)
+        }
+    },
+    Element("butterfly", "Butterfly", "Decoration", "titli") { c ->
+        for (x in listOf(16f, 54f)) {
+            c.drawOval(RectF(x, 16f, x + 30f, 54f), fill(PURPLE))
+            c.drawOval(RectF(x + 4f, 52f, x + 26f, 80f), fill(PINK))
+            c.dot(x + 15f, 34f, 6f, YELLOW)
+        }
+        c.drawLine(50f, 26f, 50f, 76f, line(DARK_GOLD, 6f))
+        c.drawLine(50f, 26f, 40f, 10f, line(DARK_GOLD, 2f))
+        c.drawLine(50f, 26f, 60f, 10f, line(DARK_GOLD, 2f))
+    },
+    Element("dhol", "Dhol", "Wedding", "baja music sangeet") { c ->
+        c.drawRoundRect(RectF(20f, 30f, 80f, 74f), 12f, 12f, fill(RED))
+        for (i in 0..3) {
+            c.drawLine(22f + i * 15f, 32f, 37f + i * 14f, 72f, line(GOLD, 2f))
+        }
+        c.drawOval(RectF(10f, 28f, 30f, 76f), fill(0xFFF3DFB8.toInt()))
+        c.drawOval(RectF(70f, 28f, 90f, 76f), fill(0xFFF3DFB8.toInt()))
+        c.drawLine(28f, 12f, 46f, 30f, line(DARK_GOLD, 4f))
+        c.drawLine(72f, 12f, 54f, 30f, line(DARK_GOLD, 4f))
+    },
+    Element("music", "Music Note", "Wedding", "sangeet gana dance") { c ->
+        c.drawLine(38f, 74f, 38f, 22f, line(PINK, 6f))
+        c.drawLine(78f, 64f, 78f, 12f, line(PINK, 6f))
+        c.drawLine(38f, 22f, 78f, 12f, line(PINK, 9f))
+        c.drawOval(RectF(18f, 66f, 40f, 84f), fill(PINK))
+        c.drawOval(RectF(58f, 56f, 80f, 74f), fill(PINK))
+    },
+    Element("sweets", "Ladoo", "Decoration", "mithai sweets laddu") { c ->
+        c.drawArc(RectF(10f, 44f, 90f, 94f), 0f, 180f, true, fill(PURPLE))
+        for ((x, y) in listOf(28f to 62f, 50f to 62f, 72f to 62f, 39f to 45f, 61f to 45f, 50f to 28f)) {
+            c.dot(x, y, 12f, ORANGE)
+            c.dot(x - 3f, y - 4f, 2.5f, YELLOW)
+        }
+    },
+    Element("shriphal", "Shriphal", "Wedding", "nariyal coconut pooja mangal") { c ->
+        for (d in listOf(-60f, -30f, 30f, 60f)) c.leaf(50f, 46f, 180f + d, 34f)
+        c.drawOval(RectF(28f, 30f, 72f, 92f), fill(0xFF8B5A2B.toInt()))
+        c.drawLine(30f, 66f, 70f, 66f, line(RED, 5f))
+        c.drawLine(30f, 74f, 70f, 74f, line(YELLOW, 3f))
+    },
+    Element("feather", "Peacock Feather", "Decoration", "mor pankh peacock") { c ->
+        c.drawLine(30f, 96f, 56f, 42f, line(DARK_GOLD, 2.5f))
+        for (i in 0..13) c.drawLine(56f, 36f, polar(56f, 36f, 34f, i * 360f / 14f).first, polar(56f, 36f, 34f, i * 360f / 14f).second, line(GREEN, 2f))
+        c.drawOval(RectF(38f, 14f, 74f, 60f), fill(GREEN))
+        c.drawOval(RectF(44f, 24f, 68f, 52f), fill(GOLD))
+        c.drawOval(RectF(48f, 30f, 64f, 48f), fill(BLUE))
+        c.dot(56f, 40f, 4f, PURPLE)
+    },
+    Element("moon", "Moon Stars", "Decoration", "chand raat night") { c ->
+        val moon = Path().apply {
+            moveTo(58f, 12f)
+            cubicTo(4f, 16f, 6f, 90f, 62f, 90f)
+            cubicTo(30f, 72f, 30f, 32f, 58f, 12f)
+            close()
+        }
+        c.drawPath(moon, fill(GOLD))
+        c.drawPath(starPath(72f, 32f, 12f, 5f, 5), fill(YELLOW))
+        c.drawPath(starPath(78f, 64f, 8f, 3f, 5), fill(WHITE))
+    },
+    Element("umbrella", "Chhatri", "Wedding", "umbrella haldi mehndi decoration") { c ->
+        c.drawArc(RectF(8f, 14f, 92f, 86f), 180f, 180f, true, fill(PINK))
+        c.drawArc(RectF(30f, 14f, 70f, 86f), 180f, 180f, true, fill(ORANGE))
+        for (i in 0..6) c.dot(11f + i * 13f, 55f, 3.5f, GOLD)
+        c.drawLine(50f, 50f, 50f, 92f, line(DARK_GOLD, 3f))
+        c.dot(50f, 12f, 5f, GOLD)
+    },
+    Element("glasses", "Cheers", "Birthday", "party glass toast") { c ->
+        for (side in listOf(-1f, 1f)) {
+            val x = 50f + side * 20f
+            c.save()
+            c.rotate(-side * 12f, x, 50f)
+            c.drawArc(RectF(x - 14f, 4f, x + 14f, 52f), 0f, 180f, true, fill(YELLOW))
+            c.drawLine(x, 52f, x, 80f, line(WHITE, 3f))
+            c.drawLine(x - 11f, 82f, x + 11f, 82f, line(WHITE, 3f))
+            c.restore()
+        }
+        c.drawPath(starPath(50f, 16f, 9f, 3f, 4), fill(WHITE))
+    }
+)
+
+// name to tint colour (0 = original colours)
+private val themes = listOf(
+    "" to 0,
+    "Gold" to GOLD,
+    "Silver" to 0xFFC9D1DA.toInt(),
+    "Rose Gold" to 0xFFE8A598.toInt(),
+    "White" to WHITE,
+    "Red" to RED,
+    "Pink" to PINK,
+    "Purple" to PURPLE,
+    "Blue" to BLUE,
+    "Green" to GREEN,
+    "Orange" to ORANGE,
+    "Teal" to 0xFF1ABC9C.toInt()
+)
+
+private fun tinted(c: Canvas, tint: Int, draw: (Canvas) -> Unit) {
+    if (tint == 0) {
+        draw(c)
+        return
+    }
+    val m = FloatArray(20)
+    val parts = intArrayOf((tint shr 16) and 255, (tint shr 8) and 255, tint and 255)
+    for (i in 0..2) {
+        val k = parts[i] / 255f * 0.9f
+        m[i * 5] = 0.2126f * k
+        m[i * 5 + 1] = 0.7152f * k
+        m[i * 5 + 2] = 0.0722f * k
+        m[i * 5 + 4] = parts[i] * 0.35f
+    }
+    m[18] = 1f
+    val p = Paint()
+    p.colorFilter = ColorMatrixColorFilter(m)
+    c.saveLayer(RectF(0f, 0f, 100f, 100f), p)
+    draw(c)
+    c.restore()
+}
+
+private fun Canvas.small(x: Float, y: Float, size: Float, draw: (Canvas) -> Unit) {
+    save()
+    translate(x, y)
+    scale(size / 100f, size / 100f)
+    draw(this)
+    restore()
+}
+
+private val shapes: List<Pair<String, (Canvas, (Canvas) -> Unit) -> Unit>> = listOf(
+    "" to { c, d -> d(c) },
+    "Circle" to { c, d ->
+        c.drawCircle(50f, 50f, 47f, line(GOLD, 3f))
+        c.drawCircle(50f, 50f, 42f, line(DARK_GOLD, 1f))
+        c.small(19f, 19f, 62f, d)
+    },
+    "Badge" to { c, d ->
+        c.drawPath(starPath(50f, 50f, 49f, 42f, 20), fill(GOLD))
+        c.dot(50f, 50f, 39f, 0xFF4A0E1C.toInt())
+        c.small(21f, 21f, 58f, d)
+    },
+    "Trio" to { c, d ->
+        c.small(0f, 36f, 46f, d)
+        c.small(54f, 36f, 46f, d)
+        c.small(19f, 8f, 62f, d)
+    },
+    "Corner" to { c, d ->
+        c.drawLine(5f, 5f, 95f, 5f, line(GOLD, 2.5f))
+        c.drawLine(5f, 5f, 5f, 95f, line(GOLD, 2.5f))
+        c.small(3f, 3f, 52f, d)
+        c.small(58f, 8f, 28f, d)
+        c.small(8f, 58f, 28f, d)
+    }
+)
+
+private val phrases = listOf(
+    "शुभ|विवाह", "Save The|Date", "You are|Invited", "Wedding|Invitation", "श्री गणेशाय|नमः",
+    "सादर|आमंत्रण", "निमंत्रण|पत्र", "वर|वधू", "आपका|स्वागत है", "Welcome|Guests",
+    "Haldi|Ceremony", "हल्दी|रस्म", "Mehndi|Night", "मेहंदी|रस्म", "Sangeet|Sandhya",
+    "संगीत|संध्या", "Ring|Ceremony", "सगाई|समारोह", "Tilak|Ceremony", "बारात|प्रस्थान",
+    "प्रीति|भोज", "Wedding|Reception", "आशीर्वाद|समारोह", "Groom|Weds Bride", "Mr &|Mrs",
+    "Together|Forever", "With Love|& Blessings", "Venue|Details", "Date &|Time", "Thank|You",
+    "Please|Join Us", "Just|Married", "Happy|Anniversary", "Happy|Birthday", "जन्मदिन की|बधाई",
+    "Birthday|Party", "Baby|Shower", "गृह|प्रवेश", "मुंडन|संस्कार", "नामकरण|संस्कार"
+)
+
+private val textStyles = listOf("Text", "Ribbon", "Frame")
+
+private fun textElement(n: Int, phrase: String, theme: Pair<String, Int>, style: String): Element {
+    val first = phrase.substringBefore("|")
+    val second = phrase.substringAfter("|")
+    val color = if (theme.second == 0) GOLD else theme.second
+    val themeName = theme.first.ifEmpty { "Classic" }
+    val title = first + " " + second
+    return Element(
+        "txt_" + n + "_" + themeName + style,
+        title,
+        "Invitation",
+        "text invitation shaadi " + themeName + " " + style
+    ) { c ->
+        if (style == "Ribbon") {
+            c.drawRoundRect(RectF(1f, 16f, 99f, 84f), 10f, 10f, fill(0xE64A0E1C.toInt()))
+            c.drawRoundRect(RectF(5f, 20f, 95f, 80f), 7f, 7f, line(color, 1.5f))
+        } else if (style == "Frame") {
+            c.drawOval(RectF(2f, 8f, 98f, 92f), line(color, 2f))
+            c.dot(50f, 8f, 4f, color)
+            c.dot(50f, 92f, 4f, color)
+        }
+        c.words(first, second, color, if (theme.second == 0) WHITE else color)
+    }
+}
+
+val elementList: List<Element> by lazy {
+    val list = ArrayList<Element>(baseElements)
+    list.addAll(extraMotifs)
+    val motifs = list.filter { !it.keywords.contains("text") }
+    for ((shapeName, shape) in shapes) {
+        for ((themeName, tint) in themes) {
+            if (shapeName.isEmpty() && themeName.isEmpty()) continue
+            for (e in motifs) {
+                val name = listOf(themeName, e.name, shapeName).filter { it.isNotEmpty() }.joinToString(" ")
+                list.add(Element(e.id + "_" + themeName + shapeName, name, e.category, e.keywords) { c ->
+                    tinted(c, tint) { t -> shape(t, e.draw) }
+                })
+            }
+        }
+    }
+    for (style in textStyles) {
+        for (theme in themes) {
+            phrases.forEachIndexed { n, p -> list.add(textElement(n, p, theme, style)) }
+        }
+    }
+    list
+}
+
+private val categories = listOf("All", "My", "Wedding", "Invitation", "Birthday", "Decoration")
+
+private fun myElementsDir(context: Context) = File(context.filesDir, "my_elements")
+
+private fun loadMyElements(context: Context): List<Element> {
+    val files = myElementsDir(context).listFiles() ?: return emptyList()
+    return files.sortedByDescending { it.lastModified() }.map { f ->
+        Element(f.name, f.nameWithoutExtension.substringBeforeLast("__"), "My", "my mera") {}.also { it.file = f }
+    }
+}
+
+// Copies the PNG files chosen from the phone into the app. Returns how many were added.
+fun importMyElements(context: Context, uris: List<Uri>): Int {
+    val dir = myElementsDir(context)
+    dir.mkdirs()
+    var count = 0
+    for (uri in uris) {
+        var out: File? = null
+        try {
+            var label = "Element"
+            context.contentResolver.query(
+                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+            )?.use { q ->
+                if (q.moveToFirst()) label = q.getString(0)?.substringBeforeLast(".") ?: label
+            }
+            label = label.replace('/', '_').take(40)
+            val f = File(dir, label + "__" + UUID.randomUUID().toString().take(8) + ".png")
+            out = f
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                f.outputStream().use { output -> input.copyTo(output) }
+            }
+            if (thumbnail(f, 160) != null) count++ else f.delete()
+        } catch (e: Exception) {
+            out?.delete()
+        }
+    }
+    return count
+}
+
+private fun thumbnail(f: File, px: Int): Bitmap? {
+    val bounds = BitmapFactory.Options()
+    bounds.inJustDecodeBounds = true
+    BitmapFactory.decodeFile(f.absolutePath, bounds)
+    if (bounds.outWidth <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > px * 2) sample *= 2
+    val opts = BitmapFactory.Options()
+    opts.inSampleSize = sample
+    return BitmapFactory.decodeFile(f.absolutePath, opts)
+}
 
 private fun renderElement(e: Element, px: Int): Bitmap {
     val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
@@ -424,13 +761,19 @@ fun saveElement(projectDir: File, e: Element): String? {
         val dir = File(projectDir, "overlays")
         dir.mkdirs()
         val out = File(dir, "el_" + UUID.randomUUID().toString() + ".png")
-        out.outputStream().use { renderElement(e, 800).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val source = e.file
+        if (source != null) {
+            source.copyTo(out, overwrite = true)
+        } else {
+            out.outputStream().use { renderElement(e, 800).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
         out.name
     } catch (ex: Exception) {
         null
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ElementsPanel(
     onTypingChange: (Boolean) -> Unit,
@@ -438,29 +781,72 @@ fun ElementsPanel(
     onClose: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("All") }
+    var deleted by remember { mutableStateOf(0) }
+    val context = LocalContext.current
     val focus = LocalFocusManager.current
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val screenHeight = LocalConfiguration.current.screenHeightDp
+    val category = elementsCategory
 
     // hide the bottom bars while the keyboard is open, so there is room
     LaunchedEffect(keyboardOpen) { onTypingChange(keyboardOpen) }
-    DisposableEffect(Unit) { onDispose { onTypingChange(false) } }
-
-    val q = query.trim().lowercase()
-    val shown = elementList.filter { e ->
-        if (q.isEmpty()) {
-            category == "All" || e.category == category
-        } else {
-            (e.name + " " + e.category + " " + e.keywords).lowercase().contains(q)
+    DisposableEffect(Unit) {
+        onDispose {
+            onTypingChange(false)
+            elementsExpanded = false
         }
+    }
+
+    val mine = remember(myElementsVersion, deleted) { loadMyElements(context) }
+    val q = query.trim().lowercase()
+    val shown = remember(q, category, mine) {
+        val all = mine + elementList
+        if (q.isEmpty()) {
+            if (category == "All") all else all.filter { it.category == category }
+        } else {
+            val words = q.split(" ")
+            all.filter { e ->
+                val text = (e.name + " " + e.category + " " + e.keywords).lowercase()
+                words.all { text.contains(it) }
+            }
+        }
+    }
+    val gridHeight = when {
+        keyboardOpen -> 150
+        elementsExpanded -> (screenHeight * 0.46f).toInt()
+        else -> (screenHeight * 0.22f).toInt()
     }
 
     Column(
         Modifier
             .fillMaxWidth()
             .background(Theme.surface2)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 12.dp)
     ) {
+        // drag up for a bigger list, drag down for a smaller one
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(22.dp)
+                .clickable { elementsExpanded = !elementsExpanded }
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures { change, amount ->
+                        change.consume()
+                        if (amount < -4f) elementsExpanded = true
+                        if (amount > 4f) elementsExpanded = false
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier
+                    .width(44.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0xFF8E8E93))
+            )
+        }
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier
@@ -479,7 +865,7 @@ fun ElementsPanel(
                     modifier = Modifier.weight(1f),
                     decorationBox = { inner ->
                         if (query.isEmpty()) {
-                            Text("Search: cake, heart, phool…", color = Color(0xFF8E8E93), fontSize = 14.sp)
+                            Text("Search: cake, haldi, gold rose…", color = Color(0xFF8E8E93), fontSize = 14.sp)
                         }
                         inner()
                     }
@@ -513,42 +899,61 @@ fun ElementsPanel(
             items(categories) { name ->
                 Chip(name, q.isEmpty() && category == name) {
                     query = ""
-                    category = name
+                    elementsCategory = name
                 }
             }
         }
 
         if (shown.isEmpty()) {
             Text(
-                "Kuch nahi mila",
+                if (category == "My" && q.isEmpty()) "Add Element dabakar apni PNG jodo" else "Kuch nahi mila",
                 color = Color(0xFF8E8E93),
                 fontSize = 13.sp,
-                modifier = Modifier.height(88.dp).padding(top = 24.dp)
+                modifier = Modifier.height(gridHeight.dp).padding(top = 24.dp)
             )
         } else {
-            LazyRow(
-                Modifier.fillMaxWidth().height(88.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(7),
+                modifier = Modifier.fillMaxWidth().height(gridHeight.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(shown, key = { it.id }) { e ->
-                    val thumb = remember(e.id) { renderElement(e, 160).asImageBitmap() }
+                    val thumb = remember(e.id) {
+                        val f = e.file
+                        (if (f != null) thumbnail(f, 160) else renderElement(e, 160))?.asImageBitmap()
+                    }
                     Column(
-                        Modifier.clickable {
-                            focus.clearFocus()
-                            onAddElement(e)
-                        },
+                        Modifier.combinedClickable(
+                            onClick = {
+                                focus.clearFocus()
+                                elementsExpanded = false
+                                onAddElement(e)
+                            },
+                            onLongClick = {
+                                val f = e.file
+                                if (f != null && f.delete()) {
+                                    deleted++
+                                    Toast.makeText(context, "Element hata diya", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        ),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Image(
-                            bitmap = thumb,
-                            contentDescription = e.name,
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF3A3A3C))
-                                .padding(6.dp)
+                        if (thumb != null) {
+                            Image(
+                                bitmap = thumb,
+                                contentDescription = e.name,
+                                modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp)
+                            )
+                        }
+                        Text(
+                            e.name,
+                            color = Color.White,
+                            fontSize = 8.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Text(e.name, color = Color.White, fontSize = 10.sp, maxLines = 1)
                     }
                 }
             }
