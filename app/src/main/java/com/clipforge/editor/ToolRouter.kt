@@ -1,8 +1,65 @@
 package com.clipforge.editor
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
+
+@Composable
+private fun VolumePanel(
+    cur: Clip?,
+    sel: Int,
+    currentIsVideo: Boolean,
+    exo: ExoPlayer,
+    updateClip: (String, (Clip) -> Clip) -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Theme.surface2)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        if (cur != null && currentIsVideo) {
+            var vol by remember(cur.id, cur.volume) { mutableStateOf(cur.volume) }
+            Text(
+                "Clip " + (sel + 1) + " ki awaaz: " + Math.round(vol * 100) + "%",
+                color = Color.White,
+                fontSize = 13.sp
+            )
+            Slider(
+                value = vol,
+                onValueChange = {
+                    vol = it
+                    exo.volume = it
+                },
+                valueRange = 0f..1f,
+                onValueChangeFinished = {
+                    updateClip(cur.id) { it.copy(volume = vol) }
+                },
+                colors = SliderDefaults.colors(
+                    thumbColor = Theme.accent,
+                    activeTrackColor = Theme.accent
+                )
+            )
+        } else {
+            Text("Pehle koi video clip chuno.", color = Theme.sub, fontSize = 13.sp)
+        }
+    }
+}
 
 @Composable
 fun ToolRouter(
@@ -54,6 +111,7 @@ fun ToolRouter(
                 onPickPhoto
             )
         }
+        "Volume" -> VolumePanel(cur, sel, currentIsVideo, exo, onUpdateClip)
         "Music" -> MusicPanel(hasMusic, settings, musicPlayer, onPickMusic, onSettings)
         "Sticker" -> StickerPanel(settings, selOv, onAddOverlay, onUpdateOverlay, onDeleteOverlay)
         "Overlay" -> OverlayPanel(settings, selOv, onPickPhoto, onUpdateOverlay, onDeleteOverlay)
