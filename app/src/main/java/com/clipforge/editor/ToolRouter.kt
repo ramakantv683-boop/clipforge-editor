@@ -1,5 +1,11 @@
 package com.clipforge.editor
 
+import android.content.Context
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -21,14 +30,25 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
+import java.io.File
+import java.util.UUID
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 fun bgBrush(bg: String): Brush {
     val colors = bg.split(",").mapNotNull { s ->
@@ -39,6 +59,37 @@ fun bgBrush(bg: String): Brush {
         colors.size == 1 -> SolidColor(colors[0])
         else -> Brush.verticalGradient(colors)
     }
+}
+
+private val heartShape = GenericShape { s, _ ->
+    val w = s.width
+    val h = s.height
+    moveTo(w * 0.5f, h * 0.9f)
+    cubicTo(w * -0.15f, h * 0.5f, w * 0.1f, h * 0.02f, w * 0.5f, h * 0.28f)
+    cubicTo(w * 0.9f, h * 0.02f, w * 1.15f, h * 0.5f, w * 0.5f, h * 0.9f)
+    close()
+}
+
+private val starShape = GenericShape { s, _ ->
+    val cx = s.width / 2f
+    val cy = s.height / 2f
+    val big = minOf(s.width, s.height) / 2f
+    for (i in 0 until 10) {
+        val r = if (i % 2 == 0) big else big * 0.45f
+        val a = Math.toRadians(-90.0 + i * 36.0)
+        val x = cx + (r * cos(a)).toFloat()
+        val y = cy + (r * sin(a)).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
+fun maskShape(mask: String): Shape = when (mask) {
+    "circle" -> CircleShape
+    "round" -> RoundedCornerShape(15)
+    "heart" -> heartShape
+    "star" -> starShape
+    else -> RectangleShape
 }
 
 private val bgColorList = listOf(
@@ -107,6 +158,134 @@ private fun BackgroundPanel(
 }
 
 @Composable
+private fun PanelBox(content: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Theme.surface2)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun OpacityPanel(
+    cur: Clip?,
+    sel: Int,
+    updateClip: (String, (Clip) -> Clip) -> Unit
+) {
+    PanelBox {
+        if (cur != null) {
+            var op by remember(cur.id, cur.opacity) { mutableStateOf(cur.opacity) }
+            Text(
+                "Clip " + (sel + 1) + " Opacity: " + Math.round(op * 100) + "%",
+                color = Color.White,
+                fontSize = 13.sp
+            )
+            Slider(
+                value = op,
+                onValueChange = { op = it },
+                valueRange = 0.1f..1f,
+                onValueChangeFinished = { updateClip(cur.id) { it.copy(opacity = op) } },
+                colors = SliderDefaults.colors(
+                    thumbColor = Theme.accent,
+                    activeTrackColor = Theme.accent
+                )
+            )
+        } else {
+            Text("Pehle koi clip chuno.", color = Theme.sub, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun MaskPanel(cur: Clip?, updateClip: (String, (Clip) -> Clip) -> Unit) {
+    PanelBox {
+        if (cur != null) {
+            Text("Mask (video ki shape)", color = Color.White, fontSize = 13.sp)
+            LazyRow(
+                Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(
+                    listOf(
+                        "" to "None", "circle" to "Circle", "round" to "Round",
+                        "heart" to "Heart", "star" to "Star"
+                    )
+                ) { m ->
+                    Chip(m.second, cur.mask == m.first) {
+                        updateClip(cur.id) { it.copy(mask = m.first) }
+                    }
+                }
+            }
+        } else {
+            Text("Pehle koi clip chuno.", color = Theme.sub, fontSize = 13.sp)
+        }
+    }
+}
+
+private fun copyReplacement(context: Context, oldFile: String, uri: Uri): String? {
+    return try {
+        val media = projectsRoot(context).listFiles()
+            ?.map { File(it, "media") }
+            ?.firstOrNull { File(it, oldFile).exists() }
+            ?: return null
+        val mime = context.contentResolver.getType(uri)
+        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: return null
+        val out = File(media, UUID.randomUUID().toString() + "." + ext)
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            out.outputStream().use { output -> input.copyTo(output) }
+        }
+        if (out.exists() && out.length() > 0) out.name else null
+    } catch (e: Exception) {
+        null
+    }
+}
+
+@Composable
+private fun ReplacePanel(
+    cur: Clip?,
+    sel: Int,
+    updateClip: (String, (Clip) -> Clip) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        val c = cur
+        if (uri != null && c != null) {
+            scope.launch {
+                val name = withContext(Dispatchers.IO) { copyReplacement(context, c.file, uri) }
+                if (name == null) {
+                    Toast.makeText(context, "Replace nahi ho paya", Toast.LENGTH_SHORT).show()
+                } else {
+                    updateClip(c.id) {
+                        it.copy(file = name, startMs = 0L, endMs = 0L, speed = 1f)
+                    }
+                    Toast.makeText(context, "Clip badal gayi", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    PanelBox {
+        if (cur != null) {
+            Text("Clip " + (sel + 1) + " ki jagah nayi file lagao", color = Color.White, fontSize = 13.sp)
+            Row(
+                Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Chip("Video chuno", false) { picker.launch("video/*") }
+                Chip("Photo chuno", false) { picker.launch("image/*") }
+            }
+        } else {
+            Text("Pehle koi clip chuno.", color = Theme.sub, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
 private fun VolumePanel(
     cur: Clip?,
     sel: Int,
@@ -114,12 +293,7 @@ private fun VolumePanel(
     exo: ExoPlayer,
     updateClip: (String, (Clip) -> Clip) -> Unit
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Theme.surface2)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
+    PanelBox {
         if (cur != null && currentIsVideo) {
             var vol by remember(cur.id, cur.volume) { mutableStateOf(cur.volume) }
             Text(
@@ -155,12 +329,7 @@ private fun SpeedPanel(
     currentIsVideo: Boolean,
     updateClip: (String, (Clip) -> Clip) -> Unit
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Theme.surface2)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
+    PanelBox {
         if (cur != null && currentIsVideo) {
             Text(
                 "Clip " + (sel + 1) + " ki speed: " + cur.speed + "x",
@@ -234,6 +403,9 @@ fun ToolRouter(
                 onPickPhoto
             )
         }
+        "Opacity" -> OpacityPanel(cur, sel, onUpdateClip)
+        "Mask" -> MaskPanel(cur, onUpdateClip)
+        "Replace" -> ReplacePanel(cur, sel, onUpdateClip)
         "Background" -> BackgroundPanel(settings, onSettings, onCloseTool)
         "Volume" -> VolumePanel(cur, sel, currentIsVideo, exo, onUpdateClip)
         "Speed" -> SpeedPanel(cur, sel, currentIsVideo, onUpdateClip)
