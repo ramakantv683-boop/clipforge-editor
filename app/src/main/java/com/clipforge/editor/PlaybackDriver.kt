@@ -35,7 +35,11 @@ fun PlaybackDriver(
 
     LaunchedEffect(settings.musicVolume, settings.muteOriginal) {
         musicPlayer.volume = settings.musicVolume
-        exo.volume = if (settings.muteOriginal) 0f else 1f
+        exo.volume = if (settings.muteOriginal) 0f else (curS.value?.volume ?: 1f)
+    }
+
+    LaunchedEffect(cur?.id, cur?.speed, playingAll) {
+        exo.setPlaybackSpeed((cur?.speed ?: 1f).coerceIn(0.25f, 4f))
     }
 
     LaunchedEffect(playingAll, hasMusic) {
@@ -69,7 +73,8 @@ fun PlaybackDriver(
                         accId = null
                         val endMs = if (c.endMs > 0) c.endMs else dur
                         if (exo.isPlaying) {
-                            val t = item.startAtMs + (pos - c.startMs)
+                            val speed = c.speed.coerceIn(0.25f, 4f)
+                            val t = item.startAtMs + ((pos - c.startMs) / speed).toLong()
                             playMsCb.value(t.coerceIn(item.startAtMs, item.endAtMs))
                             if (endMs > 0 && pos >= endMs) finished = true
                         } else if (exo.playbackState == Player.STATE_ENDED && exo.currentMediaItem != null) {
