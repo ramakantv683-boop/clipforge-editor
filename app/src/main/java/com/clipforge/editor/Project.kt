@@ -33,7 +33,9 @@ data class Clip(
     val filter: String = "",
     val flipH: Boolean = false,
     val flipV: Boolean = false,
-    val photoMs: Long = 3000L
+    val photoMs: Long = 3000L,
+    val volume: Float = 1f,
+    val speed: Float = 1f
 )
 
 data class Overlay(
@@ -168,6 +170,8 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("flipH", c.flipH)
         one.put("flipV", c.flipV)
         one.put("photoMs", c.photoMs)
+        one.put("volume", c.volume.toDouble())
+        one.put("speed", c.speed.toDouble())
         arr.put(one)
     }
     o.put("clips", arr)
@@ -258,7 +262,9 @@ fun readProject(dir: File): Project? {
                                 filter = item.optString("filter", ""),
                                 flipH = item.optBoolean("flipH", false),
                                 flipV = item.optBoolean("flipV", false),
-                                photoMs = item.optLong("photoMs", 3000L)
+                                photoMs = item.optLong("photoMs", 3000L),
+                                volume = item.optDouble("volume", 1.0).toFloat(),
+                                speed = item.optDouble("speed", 1.0).toFloat()
                             )
                         )
                     } else {
