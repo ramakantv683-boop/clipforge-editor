@@ -216,7 +216,8 @@ fun ToolRouter(
     onRemoveClip: () -> Unit,
     onCloseTool: () -> Unit,
     onPickMusic: () -> Unit,
-    onPickPhoto: () -> Unit
+    onPickPhoto: () -> Unit,
+    onAddElement: (Element) -> Unit = {}
 ) {
     when (activeTool) {
         "Text" -> CompositionLocalProvider(
@@ -236,6 +237,7 @@ fun ToolRouter(
         "Background" -> BackgroundPanel(settings, onSettings, onCloseTool)
         "Volume" -> VolumePanel(cur, sel, currentIsVideo, exo, onUpdateClip)
         "Speed" -> SpeedPanel(cur, sel, currentIsVideo, onUpdateClip)
+        "Elements" -> ElementsPanel(onTypingChange, onAddElement, onCloseTool)
         "Music" -> MusicPanel(hasMusic, settings, musicPlayer, onPickMusic, onSettings)
         "Sticker" -> StickerPanel(settings, selOv, onAddOverlay, onUpdateOverlay, onDeleteOverlay)
         "Overlay" -> OverlayPanel(settings, selOv, onPickPhoto, onUpdateOverlay, onDeleteOverlay)
