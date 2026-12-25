@@ -1,9 +1,12 @@
 package com.clipforge.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -62,6 +65,41 @@ private fun VolumePanel(
 }
 
 @Composable
+private fun SpeedPanel(
+    cur: Clip?,
+    sel: Int,
+    currentIsVideo: Boolean,
+    updateClip: (String, (Clip) -> Clip) -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Theme.surface2)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        if (cur != null && currentIsVideo) {
+            Text(
+                "Clip " + (sel + 1) + " ki speed: " + cur.speed + "x",
+                color = Color.White,
+                fontSize = 13.sp
+            )
+            LazyRow(
+                Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(listOf(0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f, 3f, 4f)) { s ->
+                    Chip(s.toString() + "x", cur.speed == s) {
+                        if (cur.speed != s) updateClip(cur.id) { it.copy(speed = s) }
+                    }
+                }
+            }
+        } else {
+            Text("Pehle koi video clip chuno.", color = Theme.sub, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
 fun ToolRouter(
     activeTool: String?,
     cur: Clip?,
@@ -112,6 +150,7 @@ fun ToolRouter(
             )
         }
         "Volume" -> VolumePanel(cur, sel, currentIsVideo, exo, onUpdateClip)
+        "Speed" -> SpeedPanel(cur, sel, currentIsVideo, onUpdateClip)
         "Music" -> MusicPanel(hasMusic, settings, musicPlayer, onPickMusic, onSettings)
         "Sticker" -> StickerPanel(settings, selOv, onAddOverlay, onUpdateOverlay, onDeleteOverlay)
         "Overlay" -> OverlayPanel(settings, selOv, onPickPhoto, onUpdateOverlay, onDeleteOverlay)
