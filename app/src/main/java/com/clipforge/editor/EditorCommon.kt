@@ -58,7 +58,8 @@ val toolList = listOf(
     "replace" to "Replace",
     "voice_effect" to "Voice Effect",
     "duplicate" to "Duplicate",
-    "rotate" to "Rotate"
+    "rotate" to "Rotate",
+    "elements" to "Elements"
 )
 
 val canvasOptions = listOf("16:9", "9:16", "1:1", "4:5", "4:3")
@@ -255,6 +256,25 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
     val thin = Stroke(width = w * 0.065f, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
     when (id) {
+        "elements" -> {
+            drawCircle(color, radius = w * 0.15f, center = Offset(w * 0.32f, h * 0.32f), style = thin)
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.55f, h * 0.18f),
+                size = Size(w * 0.28f, h * 0.28f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+                style = thin
+            )
+            val tri = Path().apply {
+                moveTo(w * 0.32f, h * 0.55f)
+                lineTo(w * 0.48f, h * 0.83f)
+                lineTo(w * 0.16f, h * 0.83f)
+                close()
+            }
+            drawPath(tri, color = color, style = thin)
+            drawLine(color, Offset(w * 0.69f, h * 0.55f), Offset(w * 0.69f, h * 0.83f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.55f, h * 0.69f), Offset(w * 0.83f, h * 0.69f), thin.width, StrokeCap.Round)
+        }
         "canvas" -> {
             val m = w * 0.16f
             val len = w * 0.22f
