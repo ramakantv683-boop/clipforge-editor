@@ -59,7 +59,8 @@ val toolList = listOf(
     "voice_effect" to "Voice Effect",
     "duplicate" to "Duplicate",
     "rotate" to "Rotate",
-    "elements" to "Elements"
+    "elements" to "Elements",
+    "add_element" to "Add Element"
 )
 
 val canvasOptions = listOf("16:9", "9:16", "1:1", "4:5", "4:3")
@@ -274,6 +275,17 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
             drawPath(tri, color = color, style = thin)
             drawLine(color, Offset(w * 0.69f, h * 0.55f), Offset(w * 0.69f, h * 0.83f), thin.width, StrokeCap.Round)
             drawLine(color, Offset(w * 0.55f, h * 0.69f), Offset(w * 0.83f, h * 0.69f), thin.width, StrokeCap.Round)
+        }
+        "add_element" -> {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.18f, h * 0.18f),
+                size = Size(w * 0.64f, h * 0.64f),
+                cornerRadius = CornerRadius(w * 0.14f, w * 0.14f),
+                style = thin
+            )
+            drawLine(color, Offset(w * 0.5f, h * 0.33f), Offset(w * 0.5f, h * 0.67f), stroke.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.33f, h * 0.5f), Offset(w * 0.67f, h * 0.5f), stroke.width, StrokeCap.Round)
         }
         "canvas" -> {
             val m = w * 0.16f
