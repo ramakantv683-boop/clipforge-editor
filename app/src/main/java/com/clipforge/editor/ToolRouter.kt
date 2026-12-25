@@ -1,6 +1,7 @@
 package com.clipforge.editor
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.media3.exoplayer.ExoPlayer
 
 @Composable
@@ -39,14 +40,20 @@ fun ToolRouter(
     onPickPhoto: () -> Unit
 ) {
     when (activeTool) {
-        "Text" -> ToolPanelHost(
-            activeTool, cur, sel, clipCount, currentIsVideo, dur, exo, musicPlayer,
-            hasMusic, settings, selOv, textTab, animTab, animClock, totalMs, newText,
-            onTextTab, onAnimTab, onAnimRestart, onNewText, onTypingChange,
-            onAddOverlay, onUpdateOverlay, onDeleteOverlay, onUpdateClip, onMoveClip,
-            onApplyFilterAll, onSettings, onRemoveClip, onCloseTool, onPickMusic,
-            onPickPhoto
-        )
+        "Text" -> CompositionLocalProvider(
+            LocalTextAnim provides TextAnimCtx(
+                animTab, animClock, onTextTab, onAnimTab, onAnimRestart
+            )
+        ) {
+            ToolPanelHost(
+                activeTool, cur, sel, clipCount, currentIsVideo, dur, exo, musicPlayer,
+                hasMusic, settings, selOv, textTab, animTab, animClock, totalMs, newText,
+                onTextTab, onAnimTab, onAnimRestart, onNewText, onTypingChange,
+                onAddOverlay, onUpdateOverlay, onDeleteOverlay, onUpdateClip, onMoveClip,
+                onApplyFilterAll, onSettings, onRemoveClip, onCloseTool, onPickMusic,
+                onPickPhoto
+            )
+        }
         "Music" -> MusicPanel(hasMusic, settings, musicPlayer, onPickMusic, onSettings)
         "Sticker" -> StickerPanel(settings, selOv, onAddOverlay, onUpdateOverlay, onDeleteOverlay)
         "Overlay" -> OverlayPanel(settings, selOv, onPickPhoto, onUpdateOverlay, onDeleteOverlay)
