@@ -403,8 +403,10 @@ fun ToolRouter(
                 onPickPhoto
             )
         }
-         "Opacity" -> LookOpacityPanel(cur, onUpdateClip, onCloseTool)
-        "Mask" -> LookMaskPanel(cur, onUpdateClip, onCloseTool)
+      "Opacity" -> LookTargetPanel(cur, selOv, settings, onUpdateClip, onUpdateOverlay) { t, u ->
+      LookOpacityPanel(t, u, onCloseTool)  }
+        "Mask" -> LookTargetPanel(cur, selOv, settings, onUpdateClip, onUpdateOverlay) { t, u ->
+            LookMaskPanel(t, u, onCloseTool)  }
         "Replace" -> ReplacePanel(cur, sel, onUpdateClip)
         "Background" -> BackgroundPanel(settings, onSettings, onCloseTool)
         "Volume" -> VolumePanel(cur, sel, currentIsVideo, exo, onUpdateClip)
