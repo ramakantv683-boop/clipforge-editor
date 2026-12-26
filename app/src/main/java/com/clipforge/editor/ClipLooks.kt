@@ -25,6 +25,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -48,17 +50,23 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.sin
 
 var liveOpacity by mutableStateOf<Float?>(null)
+var maskEditing by mutableStateOf(false)
 private var liveMask by mutableStateOf<String?>(null)
-private var maskEditing by mutableStateOf(false)
 private var maskCommit: ((String) -> Unit)? = null
+private var guideMask by mutableStateOf("")
+private var guideTarget: LayoutCoordinates? = null
+private var guideContent = IntSize.Zero
+private var guideTick by mutableStateOf(0)
 
 val maskNames = listOf(
     "", "top", "bottom", "band", "left", "right", "frame", "circle",
@@ -66,6 +74,8 @@ val maskNames = listOf(
 )
 
 private val lineMasks = listOf("top", "bottom", "band", "left", "right")
+private val freeMasks = listOf("frame", "round", "capsule")
+private val cornerMasks = listOf("frame", "round")
 
 data class MaskSpec(
     val name: String,
@@ -77,24 +87,30 @@ data class MaskSpec(
     val feather: Float = 0f,
     val border: Float = 0f,
     val color: Int = -1,
-    val invert: Boolean = false
+    val invert: Boolean = false,
+    val round: Float = 0f
 ) {
     fun pack(): String =
         if (name.isEmpty()) ""
-        else listOf(name, cx, cy, w, h, rot, feather, border, color, if (invert) 1 else 0)
+        else listOf(name, cx, cy, w, h, rot, feather, border, color, if (invert) 1 else 0, round)
             .joinToString(";")
 }
 
 fun parseMask(s: String): MaskSpec {
     val p = s.split(";")
     val name = p[0]
-    val d = MaskSpec(name, h = if (name == "band") 0.45f else 0.8f)
+    val d = MaskSpec(
+        name,
+        h = if (name == "band") 0.45f else 0.8f,
+        round = if (name == "round") 0.3f else 0f
+    )
     fun f(i: Int, def: Float) = p.getOrNull(i)?.toFloatOrNull() ?: def
     return MaskSpec(
         name, f(1, d.cx), f(2, d.cy), f(3, d.w), f(4, d.h), f(5, d.rot),
         f(6, d.feather), f(7, d.border),
         p.getOrNull(8)?.toIntOrNull() ?: -1,
-        p.getOrNull(9) == "1"
+        p.getOrNull(9) == "1",
+        f(10, d.round)
     )
 }
 
@@ -181,13 +197,18 @@ private fun maskPath(m: MaskSpec, fit: Rect): android.graphics.Path {
     val big = maxOf(fit.width, fit.height) * 4f
     val hw = m.w * fit.width / 2f
     val hh = m.h * fit.height / 2f
+    val box = Rect(c.x - hw, c.y - hh, c.x + hw, c.y + hh)
     val path = when (m.name) {
         "top" -> Path().apply { addRect(Rect(c.x - big, c.y - big, c.x + big, c.y)) }
         "bottom" -> Path().apply { addRect(Rect(c.x - big, c.y, c.x + big, c.y + big)) }
         "left" -> Path().apply { addRect(Rect(c.x - big, c.y - big, c.x, c.y + big)) }
         "right" -> Path().apply { addRect(Rect(c.x, c.y - big, c.x + big, c.y + big)) }
         "band" -> Path().apply { addRect(Rect(c.x - big, c.y - hh, c.x + big, c.y + hh)) }
-        else -> lookPath(m.name, Rect(c.x - hw, c.y - hh, c.x + hw, c.y + hh))
+        "frame", "round" -> Path().apply {
+            val rad = m.round * minOf(hw, hh)
+            addRoundRect(RoundRect(box, CornerRadius(rad, rad)))
+        }
+        else -> lookPath(m.name, box)
     }
     val out = android.graphics.Path(path.asAndroidPath())
     val matrix = android.graphics.Matrix()
@@ -196,121 +217,27 @@ private fun maskPath(m: MaskSpec, fit: Rect): android.graphics.Path {
     return out
 }
 
-private fun handles(m: MaskSpec, fit: Rect, gap: Float): List<Offset> {
-    val c = maskCenter(m, fit)
-    val hw = if (m.name in lineMasks) 0f else m.w * fit.width / 2f
-    val hh = when (m.name) {
-        "band" -> m.h * fit.height / 2f
-        in lineMasks -> 0f
-        else -> m.h * fit.height / 2f
-    }
-    // 0 = width, 1 = height, 2 = shadow
-    return listOf(
-        c + turn(hw + gap, 0f, m.rot),
-        c + turn(0f, -hh - gap, m.rot),
-        c + turn(0f, hh + gap + m.feather * gap * 3f, m.rot)
-    )
-}
-
 @Composable
 fun Modifier.clipLook(clip: Clip?, content: IntSize): Modifier {
-    val latest = rememberUpdatedState(clip?.mask ?: "")
     if (clip == null) return this
     val mine = lookTarget == clip.id
+    SideEffect { if (mine) guideMask = clip.mask }
     val op = (if (mine) liveOpacity else null) ?: clip.opacity
     val spec = parseMask((if (mine) liveMask else null) ?: clip.mask)
-    val editing = mine && maskEditing && spec.name.isNotEmpty()
-    if (op >= 1f && spec.name.isEmpty()) return this
+    if (!mine && op >= 1f && spec.name.isEmpty()) return this
 
-    val gesture = if (editing) {
-        Modifier.pointerInput(clip.id, content) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                down.consume()
-                val fit = fitRect(Size(size.width.toFloat(), size.height.toFloat()), content)
-                var m = parseMask(latest.value)
-                val gap = 28.dp.toPx()
-                val hs = handles(m, fit, gap)
-                var mode = -1
-                for (i in 0 until 3) {
-                    val usable = i == 2 || m.name !in lineMasks || (i == 1 && m.name == "band")
-                    if (usable && (down.position - hs[i]).getDistance() < 24.dp.toPx()) mode = i
-                }
-                var changed = false
-                do {
-                    val event = awaitPointerEvent()
-                    val pan = event.calculatePan()
-                    if (event.changes.count { it.pressed } >= 2) {
-                        val z = event.calculateZoom()
-                        m = m.copy(
-                            w = (m.w * z).coerceIn(0.05f, 3f),
-                            h = (m.h * z).coerceIn(0.05f, 3f),
-                            rot = m.rot + event.calculateRotation()
-                        )
-                        mode = -1
-                    }
-                    val local = turn(pan.x, pan.y, -m.rot)
-                    m = when (mode) {
-                        0 -> m.copy(w = (m.w + 2f * local.x / fit.width).coerceIn(0.05f, 3f))
-                        1 -> m.copy(h = (m.h - 2f * local.y / fit.height).coerceIn(0.05f, 3f))
-                        2 -> m.copy(feather = (m.feather + local.y / (gap * 5f)).coerceIn(0f, 1f))
-                        else -> m.copy(
-                            cx = (m.cx + pan.x / fit.width).coerceIn(-1f, 1f),
-                            cy = (m.cy + pan.y / fit.height).coerceIn(-1f, 1f)
-                        )
-                    }
-                    if (event.changes.any { it.positionChanged() }) {
-                        changed = true
-                        liveMask = m.pack()
-                    }
-                    event.changes.forEach { it.consume() }
-                } while (event.changes.any { it.pressed })
-                if (changed) maskCommit?.invoke(m.pack())
-                liveMask = null
-            }
+    val track = if (mine) {
+        Modifier.onGloballyPositioned {
+            guideTarget = it
+            guideContent = content
+            guideTick++
         }
     } else {
         Modifier
     }
 
     return this
-        .then(gesture)
-        .drawWithContent {
-            drawContent()
-            if (editing) {
-                val fit = fitRect(size, content)
-                val green = Color(0xFF1DE9B6)
-                val c = maskCenter(spec, fit)
-                if (spec.name in lineMasks) {
-                    val vertical = spec.name == "left" || spec.name == "right"
-                    val long = maxOf(size.width, size.height) * 2f
-                    val offs = if (spec.name == "band") {
-                        listOf(-spec.h * fit.height / 2f, spec.h * fit.height / 2f)
-                    } else {
-                        listOf(0f)
-                    }
-                    for (d in offs) {
-                        val a = if (vertical) turn(d, -long, spec.rot) else turn(-long, d, spec.rot)
-                        val b = if (vertical) turn(d, long, spec.rot) else turn(long, d, spec.rot)
-                        drawLine(green, c + a, c + b, 2.dp.toPx())
-                    }
-                } else {
-                    val outline = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                    outline.style = android.graphics.Paint.Style.STROKE
-                    outline.strokeWidth = 2.dp.toPx()
-                    outline.color = green.toArgb()
-                    drawContext.canvas.nativeCanvas.drawPath(maskPath(spec, fit), outline)
-                }
-                drawCircle(green, 7.dp.toPx(), c, style = Stroke(2.dp.toPx()))
-                val hs = handles(spec, fit, 28.dp.toPx())
-                for (i in 0 until 3) {
-                    val usable = i == 2 || spec.name !in lineMasks || (i == 1 && spec.name == "band")
-                    if (!usable) continue
-                    drawCircle(Color.White, 12.dp.toPx(), hs[i])
-                    drawCircle(Color(0xFF222222), if (i == 2) 5.dp.toPx() else 3.dp.toPx(), hs[i])
-                }
-            }
-        }
+        .then(track)
         .graphicsLayer {
             alpha = op.coerceIn(0f, 1f)
             compositingStrategy = CompositingStrategy.Offscreen
@@ -331,7 +258,7 @@ fun Modifier.clipLook(clip: Clip?, content: IntSize): Modifier {
                 canvas.saveLayer(0f, 0f, size.width, size.height, layer)
                 val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
                 fill.color = android.graphics.Color.WHITE
-                val blur = spec.feather * 0.15f * minOf(fit.width, fit.height)
+                val blur = spec.feather * 0.25f * minOf(fit.width, fit.height)
                 if (blur > 0.5f) {
                     fill.maskFilter = android.graphics.BlurMaskFilter(
                         blur, android.graphics.BlurMaskFilter.Blur.NORMAL
@@ -348,6 +275,210 @@ fun Modifier.clipLook(clip: Clip?, content: IntSize): Modifier {
                 }
             }
         }
+}
+
+private class Geo(val own: LayoutCoordinates, val target: LayoutCoordinates) {
+    val origin = own.localPositionOf(target, Offset.Zero)
+    val ex = (own.localPositionOf(target, Offset(100f, 0f)) - origin) / 100f
+    val ey = (own.localPositionOf(target, Offset(0f, 100f)) - origin) / 100f
+    val fit = fitRect(Size(target.size.width.toFloat(), target.size.height.toFloat()), guideContent)
+
+    fun map(p: Offset) = origin + ex * p.x + ey * p.y
+
+    fun unmapDelta(d: Offset): Offset {
+        val det = ex.x * ey.y - ey.x * ex.y
+        if (det == 0f) return Offset.Zero
+        return Offset((d.x * ey.y - ey.x * d.y) / det, (ex.x * d.y - d.x * ex.y) / det)
+    }
+}
+
+private fun geoOf(own: LayoutCoordinates?): Geo? {
+    val t = guideTarget ?: return null
+    if (own == null || !own.isAttached || !t.isAttached) return null
+    return Geo(own, t)
+}
+
+private class Grip(val kind: Int, val pos: Offset, val dir: Offset)
+
+// kind: 0 = width, 1 = height, 2 = blur, 3 = corner
+private fun grips(m: MaskSpec, g: Geo, area: Size, gap: Float): List<Grip> {
+    val c = maskCenter(m, g.fit)
+    val line = m.name in lineMasks
+    var hw = if (line) 0f else m.w * g.fit.width / 2f
+    var hh = if (m.name == "band" || !line) m.h * g.fit.height / 2f else 0f
+    if (!line && m.name !in freeMasks) {
+        hw = minOf(hw, hh)
+        hh = hw
+    }
+
+    fun grip(kind: Int, x: Float, y: Float, dx: Float, dy: Float, extra: Float): Grip {
+        val edge = g.map(c + turn(x, y, m.rot))
+        val out = g.map(c + turn(x + dx, y + dy, m.rot)) - edge
+        val dir = out / maxOf(0.001f, out.getDistance())
+        val raw = edge + dir * (gap + extra)
+        val pad = gap / 2f
+        val pos = Offset(
+            raw.x.coerceIn(pad, maxOf(pad, area.width - pad)),
+            raw.y.coerceIn(pad, maxOf(pad, area.height - pad))
+        )
+        return Grip(kind, pos, dir)
+    }
+
+    val list = ArrayList<Grip>()
+    val side = m.name == "left" || m.name == "right"
+    if (side) {
+        list.add(grip(2, 0f, 0f, 1f, 0f, m.feather * gap))
+    } else {
+        list.add(grip(2, 0f, hh, 0f, 1f, m.feather * gap))
+    }
+    if (!line) {
+        list.add(grip(0, hw, 0f, 1f, 0f, 0f))
+        list.add(grip(1, 0f, -hh, 0f, -1f, 0f))
+    }
+    if (m.name in cornerMasks) list.add(grip(3, -hw, hh, -1f, 1f, 0f))
+    return list
+}
+
+@Composable
+fun MaskGuideOverlay(modifier: Modifier) {
+    if (!maskEditing) return
+    val spec = parseMask(liveMask ?: guideMask)
+    if (spec.name.isEmpty()) return
+    val own = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    var placed by remember { mutableStateOf(0) }
+
+    Canvas(
+        modifier
+            .zIndex(1f)
+            .clipToBounds()
+            .onGloballyPositioned {
+                own[0] = it
+                placed++
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    val g = geoOf(own[0]) ?: return@awaitEachGesture
+                    var m = parseMask(guideMask)
+                    val area = Size(size.width.toFloat(), size.height.toFloat())
+                    val grip = grips(m, g, area, 30.dp.toPx())
+                        .filter { (down.position - it.pos).getDistance() < 28.dp.toPx() }
+                        .minByOrNull { (down.position - it.pos).getDistance() }
+                    var changed = false
+                    var two = false
+                    do {
+                        val event = awaitPointerEvent()
+                        val pan = event.calculatePan()
+                        if (event.changes.count { it.pressed } >= 2) {
+                            two = true
+                            val z = event.calculateZoom()
+                            m = m.copy(
+                                w = (m.w * z).coerceIn(0.05f, 3f),
+                                h = (m.h * z).coerceIn(0.05f, 3f),
+                                rot = m.rot + event.calculateRotation()
+                            )
+                        }
+                        val local = turn(g.unmapDelta(pan).x, g.unmapDelta(pan).y, -m.rot)
+                        val along = if (grip == null) 0f
+                        else pan.x * grip.dir.x + pan.y * grip.dir.y
+                        val free = m.name in freeMasks
+                        m = when (if (two) -1 else grip?.kind ?: -1) {
+                            0 -> {
+                                val w = (m.w + 2f * local.x / g.fit.width).coerceIn(0.05f, 3f)
+                                m.copy(w = w, h = if (free) m.h else (m.h * w / m.w).coerceIn(0.05f, 3f))
+                            }
+                            1 -> {
+                                val h = (m.h - 2f * local.y / g.fit.height).coerceIn(0.05f, 3f)
+                                m.copy(h = h, w = if (free) m.w else (m.w * h / m.h).coerceIn(0.05f, 3f))
+                            }
+                            2 -> m.copy(feather = (m.feather + along / 150.dp.toPx()).coerceIn(0f, 1f))
+                            3 -> m.copy(round = (m.round - along / 100.dp.toPx()).coerceIn(0f, 1f))
+                            else -> {
+                                val d = g.unmapDelta(pan)
+                                m.copy(
+                                    cx = (m.cx + d.x / g.fit.width).coerceIn(-1f, 1f),
+                                    cy = (m.cy + d.y / g.fit.height).coerceIn(-1f, 1f)
+                                )
+                            }
+                        }
+                        if (event.changes.any { it.positionChanged() }) {
+                            changed = true
+                            liveMask = m.pack()
+                        }
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                    if (changed) {
+                        guideMask = m.pack()
+                        maskCommit?.invoke(m.pack())
+                    }
+                    liveMask = null
+                }
+            }
+    ) {
+        if (placed + guideTick < 0) return@Canvas
+        val g = geoOf(own[0]) ?: return@Canvas
+        val green = Color(0xFF1DE9B6)
+        val c = maskCenter(spec, g.fit)
+        val long = maxOf(g.fit.width, g.fit.height) * 6f
+        if (spec.name in lineMasks) {
+            val vertical = spec.name == "left" || spec.name == "right"
+            val offs = if (spec.name == "band") {
+                listOf(-spec.h * g.fit.height / 2f, spec.h * g.fit.height / 2f)
+            } else {
+                listOf(0f)
+            }
+            for (d in offs) {
+                val a = if (vertical) turn(d, -long, spec.rot) else turn(-long, d, spec.rot)
+                val b = if (vertical) turn(d, long, spec.rot) else turn(long, d, spec.rot)
+                drawLine(green, g.map(c + a), g.map(c + b), 2.dp.toPx())
+            }
+        } else {
+            val outline = android.graphics.Path(maskPath(spec, g.fit))
+            val matrix = android.graphics.Matrix()
+            matrix.setValues(
+                floatArrayOf(
+                    g.ex.x, g.ey.x, g.origin.x,
+                    g.ex.y, g.ey.y, g.origin.y,
+                    0f, 0f, 1f
+                )
+            )
+            outline.transform(matrix)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = 2.dp.toPx()
+            paint.color = green.toArgb()
+            drawContext.canvas.nativeCanvas.drawPath(outline, paint)
+        }
+        drawCircle(green, 8.dp.toPx(), g.map(c), style = Stroke(2.5.dp.toPx()))
+
+        val dark = Color(0xFF222222)
+        val thick = 2.5.dp.toPx()
+        for (grip in grips(spec, g, size, 30.dp.toPx())) {
+            val p = grip.pos
+            drawCircle(Color.White, 14.dp.toPx(), p)
+            when (grip.kind) {
+                0, 1 -> {
+                    val tip = p + grip.dir * 4.dp.toPx()
+                    val perp = Offset(-grip.dir.y, grip.dir.x) * 5.dp.toPx()
+                    val back = p - grip.dir * 2.dp.toPx()
+                    drawLine(dark, back + perp, tip, thick)
+                    drawLine(dark, back - perp, tip, thick)
+                }
+                2 -> drawRoundRect(
+                    dark,
+                    topLeft = p - Offset(6.dp.toPx(), 6.dp.toPx()),
+                    size = Size(12.dp.toPx(), 12.dp.toPx()),
+                    cornerRadius = CornerRadius(3.dp.toPx())
+                )
+                else -> {
+                    val corner = p + Offset(-4.dp.toPx(), 4.dp.toPx())
+                    drawLine(dark, p + Offset(-4.dp.toPx(), -5.dp.toPx()), corner, thick)
+                    drawLine(dark, corner, p + Offset(5.dp.toPx(), 4.dp.toPx()), thick)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -383,6 +514,7 @@ fun LookMaskPanel(
 
     fun save(m: MaskSpec) {
         val c = latestCur.value ?: return
+        guideMask = m.pack()
         latestUpdate.value(c.id) { it.copy(mask = m.pack()) }
     }
 
