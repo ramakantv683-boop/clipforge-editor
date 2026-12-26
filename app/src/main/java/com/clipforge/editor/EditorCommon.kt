@@ -58,6 +58,7 @@ val toolList = listOf(
     "replace" to "Replace",
     "voice_effect" to "Voice Effect",
     "duplicate" to "Duplicate",
+    "copy" to "Copy",
     "rotate" to "Rotate",
     "elements" to "Elements",
     "add_element" to "Add Element"
@@ -504,66 +505,4 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
                 quadraticTo(w * 0.26f, h * 0.50f, w * 0.44f, h * 0.50f)
                 quadraticTo(w * 0.62f, h * 0.50f, w * 0.62f, h * 0.72f)
             }
-            drawPath(arc, color = color, style = thin)
-            drawLine(color, Offset(w * 0.66f, h * 0.56f), Offset(w * 0.66f, h * 0.72f), thin.width, StrokeCap.Round)
-            drawLine(color, Offset(w * 0.75f, h * 0.48f), Offset(w * 0.75f, h * 0.76f), thin.width, StrokeCap.Round)
-            drawLine(color, Offset(w * 0.84f, h * 0.58f), Offset(w * 0.84f, h * 0.70f), thin.width, StrokeCap.Round)
-        }
-        "duplicate" -> {
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(w * 0.24f, h * 0.26f),
-                size = Size(w * 0.24f, h * 0.48f),
-                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
-                style = stroke
-            )
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(w * 0.54f, h * 0.26f),
-                size = Size(w * 0.24f, h * 0.48f),
-                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
-                style = stroke
-            )
-        }
-        "rotate" -> {
-            drawArc(
-                color = color,
-                startAngle = 30f,
-                sweepAngle = 290f,
-                useCenter = false,
-                topLeft = Offset(w * 0.22f, h * 0.22f),
-                size = Size(w * 0.56f, h * 0.56f),
-                style = stroke
-            )
-            drawLine(color, Offset(w * 0.72f, h * 0.24f), Offset(w * 0.78f, h * 0.36f), stroke.width, StrokeCap.Round)
-            drawLine(color, Offset(w * 0.64f, h * 0.38f), Offset(w * 0.78f, h * 0.36f), stroke.width, StrokeCap.Round)
-        }
-    }
-}
-
-@Composable
-fun ToolItem(emoji: String, name: String, active: Boolean, onClick: () -> Unit) {
-    val tint = if (active) Theme.accent else Color.White
-    Column(
-        Modifier
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            Modifier.size(34.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Canvas(Modifier.fillMaxSize()) {
-                drawInShotIcon(emoji, tint)
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            name,
-            color = if (active) Theme.accent else Color(0xFFD6D6D6),
-            fontSize = 11.sp,
-            fontStyle = FontStyle.Italic
-        )
-    }
-}
+            drawPath(arc, color =
