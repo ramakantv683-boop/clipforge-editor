@@ -186,6 +186,11 @@ fun buildAllOverlays(
             val o2 = BitmapFactory.Options()
             o2.inSampleSize = sample
             val raw = BitmapFactory.decodeFile(f.absolutePath, o2) ?: continue
+            if (hasImageAnim(ov)) {
+                val life = animLifeMs(ov, if (totalMs > 0L) totalMs else 60000L)
+                out.add(ImageAnimOverlay(raw, ov, width, height, life))
+                continue
+            }
             val ratio = raw.height.toFloat() / raw.width.toFloat()
             val bmpH = Math.max(8, (bmpW * ratio).toInt())
             val scaled = Bitmap.createScaledBitmap(raw, bmpW, bmpH, true)
