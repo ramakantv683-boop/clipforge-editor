@@ -411,6 +411,7 @@ fun ToolRouter(
         "Background" -> BackgroundPanel(settings, onSettings, onCloseTool)
         "Volume" -> VolumePanel(cur, sel, currentIsVideo, exo, onUpdateClip)
         "Speed" -> SpeedPanel(cur, sel, currentIsVideo, onUpdateClip)
+        "Animation" -> ImageAnimPanel(settings, selOv, onUpdateOverlay, onCloseTool)
         "Elements" -> ElementsPanel(onTypingChange, onAddElement, onCloseTool)
         "Music" -> MusicPanel(hasMusic, settings, musicPlayer, onPickMusic, onSettings)
         "Sticker" -> StickerPanel(settings, selOv, onAddOverlay, onUpdateOverlay, onDeleteOverlay)
