@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -93,6 +94,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val hasMusic = musicFile != null && musicFile.exists()
     val animPreviewOn = activeTool == "Text" && textTab == "anim" && selOv != null
     val animTabOpen = activeTool == "Text" && textTab == "anim"
+    val latestTool = rememberUpdatedState(activeTool)
 
     LaunchedEffect(activeTool) {
         if (activeTool != "Text") textTyping = false
@@ -519,7 +521,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             name == "Mask" || name == "Replace"
         ) {
             activeTool = if (activeTool == name) null else name
-            selOv = null
+            if (name != "Opacity" && name != "Mask") selOv = null
         } else if (name == "Add Element") {
             myElementPicker.launch("image/png")
         } else if (name == "Rotate") {
@@ -595,7 +597,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             .background(Theme.bg)
             .pointerInput(Unit) {
                 detectTapGestures(onTap = {
-                    if (!textTyping) {
+                    val t = latestTool.value
+                    if (!textTyping && t != "Mask" && t != "Opacity") {
                         selOv = null
                         clipPicked = false
                     }
