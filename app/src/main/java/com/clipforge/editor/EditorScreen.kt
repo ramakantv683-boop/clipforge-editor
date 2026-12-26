@@ -8,9 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +26,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -654,7 +651,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (activeTool != "Text" && activeTool != "Elements" && !textTyping) {
+        if (activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && !textTyping) {
             ToolStrip(activeTool) { name -> onTool(name) }
         }
 
@@ -670,18 +667,23 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
 
         if (activeTool == "Overlay" && !textTyping) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(Theme.surface2)
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-            ) {
-                GradientButton("Add video (PIP) from phone") { videoPicker.launch("video/*") }
-            }
+            PipBar(
+                settings = settings,
+                selOv = selOv,
+                onAddVideo = { videoPicker.launch("video/*") },
+                onAddPhoto = { overlayPicker.launch("image/*") },
+                onDelete = { id -> deleteOverlay(id) },
+                updateOverlay = { id, ch -> updateOverlay(id, ch) },
+                onTool = { name -> onTool(name) },
+                onClose = {
+                    activeTool = null
+                    selOv = null
+                }
+            )
         }
 
         ToolRouter(
-            activeTool = activeTool,
+            activeTool = if (activeTool == "Overlay") null else activeTool,
             cur = cur,
             sel = sel,
             clipCount = clips.size,
