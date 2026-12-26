@@ -461,6 +461,18 @@ fun PreviewArea(
                                                     .then(flipMod)
                                                     .clipLook(lookClip(ov), IntSize.Zero)
                                             )
+                                        } else if (hasImageAnim(ov) || (selOv == ov.id && imgAnimPanelOpen)) {
+                                            AnimatedImage(
+                                                File(overlayDir, ov.image),
+                                                ov,
+                                                Modifier
+                                                    .width(wDp)
+                                                    .then(flipMod)
+                                                    .clipLook(lookClip(ov).copy(opacity = 1f), IntSize.Zero),
+                                                playing,
+                                                playMs,
+                                                selOv == ov.id
+                                            )
                                         } else {
                                             MediaThumb(
                                                 File(overlayDir, ov.image),
