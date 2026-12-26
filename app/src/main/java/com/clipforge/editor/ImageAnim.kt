@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -26,6 +27,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -64,6 +67,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // Animations for image / PNG / element overlays.
@@ -98,7 +102,9 @@ class ImgAnim(
     val reveal: ((Path, Float) -> Unit)? = null,
     val cols: Int = 0,
     val rows: Int = 0,
-    val piece: ((Float, Int, Int, Int) -> AnimState)? = null
+    val piece: ((Float, Int, Int, Int) -> AnimState)? = null,
+    val fx: HawaFx? = null,
+    val no: Int = 0
 )
 
 private fun cl(v: Float) = if (v < 0f) 0f else if (v > 1f) 1f else v
@@ -456,6 +462,7 @@ val imageAnims: List<ImgAnim> by lazy {
         }
     }
     list.addAll(revealList())
+    for (d in hawaDefs) list.add(ImgAnim("img:h:${d.name}", d.name, d.cat, fx = d.fx, no = d.no))
     list
 }
 
@@ -464,8 +471,13 @@ private val imageAnimById: Map<String, ImgAnim> by lazy { imageAnims.associateBy
 fun hasImageAnim(ov: Overlay): Boolean =
     ov.animIn.startsWith("img:") || ov.animOut.startsWith("img:") || ov.animLoop.startsWith("img:")
 
-private fun inMsOf(speed: Int) = 1200f / (1f + speed * 0.25f)
-private fun loopMsOf(speed: Int) = 2600f / (1f + speed * 0.25f)
+// animSpeed: 0..10 = old levels, 100..200 = position of the speed line (0.02x .. 2x)
+private fun rateOf(speed: Int): Float =
+    if (speed >= 100) 0.02f * 100f.pow((speed - 100) / 100f) else 1f + speed * 0.25f
+private fun linePosOf(speed: Int): Float =
+    (kotlin.math.ln(rateOf(speed) / 0.02f) / kotlin.math.ln(100f) * 100f).coerceIn(0f, 100f)
+private fun inMsOf(anim: ImgAnim?, speed: Int) = (if (anim?.fx != null) 2100f else 1200f) / rateOf(speed)
+private fun loopMsOf(anim: ImgAnim?, speed: Int) = (if (anim?.fx != null) 3000f else 2600f) / rateOf(speed)
 
 // Draws the image (w x h, centred on 0,0). p = entry progress, q = exit progress (1 = fully visible).
 private fun drawState(
@@ -480,7 +492,8 @@ private fun drawState(
     loop: ImgAnim?,
     phase: Float,
     alpha: Float,
-    paint: Paint
+    paint: Paint,
+    cells: Int = 16
 ) {
     val states = ArrayList<AnimState>()
     val enterMove = enter?.move
@@ -488,7 +501,7 @@ private fun drawState(
     val exitMove = exit?.move
     if (exitMove != null && q < 1f) states.add(exitMove(q))
     val loopMove = loop?.move
-    if (loopMove != null) states.add(loopMove(phase))
+    if (loopMove != null) states.add(loopMove(phase % 1f))
 
     val t = AnimState()
     for (v in states) {
@@ -505,7 +518,23 @@ private fun drawState(
             t.py = v.py
         }
     }
-    val total = cl(t.a) * alpha
+    // new hawa entry / exit: bend the picture and fade it in / out
+    val bends = ArrayList<Pair<Warp, Float>>()
+    var fade = 1f
+    val enterWarp = enter?.fx?.warp
+    if (enterWarp != null && p < 1f) {
+        val k = hawaSoft(p)
+        bends.add(Pair(enterWarp, 1f - k))
+        fade *= cl(k * 2.5f)
+    }
+    val exitWarp = exit?.fx?.warp
+    if (exitWarp != null && q < 1f) {
+        val e = hawaSoft(1f - q)
+        bends.add(Pair(exitWarp, e))
+        fade *= cl((1f - e) * 2.5f)
+    }
+
+    val total = cl(t.a) * alpha * fade
     if (total <= 0.003f) return
 
     val size = max(w, h)
@@ -554,6 +583,8 @@ private fun drawState(
         c.scale(1f / w, 1f / h)
         c.drawBitmap(img, null, dst, paint)
         c.restore()
+    } else if (loop?.fx != null || bends.isNotEmpty()) {
+        drawHawa(c, img, w, h, loop?.fx, phase * TAU, bends, total, cells, paint)
     } else {
         c.drawBitmap(img, null, dst, paint)
     }
@@ -572,12 +603,16 @@ fun drawImageAnim(
     alpha: Float,
     paint: Paint
 ) {
-    val edge = max(1f, min(inMsOf(ov.animSpeed), lifeMs / 2f))
+    val enter = imageAnimById[ov.animIn]
+    val exit = imageAnimById[ov.animOut]
+    val loop = imageAnimById[ov.animLoop]
+    val inEdge = max(1f, min(inMsOf(enter, ov.animSpeed), lifeMs / 2f))
+    val outEdge = max(1f, min(inMsOf(exit, ov.animSpeed), lifeMs / 2f))
     drawState(
         c, img, w, h,
-        imageAnimById[ov.animIn], cl(tMs / edge),
-        imageAnimById[ov.animOut], cl((lifeMs - tMs) / edge),
-        imageAnimById[ov.animLoop], (tMs / loopMsOf(ov.animSpeed)) % 1f,
+        enter, cl(tMs / inEdge),
+        exit, cl((lifeMs - tMs) / outEdge),
+        loop, tMs / loopMsOf(loop, ov.animSpeed),
         alpha, paint
     )
 }
@@ -627,8 +662,18 @@ fun AnimatedImage(file: File, ov: Overlay, modifier: Modifier, playing: Boolean,
                 t = (playMs - ov.startMs).coerceIn(0L, life)
                 drawImageAnim(c, bmp, w, h, ov, t, life, ov.opacity, paint)
             } else if (previewing && hasImageAnim(ov)) {
-                life = (inMsOf(ov.animSpeed) * 2f + 1400f).toLong()
-                t = min(clock % (life + 500L), life)
+                if (ov.animIn.isEmpty() && ov.animOut.isEmpty()) {
+                    // loop only: run without restarting, so slow motion stays smooth
+                    life = 100_000_000L
+                    t = clock
+                } else {
+                    val edge = max(
+                        inMsOf(imageAnimById[ov.animIn], ov.animSpeed),
+                        inMsOf(imageAnimById[ov.animOut], ov.animSpeed)
+                    )
+                    life = (edge * 2f + 1400f).toLong()
+                    t = min(clock % (life + 500L), life)
+                }
                 drawImageAnim(c, bmp, w, h, ov, t, life, ov.opacity, paint)
             } else {
                 drawState(c, bmp, w, h, null, 1f, null, 1f, null, 0f, ov.opacity, paint)
@@ -678,7 +723,7 @@ class ImageAnimOverlay(
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings = shown
 }
 
-private val animTabs = listOf("All", "Entry", "Exit", "Loop", "Reveal")
+private val animTabs = listOf("All", "Hawa", "Entry", "Exit", "3D", "Echo", "Rang", "Loop", "Reveal")
 
 private val sampleImage: Bitmap by lazy {
     val b = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888)
@@ -706,21 +751,27 @@ private fun AnimCell(anim: ImgAnim, img: Bitmap, clock: () -> Long, selected: Bo
                 .background(Color(0xFF262626))
                 .border(2.dp, if (selected) Theme.accent else Color.Transparent, RoundedCornerShape(8.dp))
         ) {
-            val t = (clock() % 2600L) / 2600f
+            // every hawa card has its own picture
+            val pic = if (anim.fx != null) hawaPicture(anim.no) else img
+            val fx = anim.fx != null
+            val now = clock()
+            val t = if (fx) (now % 3000L) / 3000f else (now % 2600L) / 2600f
+            val isIn = anim.cat == "Entry" || anim.cat == "Reveal"
+            val isOut = anim.cat == "Exit"
             val box = size.width * 0.62f
-            val big = max(img.width, img.height).toFloat()
-            val w = box * img.width / big
-            val h = box * img.height / big
+            val big = max(pic.width, pic.height).toFloat()
+            val w = box * pic.width / big
+            val h = box * pic.height / big
             drawIntoCanvas { canvas ->
                 val c = canvas.nativeCanvas
                 c.save()
                 c.translate(size.width / 2f, size.height / 2f)
                 drawState(
-                    c, img, w, h,
-                    if (anim.cat == "Entry" || anim.cat == "Reveal") anim else null, cl((t - 0.04f) / 0.56f),
-                    if (anim.cat == "Exit") anim else null, 1f - cl((t - 0.4f) / 0.5f),
-                    if (anim.cat == "Loop") anim else null, t,
-                    1f, paint
+                    c, pic, w, h,
+                    if (isIn) anim else null, if (fx) cl((t - 0.03f) / 0.7f) else cl((t - 0.04f) / 0.56f),
+                    if (isOut) anim else null, if (fx) 1f - cl((t - 0.2f) / 0.7f) else 1f - cl((t - 0.4f) / 0.5f),
+                    if (!isIn && !isOut) anim else null, if (fx) (now % 600_000L) / 3000f else t,
+                    1f, paint, 8
                 )
                 c.restore()
             }
@@ -769,7 +820,7 @@ fun ImageAnimPanel(
     val shown = remember(q, tab) {
         imageAnims.filter { a ->
             (tab == "All" || a.cat == tab) &&
-                q.split(" ").all { (a.name + " " + a.cat).lowercase().contains(it) }
+                q.split(" ").all { (a.name + " " + a.cat + (if (a.no > 0) " #" + a.no else "")).lowercase().contains(it) }
         }
     }
 
@@ -799,25 +850,37 @@ fun ImageAnimPanel(
                     inner()
                 }
             )
-            if (chosen != null) {
-                Text(
-                    "−", color = Color.White, fontSize = 20.sp,
-                    modifier = Modifier
-                        .clickable { onUpdateOverlay(chosen.id) { it.copy(animSpeed = max(0, it.animSpeed - 1)) } }
-                        .padding(horizontal = 10.dp)
-                )
-                Text("⚡" + chosen.animSpeed, color = Color.White, fontSize = 12.sp)
-                Text(
-                    "+", color = Color.White, fontSize = 20.sp,
-                    modifier = Modifier
-                        .clickable { onUpdateOverlay(chosen.id) { it.copy(animSpeed = min(10, it.animSpeed + 1)) } }
-                        .padding(horizontal = 10.dp)
-                )
-            }
             Text(
                 "✓", color = Color.White, fontSize = 20.sp,
                 modifier = Modifier.clickable { onClose() }.padding(start = 10.dp, end = 4.dp)
             )
+        }
+
+        if (chosen != null) {
+            var pos by remember(chosen.id, chosen.animSpeed) { mutableStateOf(linePosOf(chosen.animSpeed)) }
+            val rate = 0.02f * 100f.pow(pos / 100f)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Dheema", color = Color(0xFF8E8E93), fontSize = 11.sp)
+                Slider(
+                    value = pos,
+                    onValueChange = { pos = it },
+                    onValueChangeFinished = {
+                        onUpdateOverlay(chosen.id) { it.copy(animSpeed = 100 + pos.roundToInt()) }
+                        imgAnimRestart++
+                    },
+                    valueRange = 0f..100f,
+                    colors = SliderDefaults.colors(thumbColor = Theme.accent, activeTrackColor = Theme.accent),
+                    modifier = Modifier.weight(1f).height(32.dp).padding(horizontal = 8.dp)
+                )
+                Text("Tez", color = Color(0xFF8E8E93), fontSize = 11.sp)
+                Text(
+                    String.format(java.util.Locale.US, "%.2fx", rate),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.width(46.dp)
+                )
+            }
         }
 
         LazyRow(
@@ -846,7 +909,7 @@ fun ImageAnimPanel(
         val img = imgAnimSample ?: sampleImage
         LazyVerticalGrid(
             columns = GridCells.Fixed(6),
-            modifier = Modifier.fillMaxWidth().height((screenHeight * 0.22f).toInt().dp),
+            modifier = Modifier.fillMaxWidth().height((screenHeight * 0.19f).toInt().dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -860,7 +923,7 @@ fun ImageAnimPanel(
                         onUpdateOverlay(chosen.id) {
                             when (a.cat) {
                                 "Exit" -> it.copy(animOut = a.id)
-                                "Loop" -> it.copy(animLoop = a.id)
+                                "Loop", "Hawa", "3D", "Echo", "Rang" -> it.copy(animLoop = a.id)
                                 else -> it.copy(animIn = a.id)
                             }
                         }
