@@ -173,8 +173,8 @@ fun PreviewArea(
             .padding(12.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(Color.Black),
-        contentAlignment = Alignment.Center
-    ) {
+        contentAlignment = Alignment.Center) {
+      MaskGuideOverlay(Modifier.matchParentSize())
         if (curFile == null) {
             Text("No media yet", color = Theme.sub, textAlign = TextAlign.Center)
         } else {
@@ -226,7 +226,7 @@ fun PreviewArea(
                             if (!inWindow && !keepForEdit) continue
                             val o = live[ov.id] ?: ov
                             val isSel = selOv == ov.id
-                            val editing = isSel && !playing
+                            val editing = isSel && !playing && !maskEditing
                             val isImg = ov.image.isNotEmpty()
                             val lo = 0.005f
                             val hi = if (isImg) 6.0f else 1.5f
