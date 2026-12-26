@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -91,7 +90,6 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val hasMusic = musicFile != null && musicFile.exists()
     val animPreviewOn = activeTool == "Text" && textTab == "anim" && selOv != null
     val animTabOpen = activeTool == "Text" && textTab == "anim"
-    val latestTool = rememberUpdatedState(activeTool)
 
     LaunchedEffect(activeTool) {
         if (activeTool != "Text") textTyping = false
@@ -99,7 +97,6 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
     val items = remember(clips, durations) { tlBuild(clips, durations) }
     val tlTotal = tlTotalMs(items)
-    SideEffect { imgAnimTotalMs = tlTotal }
 
     val exo = remember { ExoPlayer.Builder(context).build() }
     val musicPlayer = remember { ExoPlayer.Builder(context).build() }
@@ -335,6 +332,51 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
+    fun duplicateSelected() {
+        val pip = settings.overlays.firstOrNull { it.id == selOv }
+        if (pip != null) {
+            val copy = duplicateLayer(pip, tlTotal)
+            commit(clips, settings.copy(overlays = settings.overlays + copy))
+            selOv = copy.id
+            toast("Duplicate ho gaya")
+        } else if (cur != null) {
+            commit(duplicateClip(clips, sel))
+            toast("Clip duplicate ho gayi")
+        } else {
+            toast("Pehle koi clip chuno")
+        }
+    }
+
+    fun copySelected() {
+        val pip = settings.overlays.firstOrNull { it.id == selOv }
+        if (pip != null) {
+            val copy = copyLayer(pip)
+            commit(clips, settings.copy(overlays = settings.overlays + copy))
+            selOv = copy.id
+            toast("Upar copy ho gaya")
+            return
+        }
+        val item = items.getOrNull(sel)
+        if (item == null || projectDir == null) {
+            toast("Pehle koi clip chuno")
+            return
+        }
+        scope.launch {
+            val ov = withContext(Dispatchers.IO) {
+                clipToLayer(projectDir, item.clip, item.startAtMs, item.lenMs)
+            }
+            if (ov == null) {
+                toast("Copy nahi ho paya")
+            } else {
+                commit(clips, settings.copy(overlays = settings.overlays + ov))
+                playMs = item.startAtMs
+                selOv = ov.id
+                activeTool = "Overlay"
+                toast("Upar ki layer me copy ho gaya")
+            }
+        }
+    }
+
     fun scrubTo(t: Long) {
         if (items.isEmpty()) return
         val tt = t.coerceIn(0L, tlTotalMs(items))
@@ -516,10 +558,14 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             name == "Filter" || name == "Overlay" || name == "Effects" ||
             name == "Move" || name == "Time" || name == "Volume" || name == "Speed" ||
             name == "Elements" || name == "Background" || name == "Opacity" ||
-            name == "Mask" || name == "Replace" || name == "Animation"
+            name == "Mask" || name == "Replace"
         ) {
             activeTool = if (activeTool == name) null else name
-            if (name != "Opacity" && name != "Mask" && name != "Animation") selOv = null
+            if (name != "Opacity" && name != "Mask") selOv = null
+        } else if (name == "Duplicate") {
+            duplicateSelected()
+        } else if (name == "Copy") {
+            copySelected()
         } else if (name == "Add Element") {
             myElementPicker.launch("image/png")
         } else if (name == "Rotate") {
@@ -595,8 +641,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             .background(Theme.bg)
             .pointerInput(Unit) {
                 detectTapGestures(onTap = {
-                    val t = latestTool.value
-                    if (!textTyping && t != "Mask" && t != "Opacity") {
+                    // bahar dabane par khula panel band
+                    if (!textTyping) {
+                        activeTool = null
+                        textTab = "text"
                         selOv = null
                         clipPicked = false
                     }
@@ -652,85 +700,90 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && activeTool != "Animation" && !textTyping) {
+        if (activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && !textTyping) {
             ToolStrip(activeTool) { name -> onTool(name) }
         }
 
         if (exportOpen && !textTyping) {
-            ExportPanel2(
-                exportItems,
-                settings,
-                if (hasMusic) musicFile else null,
-                overlayDir,
-                photoForExport,
-                totalMs
-            )
+            Column(Modifier.pointerInput(Unit) { detectTapGestures { } }) {
+                ExportPanel2(
+                    exportItems,
+                    settings,
+                    if (hasMusic) musicFile else null,
+                    overlayDir,
+                    photoForExport,
+                    totalMs
+                )
+            }
         }
 
-        if (activeTool == "Overlay" && !textTyping) {
-            PipBar(
+        // panel ke andar dabane par panel band na ho
+        Column(Modifier.pointerInput(Unit) { detectTapGestures { } }) {
+            if (activeTool == "Overlay" && !textTyping) {
+                PipBar(
+                    settings = settings,
+                    selOv = selOv,
+                    onAddVideo = { videoPicker.launch("video/*") },
+                    onAddPhoto = { overlayPicker.launch("image/*") },
+                    onDelete = { id -> deleteOverlay(id) },
+                    updateOverlay = { id, ch -> updateOverlay(id, ch) },
+                    onTool = { name -> onTool(name) },
+                    onClose = {
+                        activeTool = null
+                        selOv = null
+                    }
+                )
+            }
+
+            ToolRouter(
+                activeTool = if (activeTool == "Overlay") null else activeTool,
+                cur = cur,
+                sel = sel,
+                clipCount = clips.size,
+                currentIsVideo = currentIsVideo,
+                dur = dur,
+                exo = exo,
+                musicPlayer = musicPlayer,
+                hasMusic = hasMusic,
                 settings = settings,
                 selOv = selOv,
-                onAddVideo = { videoPicker.launch("video/*") },
-                onAddPhoto = { overlayPicker.launch("image/*") },
-                onDelete = { id -> deleteOverlay(id) },
-                updateOverlay = { id, ch -> updateOverlay(id, ch) },
-                onTool = { name -> onTool(name) },
-                onClose = {
+                textTab = textTab,
+                animTab = animTab,
+                animClock = animClock,
+                totalMs = totalMs,
+                newText = newText,
+                onTextTab = { t -> textTab = t },
+                onAnimTab = { t -> animTab = t },
+                onAnimRestart = { animBase = animClock },
+                onNewText = { t -> newText = t },
+                onTypingChange = { typing -> textTyping = typing },
+                onAddOverlay = { t, s -> addOverlay(t, s) },
+                onUpdateOverlay = { id, ch -> updateOverlay(id, ch) },
+                onDeleteOverlay = { id -> deleteOverlay(id) },
+                onUpdateClip = { id, ch -> updateClip(id, ch) },
+                onMoveClip = { d -> moveClip(d) },
+                onApplyFilterAll = { f ->
+                    commit(clips.map { it.copy(filter = f) })
+                    toast("Filter applied to all clips")
+                },
+                onSettings = { s -> commit(clips, s) },
+                onRemoveClip = {
+                    val c = cur
+                    if (c != null) {
+                        commit(clips.filter { it.id != c.id })
+                        activeTool = null
+                        toast("Clip removed")
+                    }
+                },
+                onCloseTool = {
                     activeTool = null
                     selOv = null
-                }
+                },
+                onPickMusic = { musicPicker.launch("audio/*") },
+                onPickPhoto = { overlayPicker.launch("image/*") },
+                onAddElement = { e -> addElement(e) }
             )
         }
-
-        ToolRouter(
-            activeTool = if (activeTool == "Overlay") null else activeTool,
-            cur = cur,
-            sel = sel,
-            clipCount = clips.size,
-            currentIsVideo = currentIsVideo,
-            dur = dur,
-            exo = exo,
-            musicPlayer = musicPlayer,
-            hasMusic = hasMusic,
-            settings = settings,
-            selOv = selOv,
-            textTab = textTab,
-            animTab = animTab,
-            animClock = animClock,
-            totalMs = totalMs,
-            newText = newText,
-            onTextTab = { t -> textTab = t },
-            onAnimTab = { t -> animTab = t },
-            onAnimRestart = { animBase = animClock },
-            onNewText = { t -> newText = t },
-            onTypingChange = { typing -> textTyping = typing },
-            onAddOverlay = { t, s -> addOverlay(t, s) },
-            onUpdateOverlay = { id, ch -> updateOverlay(id, ch) },
-            onDeleteOverlay = { id -> deleteOverlay(id) },
-            onUpdateClip = { id, ch -> updateClip(id, ch) },
-            onMoveClip = { d -> moveClip(d) },
-            onApplyFilterAll = { f ->
-                commit(clips.map { it.copy(filter = f) })
-                toast("Filter applied to all clips")
-            },
-            onSettings = { s -> commit(clips, s) },
-            onRemoveClip = {
-                val c = cur
-                if (c != null) {
-                    commit(clips.filter { it.id != c.id })
-                    activeTool = null
-                    toast("Clip removed")
-                }
-            },
-            onCloseTool = {
-                activeTool = null
-                selOv = null
-            },
-            onPickMusic = { musicPicker.launch("audio/*") },
-            onPickPhoto = { overlayPicker.launch("image/*") },
-            onAddElement = { e -> addElement(e) }
-        )
 
         val showTracks = activeTool == "Text" || activeTool == "Sticker" || activeTool == "Overlay" ||
             activeTool == "Elements"
