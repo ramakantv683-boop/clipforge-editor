@@ -459,12 +459,16 @@ fun PreviewArea(
                                                     .width(wDp)
                                                     .aspectRatio(vr)
                                                     .then(flipMod)
+                                                    .clipLook(lookClip(ov), IntSize.Zero)
                                             )
                                         } else {
                                             MediaThumb(
                                                 File(overlayDir, ov.image),
                                                 800,
-                                                Modifier.width(wDp).then(flipMod),
+                                                Modifier
+                                                    .width(wDp)
+                                                    .then(flipMod)
+                                                    .clipLook(lookClip(ov), IntSize.Zero),
                                                 ContentScale.Fit
                                             )
                                         }
