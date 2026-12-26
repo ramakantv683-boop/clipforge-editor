@@ -216,9 +216,10 @@ private fun handles(m: MaskSpec, fit: Rect, gap: Float): List<Offset> {
 fun Modifier.clipLook(clip: Clip?, content: IntSize): Modifier {
     val latest = rememberUpdatedState(clip?.mask ?: "")
     if (clip == null) return this
-    val op = liveOpacity ?: clip.opacity
-    val spec = parseMask(liveMask ?: clip.mask)
-    val editing = maskEditing && spec.name.isNotEmpty()
+    val mine = lookTarget == clip.id
+    val op = (if (mine) liveOpacity else null) ?: clip.opacity
+    val spec = parseMask((if (mine) liveMask else null) ?: clip.mask)
+    val editing = mine && maskEditing && spec.name.isNotEmpty()
     if (op >= 1f && spec.name.isEmpty()) return this
 
     val gesture = if (editing) {
