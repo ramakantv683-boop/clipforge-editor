@@ -60,7 +60,9 @@ data class Overlay(
     val sy: Float = 1f,
     val video: String = "",
     val vol: Float = 1f,
-    val vOff: Long = 0L
+    val vOff: Long = 0L,
+    val opacity: Float = 1f,
+    val mask: String = ""
 )
 
 data class Settings(
@@ -158,6 +160,8 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("video", ov.video)
         one.put("vol", ov.vol.toDouble())
         one.put("vOff", ov.vOff)
+        one.put("opacity", ov.opacity.toDouble())
+        one.put("mask", ov.mask)
         ovArr.put(one)
     }
     o.put("overlays", ovArr)
@@ -227,7 +231,9 @@ fun readProject(dir: File): Project? {
                             sy = one.optDouble("sy", 1.0).toFloat(),
                             video = one.optString("video", ""),
                             vol = one.optDouble("vol", 1.0).toFloat(),
-                            vOff = one.optLong("vOff", 0L)
+                            vOff = one.optLong("vOff", 0L),
+                            opacity = one.optDouble("opacity", 1.0).toFloat(),
+                            mask = one.optString("mask", "")
                         )
                     )
                 }
