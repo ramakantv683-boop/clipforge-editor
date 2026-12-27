@@ -59,6 +59,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var selected by remember { mutableStateOf(0) }
     var clipPicked by remember { mutableStateOf(false) }
     var activeTool by remember { mutableStateOf<String?>(null) }
+    var musicScreenOpen by remember { mutableStateOf(false) }
     var textTyping by remember { mutableStateOf(false) }
     var exportOpen by remember { mutableStateOf(false) }
     var selOv by remember { mutableStateOf<String?>(null) }
@@ -563,6 +564,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         ) {
             activeTool = if (activeTool == name) null else name
             if (name != "Opacity" && name != "Mask" && name != "Animation") selOv = null
+            if (name == "Music" && activeTool == "Music") musicScreenOpen = true
         } else if (name == "Duplicate") {
             duplicateSelected()
         } else if (name == "Copy") {
@@ -634,6 +636,18 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         exportItems.getOrNull(sel)
     } else {
         null
+    }
+
+    if (musicScreenOpen && projectDir != null) {
+        MusicScreen(
+            projectDir = projectDir,
+            onUse = { file, name ->
+                commit(clips, settings.copy(musicFile = file, musicName = name))
+                musicScreenOpen = false
+                activeTool = "Music"
+            },
+            onClose = { musicScreenOpen = false }
+        )
     }
 
     Column(
@@ -780,7 +794,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     activeTool = null
                     selOv = null
                 },
-                onPickMusic = { musicPicker.launch("audio/*") },
+                onPickMusic = { musicScreenOpen = true },
                 onPickPhoto = { overlayPicker.launch("image/*") },
                 onAddElement = { e -> addElement(e) }
             )
