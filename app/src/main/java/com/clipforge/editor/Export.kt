@@ -265,8 +265,20 @@ fun renderPhotoToGallery(
         while (bounds.outWidth / sample > Math.max(w, h) * 2) sample *= 2
         val o2 = BitmapFactory.Options()
         o2.inSampleSize = sample
-        val src = BitmapFactory.decodeFile(file.absolutePath, o2)
+        val whole = BitmapFactory.decodeFile(file.absolutePath, o2)
             ?: return "Could not read this photo."
+        val cut = parseCut(edit?.crop ?: "")
+        val src = if (cut.full) {
+            whole
+        } else {
+            val cx = (cut.l * whole.width).toInt().coerceIn(0, whole.width - 1)
+            val cy = (cut.t * whole.height).toInt().coerceIn(0, whole.height - 1)
+            Bitmap.createBitmap(
+                whole, cx, cy,
+                (cut.w * whole.width).toInt().coerceIn(1, whole.width - cx),
+                (cut.h * whole.height).toInt().coerceIn(1, whole.height - cy)
+            )
+        }
 
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
