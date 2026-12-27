@@ -33,6 +33,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Crop
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
@@ -114,6 +115,10 @@ fun startExport2(
         val effectList = ArrayList<Effect>()
         if (speed != 1f) {
             effectList.add(SpeedChangeEffect(speed))
+        }
+        val cut = parseCut(c?.crop ?: "")
+        if (!cut.full) {
+            effectList.add(Crop(cut.l * 2f - 1f, cut.r * 2f - 1f, 1f - cut.b * 2f, 1f - cut.t * 2f))
         }
         if (t != null && (t.flipH || t.flipV)) {
             effectList.add(
