@@ -71,12 +71,16 @@ class PipFrameOverlay(
 ) : BitmapOverlay() {
     private val startUs: Long = ov.startMs * 1000L
     private val endUs: Long = startUs + durMs * 1000L
+    private val cut: Cut = parseCut(ov.crop)
     private val sx: Float = Math.max(0.001f, ov.sx)
     private val sy: Float = Math.max(0.001f, ov.sy)
     private val tW: Float = ov.size * outW
     private val bw: Int = Math.max(8, Math.min(tW.toInt(), outW * 2))
     private val bh: Int = Math.max(8, (bw / ratio).toInt())
     private val k: Float = tW / bw.toFloat()
+    // crop ho to poora frame bada nikalte hain, phir uska hissa lete hain
+    private val gw: Int = if (cut.full) bw else Math.max(8, Math.min((bw / cut.w).toInt(), outW * 3))
+    private val gh: Int = if (cut.full) bh else Math.max(8, (gw * bh * cut.h / (bw * cut.w)).toInt())
     private val wS: Float = tW * sx
     private val hS: Float = (tW / ratio) * sy
     private val cx: Float = ov.x * outW + wS / 2f
@@ -139,10 +143,10 @@ class PipFrameOverlay(
         val r = openRetriever() ?: return null
         return try {
             if (Build.VERSION.SDK_INT >= 27) {
-                r.getScaledFrameAtTime(srcUs, MediaMetadataRetriever.OPTION_CLOSEST, bw, bh)
+                r.getScaledFrameAtTime(srcUs, MediaMetadataRetriever.OPTION_CLOSEST, gw, gh)
             } else {
                 val raw = r.getFrameAtTime(srcUs, MediaMetadataRetriever.OPTION_CLOSEST)
-                if (raw == null) null else Bitmap.createScaledBitmap(raw, bw, bh, true)
+                if (raw == null) null else Bitmap.createScaledBitmap(raw, gw, gh, true)
             }
         } catch (e: Exception) {
             null
@@ -182,7 +186,15 @@ class PipFrameOverlay(
             c.scale(-1f, 1f)
         }
         c.scale(sx * k, sy * k)
-        c.drawBitmap(frame, 0f, 0f, paint)
+        if (cut.full) {
+            c.drawBitmap(frame, 0f, 0f, paint)
+        } else {
+            val part = android.graphics.Rect(
+                (cut.l * frame.width).toInt(), (cut.t * frame.height).toInt(),
+                (cut.r * frame.width).toInt(), (cut.b * frame.height).toInt()
+            )
+            c.drawBitmap(frame, part, android.graphics.Rect(0, 0, bw, bh), paint)
+        }
         c.restore()
         lastKey = key
         lastBmp = target
@@ -208,7 +220,8 @@ fun buildPipFrameOverlays(
     if (!f.exists()) return out
     val durMs = pipWindowMs(ov, totalMs)
     if (durMs < 300L) return out
-    out.add(PipFrameOverlay(f, ov, width, height, pipRatioOf(f), durMs))
+    val part = parseCut(ov.crop)
+    out.add(PipFrameOverlay(f, ov, width, height, pipRatioOf(f) * part.w / part.h, durMs))
     return out
 }
 
