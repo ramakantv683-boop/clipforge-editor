@@ -20,7 +20,8 @@ class ClipEdit(
     val filter: String = "",
     val flipH: Boolean = false,
     val flipV: Boolean = false,
-    val photoMs: Long = 3000L
+    val photoMs: Long = 3000L,
+    val crop: String = ""
 )
 
 data class Clip(
@@ -37,7 +38,8 @@ data class Clip(
     val volume: Float = 1f,
     val speed: Float = 1f,
     val opacity: Float = 1f,
-    val mask: String = ""
+    val mask: String = "",
+    val crop: String = ""
 )
 
 data class Overlay(
@@ -62,7 +64,9 @@ data class Overlay(
     val vol: Float = 1f,
     val vOff: Long = 0L,
     val opacity: Float = 1f,
-    val mask: String = ""
+    val mask: String = "",
+    val crop: String = "",
+    val orig: String = ""
 )
 
 // timeline ki audio patti: file projectDir/audio ke andar hoti hai
@@ -178,6 +182,8 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("vOff", ov.vOff)
         one.put("opacity", ov.opacity.toDouble())
         one.put("mask", ov.mask)
+        one.put("crop", ov.crop)
+        one.put("orig", ov.orig)
         ovArr.put(one)
     }
     o.put("overlays", ovArr)
@@ -212,6 +218,7 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("speed", c.speed.toDouble())
         one.put("opacity", c.opacity.toDouble())
         one.put("mask", c.mask)
+        one.put("crop", c.crop)
         arr.put(one)
     }
     o.put("clips", arr)
@@ -263,7 +270,9 @@ fun readProject(dir: File): Project? {
                             vol = one.optDouble("vol", 1.0).toFloat(),
                             vOff = one.optLong("vOff", 0L),
                             opacity = one.optDouble("opacity", 1.0).toFloat(),
-                            mask = one.optString("mask", "")
+                            mask = one.optString("mask", ""),
+                            crop = one.optString("crop", ""),
+                            orig = one.optString("orig", "")
                         )
                     )
                 }
@@ -329,7 +338,8 @@ fun readProject(dir: File): Project? {
                                 volume = item.optDouble("volume", 1.0).toFloat(),
                                 speed = item.optDouble("speed", 1.0).toFloat(),
                                 opacity = item.optDouble("opacity", 1.0).toFloat(),
-                                mask = item.optString("mask", "")
+                                mask = item.optString("mask", ""),
+                                crop = item.optString("crop", "")
                             )
                         )
                     } else {
