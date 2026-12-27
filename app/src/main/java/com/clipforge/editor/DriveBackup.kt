@@ -144,8 +144,18 @@ fun keepSet(dir: File): Set<String>? {
         val oa = o.optJSONArray("overlays")
         if (oa != null) {
             for (i in 0 until oa.length()) {
-                val im = oa.getJSONObject(i).optString("image", "")
-                if (im.isNotEmpty()) s.add("overlays/" + im)
+                val one = oa.getJSONObject(i)
+                for (field in listOf("image", "video", "orig")) {
+                    val name = one.optString(field, "")
+                    if (name.isNotEmpty()) s.add("overlays/" + name)
+                }
+            }
+        }
+        val au = o.optJSONArray("audio")
+        if (au != null) {
+            for (i in 0 until au.length()) {
+                val name = au.getJSONObject(i).optString("file", "")
+                if (name.isNotEmpty()) s.add("audio/" + name)
             }
         }
         s
@@ -154,12 +164,31 @@ fun keepSet(dir: File): Set<String>? {
     }
 }
 
+// Drive backup mein music / audio nahi jata, baki sab jata hai
+fun backupSet(dir: File): Set<String>? {
+    return keepSet(dir)?.filterNot { it.startsWith("audio/") }?.toSet()
+}
+
+// backup wali project.json: usme se gaane ki jankari hata di jati hai
+private fun backupJson(context: Context, dir: File): File {
+    val o = JSONObject(File(dir, "project.json").readText())
+    o.put("audio", JSONArray())
+    val m = o.optJSONObject("music")
+    if (m != null) {
+        m.put("file", "")
+        m.put("name", "")
+    }
+    val temp = File(context.cacheDir, "backup_" + dir.name + ".json")
+    temp.writeText(o.toString())
+    return temp
+}
+
 fun relName(dir: File, f: File): String {
     return f.relativeTo(dir).path.replace(File.separatorChar, '/')
 }
 
 fun projectKeptFiles(dir: File): List<File> {
-    val keep = keepSet(dir) ?: return emptyList()
+    val keep = backupSet(dir) ?: return emptyList()
     val out = ArrayList<File>()
     for (rel in keep) {
         val f = File(dir, rel)
@@ -209,7 +238,7 @@ fun driveCleanup(context: Context, token: String, onProgress: (String) -> Unit):
         val dirs = projectsRoot(context).listFiles()?.filter { it.isDirectory } ?: emptyList()
         var removed = 0
         for (d in dirs) {
-            val keep = keepSet(d) ?: continue
+            val keep = backupSet(d) ?: continue
             val prefix = "projects/" + d.name + "/"
             for (entry in items.entries) {
                 val name = entry.key
@@ -236,13 +265,19 @@ fun backupProject(context: Context, project: Project, token: String, onProgress:
         var done = 0
         for (f in files) {
             val name = f.relativeTo(context.filesDir).path.replace(File.separatorChar, '/')
+            val send = if (f.name == "project.json") backupJson(context, project.dir) else f
             val ex = existing[name]
-            if (sameFile(ex, f)) continue
+            if (sameFile(ex, send)) continue
             onProgress("Uploading " + project.name + " (" + (done + 1) + ")...")
             if (ex != null) driveDelete(token, ex.id)
-            val err = driveUploadFile(token, name, f)
+            val err = driveUploadFile(token, name, send)
             if (err != null) return "Backup stopped: " + err
             done++
+        }
+        // is video ka pehle gaya hua music Drive se hata do
+        val audioPrefix = project.dir.relativeTo(context.filesDir).path.replace(File.separatorChar, '/') + "/audio/"
+        for (entry in existing.entries) {
+            if (entry.key.startsWith(audioPrefix)) driveDelete(token, entry.value.id)
         }
         return "Synced ✓ (" + done + " file(s))"
     } catch (e: Exception) {
