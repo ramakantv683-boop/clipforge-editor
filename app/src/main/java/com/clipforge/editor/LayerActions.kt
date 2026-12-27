@@ -3,6 +3,9 @@ package com.clipforge.editor
 import java.io.File
 import java.util.UUID
 
+// Text panel ke Duplicate / Copy button yahan se kaam karte hain
+var textLayerAction: ((String) -> Unit)? = null
+
 // Main bar: clip ki copy uske theek peeche
 fun duplicateClip(clips: List<Clip>, index: Int): List<Clip> {
     val c = clips.getOrNull(index) ?: return clips
@@ -11,25 +14,42 @@ fun duplicateClip(clips: List<Clip>, index: Int): List<Clip> {
     return list
 }
 
-// PIP: copy uske baad; jagah na ho to thoda hata kar upar
-fun duplicateLayer(o: Overlay, totalMs: Long): Overlay {
-    val id = UUID.randomUUID().toString()
+// PIP / text: copy hamesha original ke PEECHE.
+// Jagah na ho to original aadha, copy baaki aadhe me.
+// Return: nayi list aur copy ki id (null = bahut chhoti layer)
+fun duplicateBehind(list: List<Overlay>, id: String, totalMs: Long): Pair<List<Overlay>, String>? {
+    val index = list.indexOfFirst { it.id == id }
+    if (index < 0) return null
+    val o = list[index]
+    val newId = UUID.randomUUID().toString()
     val dur = if (o.durMs > 0L) o.durMs else maxOf(500L, totalMs - o.startMs)
-    val next = o.startMs + dur
-    return if (next + 500L <= totalMs) {
-        o.copy(id = id, startMs = next, durMs = minOf(dur, totalMs - next))
+    val end = o.startMs + dur
+    val room = totalMs - end
+    val out = ArrayList<Overlay>(list)
+    if (room >= 500L) {
+        out.add(index + 1, o.copy(id = newId, startMs = end, durMs = minOf(dur, room)))
     } else {
-        copyLayer(o).copy(id = id)
+        val half = dur / 2L
+        if (half < 500L) return null
+        out[index] = o.copy(durMs = half)
+        out.add(index + 1, o.copy(id = newId, startMs = o.startMs + half, durMs = dur - half))
     }
+    return out to newId
 }
 
-// PIP: usi samay par upar ki layer
+// PIP / text: usi samay par upar ki layer
 fun copyLayer(o: Overlay): Overlay =
     o.copy(
         id = UUID.randomUUID().toString(),
         x = o.x + 0.06f,
         y = o.y + 0.06f
     )
+
+// Purana naam, taaki agla step hone tak build na toote
+fun duplicateLayer(o: Overlay, totalMs: Long): Overlay {
+    val result = duplicateBehind(listOf(o), o.id, totalMs) ?: return copyLayer(o)
+    return result.first.last()
+}
 
 // Main bar ki clip ko upar ki layer (PIP) banata hai
 fun clipToLayer(projectDir: File, clip: Clip, startMs: Long, lenMs: Long): Overlay? {
