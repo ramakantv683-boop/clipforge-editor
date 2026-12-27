@@ -130,9 +130,9 @@ private fun hasAudio(context: Context, uri: Uri): Boolean {
     }
 }
 
-private fun lengthText(file: File): String {
+private fun durationMs(file: File): Long {
     val r = MediaMetadataRetriever()
-    val ms = try {
+    return try {
         r.setDataSource(file.absolutePath)
         r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
     } catch (e: Exception) {
@@ -140,7 +140,10 @@ private fun lengthText(file: File): String {
     } finally {
         r.release()
     }
-    val s = (ms + 500L) / 1000L
+}
+
+private fun lengthText(file: File): String {
+    val s = (durationMs(file) + 500L) / 1000L
     return (s / 60L).toString() + ":" + (s % 60L).toString().padStart(2, '0')
 }
 
@@ -181,7 +184,12 @@ private fun addToProject(projectDir: File, source: File): Pair<String, String>? 
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-fun MusicScreen(projectDir: File, onUse: (String, String) -> Unit, onClose: () -> Unit) {
+fun MusicScreen(
+    projectDir: File,
+    onUse: (String, String) -> Unit,
+    onClose: () -> Unit,
+    onClip: ((AudioClip) -> Unit)? = null
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf("Featured") }
@@ -193,6 +201,8 @@ fun MusicScreen(projectDir: File, onUse: (String, String) -> Unit, onClose: () -
     val player = remember { ExoPlayer.Builder(context).build() }
     val running = remember { arrayOfNulls<Transformer>(1) }
     val partFile = remember { arrayOfNulls<File>(1) }
+    // chuna hua video jiska "Extract audio" screen khula hai
+    var trimming by remember { mutableStateOf<Pair<Uri, String>?>(null) }
 
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
@@ -212,6 +222,63 @@ fun MusicScreen(projectDir: File, onUse: (String, String) -> Unit, onClose: () -
         }
     }
 
+    // audio ko m4a banata hai, phir then(file)
+    fun extract(uri: Uri, target: File, then: (File) -> Unit) {
+        val part = File(libraryDir(context), ".part.m4a")
+        part.delete()
+        partFile[0] = part
+        busy = true
+        fun failed() {
+            partFile[0] = null
+            busy = false
+            part.delete()
+            toast("Audio nahi nikal paya")
+        }
+        try {
+            running[0] = startExtract(context, uri, part) { ok ->
+                if (ok && part.renameTo(target)) {
+                    partFile[0] = null
+                    busy = false
+                    then(target)
+                } else {
+                    failed()
+                }
+            }
+        } catch (e: Exception) {
+            failed()
+        }
+    }
+
+    // file ko project mein copy karke timeline ki patti banata hai
+    fun sendClip(file: File, name: String, inMs: Long, outMs: Long, srcMs: Long, deleteAfter: Boolean) {
+        val send = onClip ?: return
+        busy = true
+        scope.launch {
+            val clip = withContext(Dispatchers.IO) {
+                val res = addToProject(projectDir, file)
+                if (deleteAfter) file.delete()
+                if (res == null) {
+                    null
+                } else {
+                    val source = File(File(projectDir, "audio"), res.first)
+                    val full = if (srcMs > 0L) srcMs else durationMs(source)
+                    if (full <= 0L) null
+                    else AudioClip(
+                        id = UUID.randomUUID().toString(),
+                        file = res.first,
+                        name = name,
+                        startMs = 0L,
+                        inMs = inMs,
+                        outMs = if (outMs > 0L) outMs else full,
+                        srcMs = full
+                    )
+                }
+            }
+            busy = false
+            if (clip == null) toast("Gaana add nahi ho paya") else send(clip)
+        }
+    }
+
     val videoPick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && !busy) {
             busy = true
@@ -219,31 +286,18 @@ fun MusicScreen(projectDir: File, onUse: (String, String) -> Unit, onClose: () -
                 val name = withContext(Dispatchers.IO) {
                     if (hasAudio(context, uri)) displayName(context, uri) else null
                 }
+                busy = false
                 if (name == null) {
-                    busy = false
                     toast("Is video mein audio nahi hai")
+                } else if (onClip != null) {
+                    player.stop()
+                    playingPath = ""
+                    trimming = Pair(uri, name)
                 } else {
-                    val target = freeFile(context, name, "m4a")
-                    val part = File(libraryDir(context), ".part.m4a")
-                    part.delete()
-                    partFile[0] = part
-                    try {
-                        running[0] = startExtract(context, uri, part) { ok ->
-                            partFile[0] = null
-                            busy = false
-                            if (ok && part.renameTo(target)) {
-                                files = libraryFiles(context)
-                                tab = "My Music"
-                                toast("Audio nikal gaya: " + target.nameWithoutExtension)
-                            } else {
-                                part.delete()
-                                toast("Audio nahi nikal paya")
-                            }
-                        }
-                    } catch (e: Exception) {
-                        partFile[0] = null
-                        busy = false
-                        toast("Audio nahi nikal paya")
+                    extract(uri, freeFile(context, name, "m4a")) { file ->
+                        files = libraryFiles(context)
+                        tab = "My Music"
+                        toast("Audio nikal gaya: " + file.nameWithoutExtension)
                     }
                 }
             }
@@ -278,6 +332,10 @@ fun MusicScreen(projectDir: File, onUse: (String, String) -> Unit, onClose: () -
 
     fun use(file: File) {
         player.stop()
+        if (onClip != null) {
+            sendClip(file, file.nameWithoutExtension, 0L, 0L, 0L, false)
+            return
+        }
         scope.launch {
             val res = withContext(Dispatchers.IO) { addToProject(projectDir, file) }
             if (res == null) {
@@ -471,5 +529,28 @@ fun MusicScreen(projectDir: File, onUse: (String, String) -> Unit, onClose: () -
                 )
             }
         }
+    }
+
+    val pick = trimming
+    if (pick != null) {
+        AudioTrimScreen(
+            source = pick.first,
+            title = "Extract audio",
+            isVideo = true,
+            startIn = 0L,
+            startOut = 0L,
+            showSave = true,
+            onCancel = { trimming = null },
+            onDone = { inMs, outMs, srcMs, save ->
+                trimming = null
+                val name = pick.second.substringBeforeLast('.')
+                // save na karna ho to library mein chhupi file, patti bante hi mit jaati hai
+                val target = if (save) freeFile(context, pick.second, "m4a")
+                else File(libraryDir(context), ".once.m4a").also { it.delete() }
+                extract(pick.first, target) { file ->
+                    sendClip(file, name, inMs, outMs, srcMs, !save)
+                }
+            }
+        )
     }
 }
