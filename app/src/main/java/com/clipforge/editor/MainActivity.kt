@@ -455,7 +455,6 @@ fun StudioMenuScreen(
                     Text(backupStatus, color = Theme.accent, fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GradientButton("Back up all", onBackupAll)
                         Chip("Restore", false, onRestoreAll)
                     }
                 }
@@ -678,6 +677,24 @@ fun HomeScreen(
         Text("Tap Backup next to any draft to sync it to Drive.", color = Theme.sub, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
 
+        // All / Short (40 second tak) / Long (40 second se zyada)
+        val tabState = remember { mutableStateOf("All") }
+        val tab = tabState.value
+        val lengths = produceState<Map<String, Long>?>(initialValue = null, projects) {
+            value = withContext(Dispatchers.IO) { projects.associate { it.id to draftLengthMs(it) } }
+        }.value
+        DraftTabs(tab, projects, lengths) { tabState.value = it }
+        Spacer(Modifier.height(12.dp))
+        val shown = projects.filter { inTab(tab, lengths?.get(it.id)) }
+        if (projects.isNotEmpty() && shown.isEmpty()) {
+            Text(
+                if (lengths == null) "Video ki lambai nikal rahe hain..." else "Is category mein koi video nahi hai.",
+                color = Theme.sub,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(8.dp)
+            )
+        }
+
         if (projects.isEmpty()) {
             Surface(
                 color = Theme.surface,
@@ -693,7 +710,7 @@ fun HomeScreen(
             }
         }
 
-        for (p in projects) {
+        for (p in shown) {
             val asking = toDelete?.id == p.id
             val firstClip = p.clipFiles().firstOrNull()
             val pState = projectStates[p.id] ?: "Backup"
@@ -795,6 +812,72 @@ fun HomeScreen(
             }
         }
         Spacer(Modifier.height(40.dp))
+    }
+}
+
+private const val SHORT_MAX_MS = 40_000L
+
+// draft ki poori video ki lambai: trim aur speed ke baad
+private fun draftLengthMs(p: Project): Long {
+    val media = File(p.dir, "media")
+    var total = 0L
+    for (c in p.clips) {
+        val len = computeTotalMs(media, listOf(c))
+        total += if (isVideoFile(File(media, c.file))) (len / c.speed.coerceIn(0.25f, 4f)).toLong() else len
+    }
+    return total
+}
+
+private fun inTab(tab: String, lengthMs: Long?): Boolean {
+    if (tab == "All") return true
+    if (lengthMs == null) return false
+    return if (tab == "Short") lengthMs <= SHORT_MAX_MS else lengthMs > SHORT_MAX_MS
+}
+
+@Composable
+private fun DraftTabs(
+    tab: String,
+    projects: List<Project>,
+    lengths: Map<String, Long>?,
+    onPick: (String) -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Theme.surface)
+            .border(1.dp, Color(0xFF232330), RoundedCornerShape(14.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        for (name in listOf("All", "Short", "Long")) {
+            val count = if (name != "All" && lengths == null) {
+                ""
+            } else {
+                " (" + projects.count { inTab(name, lengths?.get(it.id)) } + ")"
+            }
+            val picked = if (name == tab) {
+                Modifier.background(Brush.horizontalGradient(listOf(Color(0xFF0E7490), Color(0xFF6D28D9))))
+            } else {
+                Modifier
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .then(picked)
+                    .clickable { onPick(name) }
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    name + count,
+                    color = if (name == tab) Color.White else Theme.sub,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }
 
