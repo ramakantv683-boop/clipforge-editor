@@ -53,6 +53,12 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
     }
 
     when (id) {
+        "crop" -> {
+            ln(0.32f, 0.16f, 0.32f, 0.68f, thin.width)
+            ln(0.32f, 0.68f, 0.84f, 0.68f, thin.width)
+            ln(0.16f, 0.32f, 0.68f, 0.32f, thin.width)
+            ln(0.68f, 0.32f, 0.68f, 0.84f, thin.width)
+        }
         "elements" -> {
             ring(0.32f, 0.32f, 0.15f, thin)
             box(0.55f, 0.18f, 0.28f, 0.28f, 0.05f, thin)
