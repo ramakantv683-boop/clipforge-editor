@@ -1,5 +1,6 @@
 package com.clipforge.editor
 
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,6 +10,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +28,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -33,8 +37,23 @@ import androidx.media3.ui.PlayerView
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+private fun songLengthMs(file: File): Long {
+    val r = MediaMetadataRetriever()
+    return try {
+        r.setDataSource(file.path)
+        r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+    } catch (e: Exception) {
+        0L
+    } finally {
+        r.release()
+    }
+}
 
 private fun srcPos(item: TlItem, t: Long): Long {
     val speed = item.clip.speed.coerceIn(0.25f, 4f)
@@ -83,11 +102,38 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val overlayDir: File? = if (projectDir != null) File(projectDir, "overlays") else null
     val curFile: File? = if (cur != null && mediaFolder != null) File(mediaFolder, cur.file) else null
     val currentIsVideo = curFile != null && isVideoFile(curFile)
-    val musicFile: File? = if (projectDir != null && settings.musicFile.isNotEmpty()) {
+    val items = remember(clips, durations) { tlBuild(clips, durations) }
+    val tlTotal = tlTotalMs(items)
+    SideEffect { imgAnimTotalMs = tlTotal }
+
+    // audio ki sab pattiyan milakar ek file banti hai, wahi preview aur export mein bajti hai
+    val useStrips = settings.audio.isNotEmpty()
+    val mixKey = if (useStrips) mixFileName(settings.audio, tlTotal) else ""
+    var mixed by remember(key) { mutableStateOf<Pair<String, File?>>(Pair("", null)) }
+    val mixLock = remember { Mutex() }
+    var audioSel by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(mixKey) {
+        if (mixKey.isNotEmpty() && projectDir != null) {
+            delay(150)
+            val list = settings.audio
+            val file = mixLock.withLock {
+                withContext(Dispatchers.IO) { buildMix(context, projectDir, list, tlTotal) }
+            }
+            mixed = Pair(mixKey, file)
+        }
+    }
+
+    val mixPending = useStrips && mixed.first != mixKey
+    val musicFile: File? = if (useStrips) {
+        mixed.second
+    } else if (projectDir != null && settings.musicFile.isNotEmpty()) {
         File(File(projectDir, "audio"), settings.musicFile)
     } else {
         null
     }
+    // pattiyon ki awaaz mix ke andar hi set ho chuki hai
+    val soundSettings = if (useStrips) settings.copy(musicVolume = 1f) else settings
     val hasMusic = musicFile != null && musicFile.exists()
     val animPreviewOn = activeTool == "Text" && textTab == "anim" && selOv != null
     val animTabOpen = activeTool == "Text" && textTab == "anim"
@@ -95,10 +141,6 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     LaunchedEffect(activeTool) {
         if (activeTool != "Text") textTyping = false
     }
-
-    val items = remember(clips, durations) { tlBuild(clips, durations) }
-    val tlTotal = tlTotalMs(items)
-    SideEffect { imgAnimTotalMs = tlTotal }
 
     val exo = remember { ExoPlayer.Builder(context).build() }
     val musicPlayer = remember { ExoPlayer.Builder(context).build() }
@@ -217,7 +259,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         loadedId = loadedId,
         pendingSeek = pendingSeek,
         hasMusic = hasMusic,
-        settings = settings,
+        settings = soundSettings,
         onDur = { d -> dur = d },
         onPlayMs = { t -> playMs = t },
         onGoTo = { i -> selected = i },
@@ -574,7 +616,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         ) {
             activeTool = if (activeTool == name) null else name
             if (name != "Opacity" && name != "Mask" && name != "Animation") selOv = null
-            if (name == "Music" && activeTool == "Music") musicScreenOpen = true
+            if (name == "Music" && activeTool == "Music" &&
+                settings.audio.isEmpty() && settings.musicFile.isEmpty()
+            ) {
+                musicScreenOpen = true
+            }
         } else if (name == "Duplicate") {
             duplicateSelected()
         } else if (name == "Copy") {
@@ -626,6 +672,47 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
+    // pehle se laga gaana (purana tarika) ko bhi patti bana do, taki use kaat sakein
+    LaunchedEffect(activeTool, tlTotal) {
+        if (activeTool == "Music" && projectDir != null && tlTotal > 0L && settings.musicFile.isNotEmpty()) {
+            val name = settings.musicFile
+            val len = withContext(Dispatchers.IO) { songLengthMs(File(File(projectDir, "audio"), name)) }
+            if (len > 0L && settings.musicFile == name) {
+                val add = ArrayList<AudioClip>()
+                var at = 0L
+                // video se chhota gaana pehle dohraya jata tha, isliye utni pattiyan
+                while (at < tlTotal && add.size < 20) {
+                    val part = minOf(len, tlTotal - at)
+                    add.add(
+                        AudioClip(
+                            id = UUID.randomUUID().toString(),
+                            file = name,
+                            name = settings.musicName.ifEmpty { "Music" },
+                            startMs = at,
+                            inMs = 0L,
+                            outMs = part,
+                            srcMs = len,
+                            volume = settings.musicVolume
+                        )
+                    )
+                    at += part
+                }
+                settings = settings.copy(musicFile = "", musicName = "", audio = settings.audio + add)
+                saveSettings(projectDir, clips, settings)
+            }
+        }
+    }
+
+    fun addAudio(clip: AudioClip) {
+        val total = tlTotalMs(tlBuild(clips, durations))
+        val start = if (playMs >= total - 1000L) 0L else playMs
+        val placed = clip.copy(startMs = start)
+        commit(clips, settings.copy(audio = settings.audio + placed))
+        audioSel = placed.id
+        musicScreenOpen = false
+        activeTool = "Music"
+    }
+
     val exportItems: List<Pair<File, ClipEdit?>> = if (mediaFolder == null) {
         emptyList()
     } else {
@@ -656,7 +743,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 musicScreenOpen = false
                 activeTool = "Music"
             },
-            onClose = { musicScreenOpen = false }
+            onClose = { musicScreenOpen = false },
+            onClip = { c -> addAudio(c) }
         )
     }
 
@@ -713,7 +801,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             pips = pips
         )
 
-        if (!textTyping) {
+        if (!textTyping && activeTool != "Music") {
             PlayBar(
                 pos = playMs,
                 dur = tlTotal,
@@ -725,20 +813,28 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && activeTool != "Animation" && !textTyping) {
+        if (activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && activeTool != "Animation" && activeTool != "Music" && !textTyping) {
             ToolStrip(activeTool) { name -> onTool(name) }
         }
 
         if (exportOpen && !textTyping) {
             Column(Modifier.pointerInput(Unit) { detectTapGestures { } }) {
-                ExportPanel2(
-                    exportItems,
-                    settings,
-                    if (hasMusic) musicFile else null,
-                    overlayDir,
-                    photoForExport,
-                    totalMs
-                )
+                if (mixPending) {
+                    Text(
+                        "Audio taiyar ho raha hai, thoda ruko...",
+                        color = Color.White,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                } else {
+                    ExportPanel2(
+                        exportItems,
+                        soundSettings,
+                        if (hasMusic) musicFile else null,
+                        overlayDir,
+                        photoForExport,
+                        totalMs
+                    )
+                }
             }
         }
 
@@ -760,8 +856,42 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 )
             }
 
+            if (activeTool == "Music" && projectDir != null && !textTyping) {
+                AudioEditor(
+                    projectDir = projectDir,
+                    clips = settings.audio,
+                    totalMs = tlTotal,
+                    playMs = playMs,
+                    playing = playingAll,
+                    selected = audioSel,
+                    videoMuted = settings.muteOriginal,
+                    onSelect = { id -> audioSel = id },
+                    onChange = { list ->
+                        playingAll = false
+                        exo.pause()
+                        commit(clips, settings.copy(audio = list))
+                    },
+                    onSeek = { t -> scrubTo(t) },
+                    onPlayPause = { togglePlay() },
+                    onUndo = { doUndo() },
+                    onRedo = { doRedo() },
+                    onToggleMute = {
+                        commit(clips, settings.copy(muteOriginal = !settings.muteOriginal))
+                    },
+                    onAddMusic = {
+                        playingAll = false
+                        exo.pause()
+                        musicScreenOpen = true
+                    },
+                    onDone = {
+                        activeTool = null
+                        audioSel = null
+                    }
+                )
+            }
+
             ToolRouter(
-                activeTool = if (activeTool == "Overlay") null else activeTool,
+                activeTool = if (activeTool == "Overlay" || activeTool == "Music") null else activeTool,
                 cur = cur,
                 sel = sel,
                 clipCount = clips.size,
@@ -838,7 +968,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (!animTabOpen && !textTyping && !bigElements) {
+        if (!animTabOpen && !textTyping && !bigElements && activeTool != "Music") {
             TimelineBar(
                 items = items,
                 playMs = playMs,
