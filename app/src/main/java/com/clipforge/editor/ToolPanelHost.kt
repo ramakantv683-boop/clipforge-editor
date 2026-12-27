@@ -454,7 +454,9 @@ private fun InShotTextToolPanel(
                                         "edit" -> setComposer(true, activeOv.id)
                                         "delete" -> onDeleteOverlay(activeOv.id)
                                         "duplicate", "copy" -> {
-                                            onAddOverlay(activeOv.text, activeOv.size)
+                                                                                        textLayerAction?.invoke(
+                                         if (act.first == "copy") "Copy" else "Duplicate"
+                                            )
                                         }
                                     }
                                 }
