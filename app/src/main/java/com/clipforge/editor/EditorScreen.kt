@@ -337,10 +337,14 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     fun duplicateSelected() {
         val pip = settings.overlays.firstOrNull { it.id == selOv }
         if (pip != null) {
-            val copy = duplicateLayer(pip, tlTotal)
-            commit(clips, settings.copy(overlays = settings.overlays + copy))
-            selOv = copy.id
-            toast("Duplicate ho gaya")
+            val result = duplicateBehind(settings.overlays, pip.id, tlTotal)
+            if (result == null) {
+                toast("Ye layer bahut chhoti hai")
+            } else {
+                commit(clips, settings.copy(overlays = result.first))
+                selOv = result.second
+                toast("Peeche duplicate ho gaya")
+            }
         } else if (cur != null) {
             commit(duplicateClip(clips, sel))
             toast("Clip duplicate ho gayi")
@@ -376,6 +380,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 activeTool = "Overlay"
                 toast("Upar ki layer me copy ho gaya")
             }
+        }
+    }
+
+    SideEffect {
+        textLayerAction = { name ->
+            if (name == "Copy") copySelected() else duplicateSelected()
         }
     }
 
