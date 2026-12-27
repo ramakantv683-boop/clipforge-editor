@@ -37,6 +37,7 @@ val toolList = listOf(
     "filter" to "Filter",
     "pip" to "PIP",
     "precut" to "Precut",
+    "crop" to "Crop",
     "split" to "Split",
     "delete" to "Delete",
     "volume" to "Volume",
