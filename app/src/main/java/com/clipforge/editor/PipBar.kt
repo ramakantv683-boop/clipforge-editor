@@ -107,6 +107,12 @@ fun PipBar(
                     PipItem("pip", "PIP+", true, adding) { adding = !adding }
                 }
                 item {
+                    PipItem("duplicate", "Duplicate", chosen != null, false) { onTool("Duplicate") }
+                }
+                item {
+                    PipItem("copy", "Copy", chosen != null, false) { onTool("Copy") }
+                }
+                item {
                     PipItem("delete", "Delete", chosen != null, false) {
                         if (chosen != null) onDelete(chosen.id)
                     }
