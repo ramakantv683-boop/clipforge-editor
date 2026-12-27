@@ -107,6 +107,9 @@ fun PipBar(
                     PipItem("pip", "PIP+", true, adding) { adding = !adding }
                 }
                 item {
+                    PipItem("crop", "Crop", chosen != null, false) { onTool("Crop") }
+                }
+                item {
                     PipItem("duplicate", "Duplicate", chosen != null, false) { onTool("Duplicate") }
                 }
                 item {
