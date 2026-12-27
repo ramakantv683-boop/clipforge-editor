@@ -97,6 +97,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
     val items = remember(clips, durations) { tlBuild(clips, durations) }
     val tlTotal = tlTotalMs(items)
+    SideEffect { imgAnimTotalMs = tlTotal }
 
     val exo = remember { ExoPlayer.Builder(context).build() }
     val musicPlayer = remember { ExoPlayer.Builder(context).build() }
@@ -558,10 +559,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             name == "Filter" || name == "Overlay" || name == "Effects" ||
             name == "Move" || name == "Time" || name == "Volume" || name == "Speed" ||
             name == "Elements" || name == "Background" || name == "Opacity" ||
-            name == "Mask" || name == "Replace"
+            name == "Mask" || name == "Replace" || name == "Animation"
         ) {
             activeTool = if (activeTool == name) null else name
-            if (name != "Opacity" && name != "Mask") selOv = null
+            if (name != "Opacity" && name != "Mask" && name != "Animation") selOv = null
         } else if (name == "Duplicate") {
             duplicateSelected()
         } else if (name == "Copy") {
@@ -700,7 +701,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && !textTyping) {
+        if (activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && activeTool != "Animation" && !textTyping) {
             ToolStrip(activeTool) { name -> onTool(name) }
         }
 
