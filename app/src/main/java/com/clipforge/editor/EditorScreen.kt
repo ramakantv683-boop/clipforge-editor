@@ -79,6 +79,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var clipPicked by remember { mutableStateOf(false) }
     var activeTool by remember { mutableStateOf<String?>(null) }
     var musicScreenOpen by remember { mutableStateOf(false) }
+    var cropClipId by remember { mutableStateOf<String?>(null) }
+    var cropPipId by remember { mutableStateOf<String?>(null) }
     var textTyping by remember { mutableStateOf(false) }
     var exportOpen by remember { mutableStateOf(false) }
     var selOv by remember { mutableStateOf<String?>(null) }
@@ -607,7 +609,17 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun onTool(name: String) {
-        if (name == "Trim" || name == "Delete" || name == "Canvas" || name == "Crop" ||
+        if (name == "Crop") {
+            val pip = settings.overlays.firstOrNull { it.id == selOv && it.image.isNotEmpty() }
+            val c = cur
+            if (pip == null && c == null) {
+                toast("Pehle koi clip chuno")
+            } else {
+                playingAll = false
+                exo.pause()
+                if (pip != null) cropPipId = pip.id else cropClipId = c?.id
+            }
+        } else if (name == "Trim" || name == "Delete" || name == "Canvas" ||
             name == "Music" || name == "Text" || name == "Sticker" ||
             name == "Filter" || name == "Overlay" || name == "Effects" ||
             name == "Move" || name == "Time" || name == "Volume" || name == "Speed" ||
@@ -718,11 +730,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     } else {
         clips.map { c ->
             val changed = c.startMs > 0 || c.endMs > 0 || c.rotation != 0 || c.fill ||
-                c.filter.isNotEmpty() || c.flipH || c.flipV || c.photoMs != 3000L
+                c.filter.isNotEmpty() || c.flipH || c.flipV || c.photoMs != 3000L || c.crop.isNotEmpty()
             Pair(
                 File(mediaFolder, c.file),
                 if (changed) {
-                    ClipEdit(c.startMs, c.endMs, c.rotation, c.fill, c.filter, c.flipH, c.flipV, c.photoMs)
+                    ClipEdit(c.startMs, c.endMs, c.rotation, c.fill, c.filter, c.flipH, c.flipV, c.photoMs, c.crop)
                 } else {
                     null
                 }
@@ -745,6 +757,74 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             },
             onClose = { musicScreenOpen = false },
             onClip = { c -> addAudio(c) }
+        )
+    }
+
+    val cropClip = clips.firstOrNull { it.id == cropClipId }
+    if (cropClip != null && mediaFolder != null) {
+        val file = File(mediaFolder, cropClip.file)
+        CropScreen(
+            file = file,
+            isVideo = isVideoFile(file),
+            startMs = cropClip.startMs,
+            endMs = cropClip.endMs,
+            crop = cropClip.crop,
+            onCancel = { cropClipId = null },
+            onDone = { value, _, _ ->
+                cropClipId = null
+                if (value != cropClip.crop) updateClip(cropClip.id) { it.copy(crop = value) }
+            }
+        )
+    }
+
+    val cropPip = settings.overlays.firstOrNull { it.id == cropPipId }
+    if (cropPip != null && overlayDir != null) {
+        val isVideo = cropPip.video.isNotEmpty()
+        // photo ki asli (bina kati) file, taki crop dobara badla ja sake
+        val hasOrig = !isVideo && cropPip.orig.isNotEmpty() && File(overlayDir, cropPip.orig).exists()
+        val source = if (hasOrig) cropPip.orig else cropPip.image
+        val old = if (isVideo || hasOrig) cropPip.crop else ""
+        CropScreen(
+            file = File(overlayDir, if (isVideo) cropPip.video else source),
+            isVideo = isVideo,
+            startMs = cropPip.vOff,
+            endMs = if (cropPip.durMs > 0L) cropPip.vOff + cropPip.durMs else 0L,
+            crop = old,
+            onCancel = { cropPipId = null },
+            onDone = { value, srcW, srcH ->
+                cropPipId = null
+                if (value != old) {
+                    val a = parseCut(old)
+                    val b = parseCut(value)
+                    // bacha hua hissa screen par usi jagah aur usi naap mein rahe
+                    fun moved(o: Overlay): Overlay {
+                        val wide = o.size / a.w
+                        val high = wide * canvasRatio(canvas) * srcH / srcW
+                        return o.copy(
+                            size = (wide * b.w).coerceAtLeast(0.02f),
+                            x = o.x + (b.l - a.l) * wide * o.sx,
+                            y = o.y + (b.t - a.t) * high * o.sy,
+                            crop = value
+                        )
+                    }
+                    if (isVideo) {
+                        updateOverlay(cropPip.id) { moved(it) }
+                    } else {
+                        scope.launch {
+                            val name = withContext(Dispatchers.IO) {
+                                if (value.isEmpty()) source else bakeCrop(overlayDir, source, value)
+                            }
+                            if (name == null) {
+                                toast("Crop nahi ho paya")
+                            } else {
+                                updateOverlay(cropPip.id) {
+                                    moved(it).copy(image = name, orig = if (value.isEmpty()) "" else source)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         )
     }
 
