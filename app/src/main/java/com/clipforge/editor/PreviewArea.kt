@@ -182,7 +182,9 @@ fun PreviewArea(
             val fillMode = cur?.fill == true
             val fx = if (cur?.flipH == true) -1f else 1f
             val fy = if (cur?.flipV == true) -1f else 1f
-            val contentSize = if (currentIsVideo) vidSize else photoSize
+            val rawSize = if (currentIsVideo) vidSize else photoSize
+            val cut = if (rawSize.width > 0 && rawSize.height > 0) parseCut(cur?.crop ?: "") else Cut()
+            val contentSize = cut.sizeOf(rawSize)
             val rel = previewScale(boxSize, contentSize, rot, fillMode)
             val photoMatrix: FloatArray? = if (currentIsVideo) null else filterMatrix(filterName)
             Box(
@@ -201,19 +203,26 @@ fun PreviewArea(
                         .clipLook(cur, contentSize),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (currentIsVideo) {
-                        AndroidView(
-                            factory = { ctx ->
-                                val v = LayoutInflater.from(ctx)
-                                    .inflate(R.layout.player_texture, null, false) as PlayerView
-                                v.player = exo
-                                pvRef[0] = v
-                                v
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
+                    val cutBox = if (cut.full) {
+                        Modifier.fillMaxSize()
                     } else {
-                        MediaThumb(curFile, 1080, Modifier.fillMaxSize(), ContentScale.Fit)
+                        Modifier.aspectRatio(contentSize.width.toFloat() / contentSize.height)
+                    }
+                    CropBox(cut, cutBox) {
+                        if (currentIsVideo) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    val v = LayoutInflater.from(ctx)
+                                        .inflate(R.layout.player_texture, null, false) as PlayerView
+                                    v.player = exo
+                                    pvRef[0] = v
+                                    v
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            MediaThumb(curFile, 1080, Modifier.fillMaxSize(), ContentScale.Fit)
+                        }
                     }
                 }
                 Layout(
@@ -446,21 +455,27 @@ fun PreviewArea(
                                     } else if (overlayDir != null) {
                                         val wDp = with(density) { (o.size * boxSize.width).toDp() }
                                         if (ov.video.isNotEmpty() && pips != null) {
-                                            val vr = pips.ratioOf(overlayDir, ov.video)
-                                            AndroidView(
-                                                factory = { ctx ->
-                                                    val v = LayoutInflater.from(ctx)
-                                                        .inflate(R.layout.player_texture, null, false) as PlayerView
-                                                    v.player = pips.get(ov, overlayDir)
-                                                    v
-                                                },
-                                                update = { v -> v.player = pips.get(ov, overlayDir) },
-                                                modifier = Modifier
+                                            val part = parseCut(ov.crop)
+                                            val vr = pips.ratioOf(overlayDir, ov.video) * part.w / part.h
+                                            CropBox(
+                                                part,
+                                                Modifier
                                                     .width(wDp)
                                                     .aspectRatio(vr)
                                                     .then(flipMod)
                                                     .clipLook(lookClip(ov), IntSize.Zero)
-                                            )
+                                            ) {
+                                                AndroidView(
+                                                    factory = { ctx ->
+                                                        val v = LayoutInflater.from(ctx)
+                                                            .inflate(R.layout.player_texture, null, false) as PlayerView
+                                                        v.player = pips.get(ov, overlayDir)
+                                                        v
+                                                    },
+                                                    update = { v -> v.player = pips.get(ov, overlayDir) },
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
                                         } else if (hasImageAnim(ov) || (selOv == ov.id && imgAnimPanelOpen)) {
                                             AnimatedImage(
                                                 File(overlayDir, ov.image),
