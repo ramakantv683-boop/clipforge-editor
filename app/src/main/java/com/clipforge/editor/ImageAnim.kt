@@ -11,13 +11,17 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -27,8 +31,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -38,13 +40,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -78,7 +83,6 @@ private const val TAU = PIF * 2f
 // Shared between the panel, the preview and EditorScreen
 var imgAnimPanelOpen by mutableStateOf(false)
 var imgAnimRestart by mutableStateOf(0)
-var imgAnimSample by mutableStateOf<Bitmap?>(null)
 var imgAnimTotalMs by mutableStateOf(0L)
 
 class AnimState(
@@ -104,7 +108,8 @@ class ImgAnim(
     val rows: Int = 0,
     val piece: ((Float, Int, Int, Int) -> AnimState)? = null,
     val fx: HawaFx? = null,
-    val no: Int = 0
+    val no: Int = 0,
+    val canva: CanvaFx? = null
 )
 
 private fun cl(v: Float) = if (v < 0f) 0f else if (v > 1f) 1f else v
@@ -463,7 +468,13 @@ val imageAnims: List<ImgAnim> by lazy {
     }
     list.addAll(revealList())
     for (d in hawaDefs) list.add(ImgAnim("img:h:${d.name}", d.name, d.cat, fx = d.fx, no = d.no))
+    for (d in canvaDefs) list.add(ImgAnim("img:c:${d.name}", d.name, d.cat, no = d.no, canva = d.fx))
     list
+}
+
+// every card has its own picture number
+private val cardNos: Map<String, Int> by lazy {
+    imageAnims.withIndex().associate { it.value.id to (if (it.value.no > 0) it.value.no else 3001 + it.index) }
 }
 
 private val imageAnimById: Map<String, ImgAnim> by lazy { imageAnims.associateBy { it.id } }
@@ -471,13 +482,59 @@ private val imageAnimById: Map<String, ImgAnim> by lazy { imageAnims.associateBy
 fun hasImageAnim(ov: Overlay): Boolean =
     ov.animIn.startsWith("img:") || ov.animOut.startsWith("img:") || ov.animLoop.startsWith("img:")
 
-// animSpeed: 0..10 = old levels, 100..200 = position of the speed line (0.02x .. 2x)
-private fun rateOf(speed: Int): Float =
-    if (speed >= 100) 0.02f * 100f.pow((speed - 100) / 100f) else 1f + speed * 0.25f
-private fun linePosOf(speed: Int): Float =
-    (kotlin.math.ln(rateOf(speed) / 0.02f) / kotlin.math.ln(100f) * 100f).coerceIn(0f, 100f)
-private fun inMsOf(anim: ImgAnim?, speed: Int) = (if (anim?.fx != null) 2100f else 1200f) / rateOf(speed)
-private fun loopMsOf(anim: ImgAnim?, speed: Int) = (if (anim?.fx != null) 3000f else 2600f) / rateOf(speed)
+// animSpeed holds both lines: PACK + anim time (tenths of a second, 0 = whole element) * 1000 + speed (1..100)
+private const val PACK = 1_000_000
+
+private fun speedOf(v: Int): Int = if (v >= PACK) ((v - PACK) % 1000).coerceIn(1, 100) else 50
+private fun timeOf(ov: Overlay): Int = when {
+    ov.animSpeed >= PACK -> (ov.animSpeed - PACK) / 1000
+    ov.animIn.isEmpty() && ov.animOut.isEmpty() -> 0
+    else -> 30
+}
+private fun packOf(speed: Int, time: Int) = PACK + time * 1000 + speed
+
+// Loop speed: 1 = 0.01x, 100 = 3x
+private fun loopRateOf(speed: Int) = 0.01f * 300f.pow((speed - 1) / 99f)
+
+// Entry / Exit: up to 50 the motion fills the whole anim time and only the distance grows,
+// above 50 the full distance is covered in less time
+private fun travelOf(speed: Int) = if (speed >= 50) 1f else 0.12f.pow((50 - speed) / 49f)
+private fun moveMsOf(speed: Int, animMs: Float) = if (speed <= 50) animMs else animMs * 0.08f.pow((speed - 50) / 50f)
+
+// x = how far the entry has run (0..1), returns the progress to draw
+private fun progressOf(anim: ImgAnim?, x: Float, travel: Float): Float {
+    if (anim == null || x >= 1f) return 1f
+    return if (anim.fx != null || anim.canva != null) canvaUnease(1f - travel + travel * x)
+    else 1f - (1f - x) * travel.pow(1f / 3f)
+}
+
+// a hawa loop that is k (0..1) as strong
+private fun faded(fx: HawaFx, k: Float): HawaFx {
+    val warp = fx.warp
+    val echo = fx.echo
+    return HawaFx(
+        warp = if (warp == null) null else Warp { a, b, p, o ->
+            warp.go(a, b, p, o)
+            o[0] = a + (o[0] - a) * k
+            o[1] = b + (o[1] - b) * k
+            Unit
+        },
+        echo = if (echo == null) null else EchoFn { n, w, o ->
+            echo.go(n, w, o)
+            o[0] = o[0] * k
+            o[1] = o[1] * k
+            o[2] = 1f + (o[2] - 1f) * k
+            o[3] = o[3] * k
+            val rest = if (n == 0) 1f else 0f
+            o[4] = rest + (o[4] - rest) * k
+            if (k < 0.5f) o[5] = 0f
+            Unit
+        },
+        tint = fx.tint,
+        dx = fx.dx * k,
+        dy = fx.dy * k
+    )
+}
 
 // Draws the image (w x h, centred on 0,0). p = entry progress, q = exit progress (1 = fully visible).
 private fun drawState(
@@ -493,7 +550,8 @@ private fun drawState(
     phase: Float,
     alpha: Float,
     paint: Paint,
-    cells: Int = 16
+    cells: Int = 16,
+    strength: Float = 1f
 ) {
     val states = ArrayList<AnimState>()
     val enterMove = enter?.move
@@ -501,7 +559,20 @@ private fun drawState(
     val exitMove = exit?.move
     if (exitMove != null && q < 1f) states.add(exitMove(q))
     val loopMove = loop?.move
-    if (loopMove != null) states.add(loopMove(phase % 1f))
+    if (loopMove != null && strength > 0f) {
+        val v = loopMove(phase % 1f)
+        if (strength < 1f) {
+            v.x *= strength
+            v.y *= strength
+            v.r *= strength
+            v.k *= strength
+            v.s = 1f + (v.s - 1f) * strength
+            v.sx = 1f + (v.sx - 1f) * strength
+            v.sy = 1f + (v.sy - 1f) * strength
+            v.a = 1f + (v.a - 1f) * strength
+        }
+        states.add(v)
+    }
 
     val t = AnimState()
     for (v in states) {
@@ -583,8 +654,23 @@ private fun drawState(
         c.scale(1f / w, 1f / h)
         c.drawBitmap(img, null, dst, paint)
         c.restore()
-    } else if (loop?.fx != null || bends.isNotEmpty()) {
-        drawHawa(c, img, w, h, loop?.fx, phase * TAU, bends, total, cells, paint)
+    } else if (enter?.canva != null && p < 1f) {
+        drawCanva(c, img, w, h, enter.canva, p, total, false, paint)
+    } else if (exit?.canva != null && q < 1f) {
+        drawCanva(c, img, w, h, exit.canva, q, total, false, paint)
+    } else if (loop?.canva != null && strength > 0f && bends.isEmpty()) {
+        val v = 1f - strength * canvaLoopDepth(loop.canva) * (1f - cos(phase * TAU)) / 2f
+        drawCanva(c, img, w, h, loop.canva, v, total, true, paint)
+    } else if ((loop?.fx != null && strength > 0f) || bends.isNotEmpty()) {
+        var fx = loop?.fx
+        if (fx != null && strength < 1f) fx = if (strength <= 0f) null else faded(fx, strength)
+        if (fx != null && fx.tint >= 0 && strength < 1f) {
+            // colour moods fade back to the plain picture
+            drawHawa(c, img, w, h, null, 0f, bends, total * (1f - strength), cells, paint)
+            drawHawa(c, img, w, h, fx, phase * TAU, bends, total * strength, cells, paint)
+        } else {
+            drawHawa(c, img, w, h, fx, phase * TAU, bends, total, cells, paint)
+        }
     } else {
         c.drawBitmap(img, null, dst, paint)
     }
@@ -606,14 +692,21 @@ fun drawImageAnim(
     val enter = imageAnimById[ov.animIn]
     val exit = imageAnimById[ov.animOut]
     val loop = imageAnimById[ov.animLoop]
-    val inEdge = max(1f, min(inMsOf(enter, ov.animSpeed), lifeMs / 2f))
-    val outEdge = max(1f, min(inMsOf(exit, ov.animSpeed), lifeMs / 2f))
+    val speed = speedOf(ov.animSpeed)
+    val time = timeOf(ov)
+    val life = max(1f, lifeMs.toFloat())
+    val animMs = if (time == 0) life else min(time * 100f, life)
+    // an entry and an exit together get half of the element each
+    val room = if (enter != null && exit != null) min(animMs, life / 2f) else animMs
+    val move = max(1f, moveMsOf(speed, room))
+    val travel = travelOf(speed)
+    val strength = if (time == 0) 1f else hawaSoft(cl((animMs - tMs) / max(1f, min(1200f, animMs * 0.3f))))
     drawState(
         c, img, w, h,
-        enter, cl(tMs / inEdge),
-        exit, cl((lifeMs - tMs) / outEdge),
-        loop, tMs / loopMsOf(loop, ov.animSpeed),
-        alpha, paint
+        enter, progressOf(enter, cl(tMs / move), travel),
+        exit, progressOf(exit, 1f - cl((tMs - (life - move)) / move), travel),
+        loop, tMs * loopRateOf(speed) / 3000f,
+        alpha, paint, 16, strength
     )
 }
 
@@ -634,8 +727,6 @@ fun AnimatedImage(file: File, ov: Overlay, modifier: Modifier, playing: Boolean,
     }.value ?: return
 
     val previewing = selected && imgAnimPanelOpen && !playing
-    if (selected && imgAnimPanelOpen) SideEffect { imgAnimSample = bmp }
-
     var clock by remember { mutableStateOf(0L) }
     LaunchedEffect(previewing, imgAnimRestart, ov.animIn, ov.animOut, ov.animLoop, ov.animSpeed) {
         clock = 0L
@@ -662,19 +753,10 @@ fun AnimatedImage(file: File, ov: Overlay, modifier: Modifier, playing: Boolean,
                 t = (playMs - ov.startMs).coerceIn(0L, life)
                 drawImageAnim(c, bmp, w, h, ov, t, life, ov.opacity, paint)
             } else if (previewing && hasImageAnim(ov)) {
-                if (ov.animIn.isEmpty() && ov.animOut.isEmpty()) {
-                    // loop only: run without restarting, so slow motion stays smooth
-                    life = 100_000_000L
-                    t = clock
-                } else {
-                    val edge = max(
-                        inMsOf(imageAnimById[ov.animIn], ov.animSpeed),
-                        inMsOf(imageAnimById[ov.animOut], ov.animSpeed)
-                    )
-                    life = (edge * 2f + 1400f).toLong()
-                    t = min(clock % (life + 500L), life)
-                }
-                drawImageAnim(c, bmp, w, h, ov, t, life, ov.opacity, paint)
+                // the element for its real length, then a short gap
+                life = animLifeMs(ov, if (imgAnimTotalMs > 0L) imgAnimTotalMs else 60000L)
+                t = clock % (life + 1000L)
+                if (t <= life) drawImageAnim(c, bmp, w, h, ov, t, life, ov.opacity, paint)
             } else {
                 drawState(c, bmp, w, h, null, 1f, null, 1f, null, 0f, ov.opacity, paint)
             }
@@ -723,24 +805,12 @@ class ImageAnimOverlay(
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings = shown
 }
 
-private val animTabs = listOf("All", "Hawa", "Entry", "Exit", "3D", "Echo", "Rang", "Loop", "Reveal")
-
-private val sampleImage: Bitmap by lazy {
-    val b = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888)
-    val c = Canvas(b)
-    val path = Path()
-    path.star(54f, 10, 0.72f)
-    path.offset(60f, 60f)
-    val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    p.color = 0xFFFF9F1C.toInt()
-    c.drawPath(path, p)
-    p.color = 0xFFD62839.toInt()
-    c.drawCircle(60f, 60f, 22f, p)
-    b
+private val animTabs: List<String> by lazy {
+    listOf("All", "Canva", "Hawa", "Entry", "Exit", "3D", "Echo", "Rang", "Loop", "Reveal") + canvaFamilyNames
 }
 
 @Composable
-private fun AnimCell(anim: ImgAnim, img: Bitmap, clock: () -> Long, selected: Boolean, onClick: () -> Unit) {
+private fun AnimCell(anim: ImgAnim, cardNo: Int, clock: () -> Long, selected: Boolean, onClick: () -> Unit) {
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     Column(Modifier.clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.compose.foundation.Canvas(
@@ -751,11 +821,11 @@ private fun AnimCell(anim: ImgAnim, img: Bitmap, clock: () -> Long, selected: Bo
                 .background(Color(0xFF262626))
                 .border(2.dp, if (selected) Theme.accent else Color.Transparent, RoundedCornerShape(8.dp))
         ) {
-            // every hawa card has its own picture
-            val pic = if (anim.fx != null) hawaPicture(anim.no) else img
+            val pic = hawaPicture(cardNo)
             val fx = anim.fx != null
+            val canva = anim.canva != null
             val now = clock()
-            val t = if (fx) (now % 3000L) / 3000f else (now % 2600L) / 2600f
+            val t = if (fx || canva) (now % 3000L) / 3000f else (now % 2600L) / 2600f
             val isIn = anim.cat == "Entry" || anim.cat == "Reveal"
             val isOut = anim.cat == "Exit"
             val box = size.width * 0.62f
@@ -768,8 +838,10 @@ private fun AnimCell(anim: ImgAnim, img: Bitmap, clock: () -> Long, selected: Bo
                 c.translate(size.width / 2f, size.height / 2f)
                 drawState(
                     c, pic, w, h,
-                    if (isIn) anim else null, if (fx) cl((t - 0.03f) / 0.7f) else cl((t - 0.04f) / 0.56f),
-                    if (isOut) anim else null, if (fx) 1f - cl((t - 0.2f) / 0.7f) else 1f - cl((t - 0.4f) / 0.5f),
+                    if (isIn) anim else null,
+                    if (canva) cl((t - 0.05f) / 0.7f) else if (fx) cl((t - 0.03f) / 0.7f) else cl((t - 0.04f) / 0.56f),
+                    if (isOut) anim else null,
+                    if (canva) 1f - cl((t - 0.05f) / 0.7f) else if (fx) 1f - cl((t - 0.2f) / 0.7f) else 1f - cl((t - 0.4f) / 0.5f),
                     if (!isIn && !isOut) anim else null, if (fx) (now % 600_000L) / 3000f else t,
                     1f, paint, 8
                 )
@@ -785,6 +857,54 @@ private fun AnimCell(anim: ImgAnim, img: Bitmap, clock: () -> Long, selected: Bo
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier.height(24.dp)
+        )
+    }
+}
+
+// a thin line with its value written above the dot
+@Composable
+private fun ThinLine(f: Float, label: String, onMove: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier) {
+    val move by rememberUpdatedState(onMove)
+    val done by rememberUpdatedState(onDone)
+    BoxWithConstraints(
+        modifier
+            .height(36.dp)
+            .pointerInput(Unit) {
+                val pad = 9.dp.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    fun at(x: Float) = ((x - pad) / (size.width - pad * 2f)).coerceIn(0f, 1f)
+                    move(at(down.position.x))
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        move(at(change.position.x))
+                        change.consume()
+                    }
+                    done()
+                }
+            }
+    ) {
+        val full = maxWidth
+        val accent = Theme.accent
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(36.dp)) {
+            val pad = 9.dp.toPx()
+            val y = size.height - 10.dp.toPx()
+            val x = pad + (size.width - pad * 2f) * f
+            drawLine(Color(0xFF4A4A55), Offset(pad, y), Offset(size.width - pad, y), 2.dp.toPx(), StrokeCap.Round)
+            drawLine(accent, Offset(pad, y), Offset(x, y), 2.dp.toPx(), StrokeCap.Round)
+            drawCircle(Color.White, 7.dp.toPx(), Offset(x, y))
+        }
+        Text(
+            label,
+            color = Color.White,
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier
+                .offset(x = (9.dp + (full - 18.dp) * f - 22.dp).coerceIn(0.dp, full - 44.dp))
+                .width(44.dp)
         )
     }
 }
@@ -807,7 +927,6 @@ fun ImageAnimPanel(
         imgAnimPanelOpen = true
         onDispose {
             imgAnimPanelOpen = false
-            imgAnimSample = null
         }
     }
     LaunchedEffect(Unit) {
@@ -819,7 +938,7 @@ fun ImageAnimPanel(
     val q = query.trim().lowercase()
     val shown = remember(q, tab) {
         imageAnims.filter { a ->
-            (tab == "All" || a.cat == tab) &&
+            (tab == "All" || a.cat == tab || (tab == "Canva" && a.canva != null) || a.canva?.fam == tab) &&
                 q.split(" ").all { (a.name + " " + a.cat + (if (a.no > 0) " #" + a.no else "")).lowercase().contains(it) }
         }
     }
@@ -857,28 +976,53 @@ fun ImageAnimPanel(
         }
 
         if (chosen != null) {
-            var pos by remember(chosen.id, chosen.animSpeed) { mutableStateOf(linePosOf(chosen.animSpeed)) }
-            val rate = 0.02f * 100f.pow(pos / 100f)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Dheema", color = Color(0xFF8E8E93), fontSize = 11.sp)
-                Slider(
-                    value = pos,
-                    onValueChange = { pos = it },
-                    onValueChangeFinished = {
-                        onUpdateOverlay(chosen.id) { it.copy(animSpeed = 100 + pos.roundToInt()) }
-                        imgAnimRestart++
-                    },
-                    valueRange = 0f..100f,
-                    colors = SliderDefaults.colors(thumbColor = Theme.accent, activeTrackColor = Theme.accent),
-                    modifier = Modifier.weight(1f).height(32.dp).padding(horizontal = 8.dp)
+            val life = animLifeMs(chosen, if (imgAnimTotalMs > 0L) imgAnimTotalMs else 60000L)
+            val most = max(6, (life / 100L).toInt())
+            var speed by remember(chosen.id, chosen.animSpeed) { mutableStateOf(speedOf(chosen.animSpeed)) }
+            var time by remember(chosen.id, chosen.animSpeed, chosen.animIn, chosen.animOut) {
+                mutableStateOf(timeOf(chosen))
+            }
+            val shownTime = if (time == 0 || time >= most) most else max(5, time)
+            fun save() {
+                onUpdateOverlay(chosen.id) { it.copy(animSpeed = packOf(speed, time)) }
+                imgAnimRestart++
+            }
+
+            Text(
+                String.format(java.util.Locale.US, "Element %.1fs (timeline se badlo)", life / 1000f),
+                color = Color(0xFF8E8E93),
+                fontSize = 10.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Text("Speed", color = Color(0xFF8E8E93), fontSize = 11.sp, modifier = Modifier.width(62.dp).padding(bottom = 4.dp))
+                ThinLine(
+                    (speed - 1) / 99f,
+                    "$speed%",
+                    { speed = 1 + (it * 99f).roundToInt() },
+                    { save() },
+                    Modifier.weight(1f)
                 )
-                Text("Tez", color = Color(0xFF8E8E93), fontSize = 11.sp)
                 Text(
-                    String.format(java.util.Locale.US, "%.2fx", rate),
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.width(46.dp)
+                    "−", color = Color.White, fontSize = 18.sp,
+                    modifier = Modifier.clickable { speed = max(1, speed - 1); save() }.padding(horizontal = 8.dp)
+                )
+                Text(
+                    "+", color = Color.White, fontSize = 18.sp,
+                    modifier = Modifier.clickable { speed = min(100, speed + 1); save() }.padding(horizontal = 8.dp)
+                )
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Text("Anim time", color = Color(0xFF8E8E93), fontSize = 11.sp, modifier = Modifier.width(62.dp).padding(bottom = 4.dp))
+                ThinLine(
+                    if (most > 5) (shownTime - 5) / (most - 5f) else 1f,
+                    if (shownTime >= most) "Poora" else String.format(java.util.Locale.US, "%.1fs", shownTime / 10f),
+                    {
+                        val v = 5 + (it * (most - 5)).roundToInt()
+                        time = if (v >= most) 0 else v
+                    },
+                    { save() },
+                    Modifier.weight(1f)
                 )
             }
         }
@@ -906,17 +1050,16 @@ fun ImageAnimPanel(
             )
         }
 
-        val img = imgAnimSample ?: sampleImage
         LazyVerticalGrid(
             columns = GridCells.Fixed(6),
-            modifier = Modifier.fillMaxWidth().height((screenHeight * 0.19f).toInt().dp),
+            modifier = Modifier.fillMaxWidth().height((screenHeight * 0.17f).toInt().dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             items(shown, key = { it.id }) { a ->
                 val on = chosen != null &&
                     (chosen.animIn == a.id || chosen.animOut == a.id || chosen.animLoop == a.id)
-                AnimCell(a, img, { clock }, on) {
+                AnimCell(a, cardNos[a.id] ?: 3001, { clock }, on) {
                     if (chosen == null) {
                         Toast.makeText(context, "Pehle preview mein element par tap karo", Toast.LENGTH_SHORT).show()
                     } else {
