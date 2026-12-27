@@ -505,4 +505,137 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
                 quadraticTo(w * 0.26f, h * 0.50f, w * 0.44f, h * 0.50f)
                 quadraticTo(w * 0.62f, h * 0.50f, w * 0.62f, h * 0.72f)
             }
-            drawPath(arc, color =
+            drawPath(arc, color = 
+          "mask" -> {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.22f, h * 0.24f),
+                size = Size(w * 0.56f, h * 0.52f),
+                cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+                style = stroke
+            )
+            drawCircle(color, radius = w * 0.14f, center = Offset(w * 0.50f, h * 0.50f))
+        }
+        "opacity" -> {
+            val cells = 4
+            val cw = (w * 0.56f) / cells
+            val ch = (h * 0.52f) / cells
+            val sx = w * 0.22f
+            val sy = h * 0.24f
+            for (r in 0 until cells) {
+                for (c in 0 until cells) {
+                    if ((r + c) % 2 == 0) {
+                        val alpha = 1f - ((r + c) * 0.1f).coerceAtMost(0.7f)
+                        drawRect(
+                            color = color.copy(alpha = alpha),
+                            topLeft = Offset(sx + c * cw, sy + r * ch),
+                            size = Size(cw, ch)
+                        )
+                    }
+                }
+            }
+        }
+        "replace" -> {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.22f, h * 0.24f),
+                size = Size(w * 0.34f, h * 0.30f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f)
+            )
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.44f, h * 0.46f),
+                size = Size(w * 0.34f, h * 0.30f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+                style = thin
+            )
+            drawLine(color, Offset(w * 0.62f, h * 0.28f), Offset(w * 0.74f, h * 0.28f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.74f, h * 0.28f), Offset(w * 0.74f, h * 0.40f), thin.width, StrokeCap.Round)
+        }
+        "voice_effect" -> {
+            drawCircle(color, radius = w * 0.11f, center = Offset(w * 0.44f, h * 0.32f), style = thin)
+            val arc = Path().apply {
+                moveTo(w * 0.26f, h * 0.72f)
+                quadraticTo(w * 0.26f, h * 0.50f, w * 0.44f, h * 0.50f)
+                quadraticTo(w * 0.62f, h * 0.50f, w * 0.62f, h * 0.72f)
+            }
+            drawPath(arc, color = color, style = thin)
+            drawLine(color, Offset(w * 0.66f, h * 0.56f), Offset(w * 0.66f, h * 0.72f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.75f, h * 0.48f), Offset(w * 0.75f, h * 0.76f), thin.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.84f, h * 0.58f), Offset(w * 0.84f, h * 0.70f), thin.width, StrokeCap.Round)
+        }
+        "duplicate" -> {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.24f, h * 0.26f),
+                size = Size(w * 0.24f, h * 0.48f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+                style = stroke
+            )
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.54f, h * 0.26f),
+                size = Size(w * 0.24f, h * 0.48f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+                style = stroke
+            )
+        }
+        "copy" -> {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.38f, h * 0.20f),
+                size = Size(w * 0.40f, h * 0.44f),
+                cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
+                style = thin
+            )
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(w * 0.22f, h * 0.38f),
+                size = Size(w * 0.40f, h * 0.44f),
+                cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
+                style = stroke
+            )
+        }
+        "rotate" -> {
+            drawArc(
+                color = color,
+                startAngle = 30f,
+                sweepAngle = 290f,
+                useCenter = false,
+                topLeft = Offset(w * 0.22f, h * 0.22f),
+                size = Size(w * 0.56f, h * 0.56f),
+                style = stroke
+            )
+            drawLine(color, Offset(w * 0.72f, h * 0.24f), Offset(w * 0.78f, h * 0.36f), stroke.width, StrokeCap.Round)
+            drawLine(color, Offset(w * 0.64f, h * 0.38f), Offset(w * 0.78f, h * 0.36f), stroke.width, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+fun ToolItem(emoji: String, name: String, active: Boolean, onClick: () -> Unit) {
+    val tint = if (active) Theme.accent else Color.White
+    Column(
+        Modifier
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier.size(34.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawInShotIcon(emoji, tint)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            name,
+            color = if (active) Theme.accent else Color(0xFFD6D6D6),
+            fontSize = 11.sp,
+            fontStyle = FontStyle.Italic
+        )
+    }
+}
+                    
