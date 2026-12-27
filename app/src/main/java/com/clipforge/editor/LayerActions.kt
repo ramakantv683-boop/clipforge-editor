@@ -61,6 +61,8 @@ fun clipToLayer(projectDir: File, clip: Clip, startMs: Long, lenMs: Long): Overl
         val name = UUID.randomUUID().toString() + "." + source.extension
         source.copyTo(File(folder, name))
         val video = isVideoFile(source)
+        // photo kati hui ho to PIP ke liye kati hui file banao
+        val baked = if (!video && clip.crop.isNotEmpty()) bakeCrop(folder, name, clip.crop) else null
         Overlay(
             id = UUID.randomUUID().toString(),
             text = "",
@@ -68,7 +70,9 @@ fun clipToLayer(projectDir: File, clip: Clip, startMs: Long, lenMs: Long): Overl
             size = 0.5f,
             x = 0.25f,
             y = 0.25f,
-            image = name,
+            image = baked ?: name,
+            orig = if (baked != null) name else "",
+            crop = if (video || baked != null) clip.crop else "",
             startMs = startMs,
             durMs = lenMs,
             video = if (video) name else "",
