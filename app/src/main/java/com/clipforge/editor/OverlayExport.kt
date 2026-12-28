@@ -9,6 +9,7 @@ import android.text.Spanned
 import android.text.style.AbsoluteSizeSpan
 import android.text.style.ForegroundColorSpan
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.TextureOverlay
@@ -127,6 +128,67 @@ fun buildXfTextOverlays(ov: Overlay, width: Int, height: Int, totalMs: Long): Li
     return list
 }
 
+// naye style wale text ka animation
+@androidx.annotation.OptIn(UnstableApi::class)
+class XfArtOverlay(
+    private val ov: Overlay,
+    private val art: Bitmap,
+    private val k: Float,
+    private val letterIdx: Int,
+    private val letterCount: Int,
+    private val centerX: Float,
+    private val centerY: Float,
+    private val outW: Int,
+    private val outH: Int,
+    private val startUs: Long,
+    private val lifeMs: Long
+) : BitmapOverlay() {
+    override fun getBitmap(presentationTimeUs: Long): Bitmap = art
+
+    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+        val tMs = (presentationTimeUs - startUs) / 1000L
+        if (tMs < 0L || tMs > lifeMs) return OverlaySettings.Builder().setAlphaScale(0f).build()
+        val xf = evalAnim(ov, tMs, lifeMs, letterIdx, letterCount)
+        val px = centerX + xf.dx * outW
+        val py = centerY + xf.dy * outH
+        val ax = (px / outW * 2f - 1f).coerceIn(-1f, 1f)
+        val ay = (1f - py / outH * 2f).coerceIn(-1f, 1f)
+        val sxF = Math.max(0.001f, xf.sx) * Math.max(0.001f, ov.sx) * k
+        val syF = Math.max(0.001f, xf.sy) * Math.max(0.001f, ov.sy) * k
+        return OverlaySettings.Builder()
+            .setBackgroundFrameAnchor(ax, ay)
+            .setOverlayFrameAnchor(0f, 0f)
+            .setScale(sxF, syF)
+            .setRotationDegrees(-(xf.rot + ov.rot))
+            .setAlphaScale((xf.alpha * ov.opacity).coerceIn(0f, 1f))
+            .build()
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+fun buildArtOverlays(ov: Overlay, width: Int, height: Int, totalMs: Long): List<TextureOverlay> {
+    val life = animLifeMs(ov, if (totalMs > 0L) totalMs else 60000L)
+    val px = Math.max(8, (ov.size * height).toInt())
+    val art = buildTextArt(ov, px.toFloat(), isLetterMode(ov))
+    val sx = Math.max(0.001f, ov.sx)
+    val sy = Math.max(0.001f, ov.sy)
+    val cxF = art.width * sx / 2f
+    val cyF = art.height * sy / 2f
+    val rad = Math.toRadians(ov.rot.toDouble())
+    val cr = cos(rad).toFloat()
+    val sr = sin(rad).toFloat()
+    return art.pieces.map { p ->
+        val vx = p.cx * sx - cxF
+        val vy = p.cy * sy - cyF
+        XfArtOverlay(
+            ov, p.bitmap, art.k, p.index, p.count,
+            ov.x * width + cxF + vx * cr - vy * sr,
+            ov.y * height + cyF + vx * sr + vy * cr,
+            width, height, ov.startMs * 1000L, life
+        )
+    }
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 fun buildAllOverlays(
     settings: Settings,
@@ -144,7 +206,15 @@ fun buildAllOverlays(
             val animated = ov.animIn.isNotEmpty() || ov.animOut.isNotEmpty() ||
                 ov.animLoop.isNotEmpty() || ov.startMs > 0L || ov.durMs > 0L
             if (animated) {
-                out.addAll(buildXfTextOverlays(ov, width, height, totalMs))
+                if (isFancy(ov)) {
+                    out.addAll(buildArtOverlays(ov, width, height, totalMs))
+                } else {
+                    out.addAll(buildXfTextOverlays(ov, width, height, totalMs))
+                }
+            } else if (isFancy(ov)) {
+                val frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                drawArt(Canvas(frame), ov, width, height)
+                out.add(TimedBitmapOverlay(frame, OverlaySettings.Builder().build(), 0L, Long.MAX_VALUE))
             } else {
                 val px = Math.max(8, (ov.size * height).toInt())
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG)
