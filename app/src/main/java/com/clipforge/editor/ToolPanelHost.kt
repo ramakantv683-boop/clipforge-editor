@@ -21,6 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -245,6 +248,10 @@ private fun SubToolIcon(id: String, tint: Color, badgeColor: Color? = null) {
     }
 }
 
+// preview se text par tap: composer kholne ki farmaish
+var textEditRequest by mutableStateOf<String?>(null)
+var textComposerOpen = false
+
 @Composable
 private fun InShotTextToolPanel(
     settings: Settings,
@@ -279,7 +286,19 @@ private fun InShotTextToolPanel(
             }
         }
         composerOpen = open
+        textComposerOpen = open
         onTypingChange(open)
+    }
+
+    LaunchedEffect(textEditRequest) {
+        val id = textEditRequest
+        if (id != null) {
+            textEditRequest = null
+            setComposer(true, id)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { textComposerOpen = false }
     }
 
     fun confirmComposerText() {
@@ -304,10 +323,12 @@ private fun InShotTextToolPanel(
             .background(Color(0xFF141414))
     ) {
                 if (composerOpen) {
-            InShotComposer(
-                settings, selOv, editingExistingId, onNewText,
-                onAddOverlay, onUpdateOverlay
-            ) { setComposer(false, null) }
+            key(editingExistingId) {
+                InShotComposer(
+                    settings, selOv, editingExistingId, onNewText,
+                    onAddOverlay, onUpdateOverlay, onDeleteOverlay
+                ) { setComposer(false, null) }
+            }
         } else if (false) {
             Row(
                 Modifier
