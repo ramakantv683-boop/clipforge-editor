@@ -77,21 +77,35 @@ fun InShotComposer(
     var color by remember { mutableStateOf(if (start != null) Color(start.color) else Color.White) }
     var isNew by remember { mutableStateOf(start == null) }
     var mode by remember { mutableStateOf("key") }
+    var pendingColor by remember { mutableStateOf(false) }
 
     val targetId = if (isNew) null else (editId ?: selOv)
     val chosen = settings.overlays.firstOrNull { it.id == targetId }
 
     LaunchedEffect(Unit) { ctx?.onTextTab?.invoke("text") }
-    LaunchedEffect(chosen?.id, color) {
-        if (chosen != null && chosen.color != color.toArgb()) {
-            onUpdateOverlay(chosen.id) { it.copy(color = color.toArgb()) }
+    // likhne se pehle chuna hua rang naye text par lagao
+    LaunchedEffect(chosen?.id) {
+        if (chosen != null && pendingColor) {
+            pendingColor = false
+            if (chosen.color != color.toArgb()) onUpdateOverlay(chosen.id) { it.copy(color = color.toArgb()) }
         }
+    }
+
+    fun change(f: (Overlay) -> Overlay) {
+        val id = chosen?.id ?: return
+        onUpdateOverlay(id, f)
+    }
+
+    fun pickColor(c: Color) {
+        color = c
+        if (chosen != null) change { it.copy(color = c.toArgb()) } else pendingColor = true
     }
 
     fun save(): Boolean {
         val t = text.trim()
         if (t.isEmpty()) return false
         if (isNew) {
+            if (color != Color.White) pendingColor = true
             onAddOverlay(t, 0.09f)
             isNew = false
         } else if (chosen != null && chosen.text != t) {
@@ -102,8 +116,8 @@ fun InShotComposer(
     }
 
     fun open(m: String) {
+        if (m != "key") save()
         if (m == "anim") {
-            save()
             ctx?.onTextTab?.invoke("anim")
         } else {
             ctx?.onTextTab?.invoke("text")
@@ -117,7 +131,7 @@ fun InShotComposer(
     }
 
     Column(Modifier.fillMaxWidth()) {
-        if (mode != "anim") {
+        if (mode == "key" || mode == "color") {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -176,10 +190,21 @@ fun InShotComposer(
 
             Text(
                 "A",
-                color = if (mode == "anim") Color(0xFFFFEB3B) else Color.White,
+                color = if (mode == "style") Color(0xFFFFEB3B) else Color.White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { open("anim") }.padding(horizontal = 6.dp)
+                modifier = Modifier.clickable { open("style") }.padding(horizontal = 6.dp)
+            )
+
+            Text(
+                "✨",
+                color = if (mode == "anim") Color(0xFFFFEB3B) else Color.White,
+                fontSize = 16.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(if (mode == "anim") Color(0xFF3A3A3C) else Color.Transparent)
+                    .clickable { open("anim") }
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
             )
 
             Box(Modifier.size(22.dp).clip(CircleShape).clickable { open("color") }) {
@@ -204,7 +229,7 @@ fun InShotComposer(
                 modifier = Modifier.clickable { open("font") }
             )
 
-            Canvas(Modifier.size(20.dp)) {
+            Canvas(Modifier.size(20.dp).clickable { open("align") }) {
                 val w = size.width
                 val h = size.height
                 drawLine(Color.White, Offset(w * 0.2f, h * 0.28f), Offset(w * 0.8f, h * 0.28f), 2f, StrokeCap.Round)
@@ -212,7 +237,7 @@ fun InShotComposer(
                 drawLine(Color.White, Offset(w * 0.2f, h * 0.72f), Offset(w * 0.72f, h * 0.72f), 2f, StrokeCap.Round)
             }
 
-            Canvas(Modifier.size(20.dp)) {
+            Canvas(Modifier.size(20.dp).clickable { open("opacity") }) {
                 drawCircle(Color.White, radius = size.minDimension * 0.36f, center = Offset(size.width * 0.42f, size.height * 0.55f))
                 drawCircle(Color(0xFF8E8E93), radius = size.minDimension * 0.32f, center = Offset(size.width * 0.62f, size.height * 0.42f))
             }
@@ -241,26 +266,28 @@ fun InShotComposer(
                             .clip(CircleShape)
                             .background(c)
                             .border(if (c == color) 3.dp else 1.dp, Color(0xFF2ECC71), CircleShape)
-                            .clickable { color = c }
+                            .clickable { pickColor(c) }
                     )
                 }
             }
-        } else if (mode == "font") {
-            Text(
-                "Font agle step me aayenge",
-                color = Color(0xFF8E8E93),
-                fontSize = 13.sp,
-                modifier = Modifier.padding(16.dp)
-            )
-        } else if (mode == "anim") {
-            if (chosen == null || ctx == null) {
+            TextHueSlider { pickColor(it) }
+        } else if (mode != "key") {
+            if (chosen == null || (mode == "anim" && ctx == null)) {
                 Text(
-                    "Pehle keyboard se text likho",
+                    "Pehle ⌨ dabake text likho",
                     color = Color(0xFF8E8E93),
                     fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp)
                 )
-            } else {
+            } else if (mode == "style") {
+                TextStylePanel(chosen) { change(it) }
+            } else if (mode == "font") {
+                TextFontPanel(chosen) { change(it) }
+            } else if (mode == "align") {
+                TextAlignPanel(chosen) { change(it) }
+            } else if (mode == "opacity") {
+                TextOpacityPanel(chosen) { change(it) }
+            } else if (ctx != null) {
                 ComposerAnimations(chosen, ctx, onUpdateOverlay)
             }
         }
