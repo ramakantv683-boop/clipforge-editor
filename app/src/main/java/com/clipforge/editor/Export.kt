@@ -314,6 +314,10 @@ fun renderPhotoToGallery(
         for (ov in settings.overlays) {
             if (ov.image.isEmpty()) {
                 if (ov.text.isEmpty()) continue
+                if (isFancy(ov)) {
+                    drawArt(canvas, ov, w, h)
+                    continue
+                }
                 val tp = Paint(Paint.ANTI_ALIAS_FLAG)
                 tp.color = ov.color
                 tp.textSize = ov.size * h
