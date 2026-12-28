@@ -189,6 +189,42 @@ fun buildArtOverlays(ov: Overlay, width: Int, height: Int, totalMs: Long): List<
     }
 }
 
+// poore frame wali bitmap mein se sirf bhara hua hissa rakho, usi jagah par
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun addTrimmed(out: ArrayList<TextureOverlay>, frame: Bitmap, startUs: Long, endUs: Long) {
+    val w = frame.width
+    val h = frame.height
+    val row = IntArray(w)
+    var left = w
+    var top = h
+    var right = -1
+    var bottom = -1
+    for (y in 0 until h) {
+        frame.getPixels(row, 0, w, 0, y, w, 1)
+        for (x in 0 until w) {
+            if (row[x] ushr 24 != 0) {
+                if (x < left) left = x
+                if (x > right) right = x
+                if (y < top) top = y
+                bottom = y
+            }
+        }
+    }
+    if (right < 0) {
+        frame.recycle()
+        return
+    }
+    val cw = right - left + 1
+    val ch = bottom - top + 1
+    val cut = Bitmap.createBitmap(frame, left, top, cw, ch)
+    if (cut !== frame) frame.recycle()
+    val place = OverlaySettings.Builder()
+        .setBackgroundFrameAnchor((left + cw / 2f) / w * 2f - 1f, 1f - (top + ch / 2f) / h * 2f)
+        .setOverlayFrameAnchor(0f, 0f)
+        .build()
+    out.add(TimedBitmapOverlay(cut, place, startUs, endUs))
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 fun buildAllOverlays(
     settings: Settings,
@@ -214,7 +250,7 @@ fun buildAllOverlays(
             } else if (isFancy(ov)) {
                 val frame = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                 drawArt(Canvas(frame), ov, width, height)
-                out.add(TimedBitmapOverlay(frame, OverlaySettings.Builder().build(), 0L, Long.MAX_VALUE))
+                addTrimmed(out, frame, 0L, Long.MAX_VALUE)
             } else {
                 val px = Math.max(8, (ov.size * height).toInt())
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -240,7 +276,7 @@ fun buildAllOverlays(
                 c.scale(sx, sy)
                 c.drawText(ov.text, 0f, -fm.ascent, paint)
                 c.restore()
-                out.add(TimedBitmapOverlay(bmp, OverlaySettings.Builder().build(), 0L, Long.MAX_VALUE))
+                addTrimmed(out, bmp, 0L, Long.MAX_VALUE)
             }
         } else if (overlayDir != null) {
             val f = File(overlayDir, ov.image)
@@ -287,7 +323,7 @@ fun buildAllOverlays(
             scaled.recycle()
             val startUs = ov.startMs * 1000L
             val endUs = if (ov.durMs > 0L) (ov.startMs + ov.durMs) * 1000L else Long.MAX_VALUE
-            out.add(TimedBitmapOverlay(frame, OverlaySettings.Builder().build(), startUs, endUs))
+            addTrimmed(out, frame, startUs, endUs)
         }
     }
     return out
