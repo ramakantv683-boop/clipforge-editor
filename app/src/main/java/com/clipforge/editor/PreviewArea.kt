@@ -420,7 +420,15 @@ fun PreviewArea(
                                         .onSizeChanged { frameSz[ov.id] = it }
                                         .onGloballyPositioned { frameCo[ov.id] = it }
                                         .then(if (editing) Modifier.border(1.dp, Color.White) else Modifier)
-                                        .clickable { onSelOv(ov.id) }
+                                        .clickable {
+                                            // chune hue text par dobara tap = keyboard kholo
+                                            val edit = !isImg && !playing && (selOv == ov.id || textComposerOpen)
+                                            onSelOv(ov.id)
+                                            if (edit) {
+                                                onEditOverlay(ov.id)
+                                                textEditRequest = ov.id
+                                            }
+                                        }
                                 ) {
                                     val flipMod = Modifier.graphicsLayer(scaleX = if (o.flip) -1f else 1f)
                                     if (!isImg) {
@@ -535,26 +543,28 @@ fun PreviewArea(
                                         Color.White,
                                         "✕"
                                     )
-                                    FrameBtn(
-                                        Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = -inset, y = inset)
-                                            .clickable { onEditOverlay(ov.id) },
-                                        Color.White,
-                                        Color(0xFF222222),
-                                        "✎"
-                                    )
-                                    FrameBtn(
-                                        Modifier
-                                            .align(Alignment.BottomStart)
-                                            .offset(x = inset, y = -inset)
-                                            .clickable {
-                                                onPatchOverlay(ov.id) { it.copy(flip = !it.flip) }
-                                            },
-                                        Color.White,
-                                        Color(0xFF222222),
-                                        "⇄"
-                                    )
+                                    if (isImg) {
+                                        FrameBtn(
+                                            Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = -inset, y = inset)
+                                                .clickable { onEditOverlay(ov.id) },
+                                            Color.White,
+                                            Color(0xFF222222),
+                                            "✎"
+                                        )
+                                        FrameBtn(
+                                            Modifier
+                                                .align(Alignment.BottomStart)
+                                                .offset(x = inset, y = -inset)
+                                                .clickable {
+                                                    onPatchOverlay(ov.id) { it.copy(flip = !it.flip) }
+                                                },
+                                            Color.White,
+                                            Color(0xFF222222),
+                                            "⇄"
+                                        )
+                                    }
                                     FrameBtn(
                                         Modifier
                                             .align(Alignment.BottomEnd)
@@ -563,7 +573,7 @@ fun PreviewArea(
                                             .then(cornerGesture),
                                         Color.White,
                                         Color(0xFF222222),
-                                        "↘"
+                                        if (isImg) "↘" else "⤡"
                                     )
                                     EdgeDot(
                                         Modifier
@@ -577,18 +587,20 @@ fun PreviewArea(
                                             .offset(x = -einset)
                                             .then(edgeGesture(1))
                                     )
-                                    EdgeDot(
-                                        Modifier
-                                            .align(Alignment.TopCenter)
-                                            .offset(y = einset)
-                                            .then(edgeGesture(2))
-                                    )
-                                    EdgeDot(
-                                        Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .offset(y = -einset)
-                                            .then(edgeGesture(3))
-                                    )
+                                    if (isImg) {
+                                        EdgeDot(
+                                            Modifier
+                                                .align(Alignment.TopCenter)
+                                                .offset(y = einset)
+                                                .then(edgeGesture(2))
+                                        )
+                                        EdgeDot(
+                                            Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .offset(y = -einset)
+                                                .then(edgeGesture(3))
+                                        )
+                                    }
                                 }
                             }
                         }
