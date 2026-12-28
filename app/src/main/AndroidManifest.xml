@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
+        android:largeHeap="true"
         android:label="ClipForge"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
