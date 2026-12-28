@@ -256,7 +256,7 @@ fun startExport2(
         else -> 0.10
     }
     var bitrate = (width.toLong() * height.toLong() * 30L * bpp).toInt()
-    bitrate = Math.max(500_000, Math.min(40_000_000, bitrate))
+    bitrate = Math.max(500_000, Math.min(60_000_000, bitrate))
 
     val out = File(context.cacheDir, "export_" + System.currentTimeMillis() + ".mp4")
 
@@ -395,6 +395,11 @@ fun ExportPanel2(
             Chip("480p", vRes == 480) { vRes = 480 }
             Chip("720p", vRes == 720) { vRes = 720 }
             Chip("1080p", vRes == 1080) { vRes = 1080 }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("2K (1440p)", vRes == 1440) { vRes = 1440 }
+            Chip("4K (2160p)", vRes == 2160) { vRes = 2160 }
         }
         Spacer(Modifier.height(6.dp))
         Text("Quality (higher = sharper, bigger file)", color = Theme.sub, fontSize = 12.sp)
