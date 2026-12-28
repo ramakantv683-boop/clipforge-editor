@@ -66,7 +66,13 @@ data class Overlay(
     val opacity: Float = 1f,
     val mask: String = "",
     val crop: String = "",
-    val orig: String = ""
+    val orig: String = "",
+    val font: String = "",
+    val fx: Int = 0,
+    val color2: Int = -16777216,
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val align: Int = 1
 )
 
 // timeline ki audio patti: file projectDir/audio ke andar hoti hai
@@ -184,6 +190,12 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("mask", ov.mask)
         one.put("crop", ov.crop)
         one.put("orig", ov.orig)
+        one.put("font", ov.font)
+        one.put("fx", ov.fx)
+        one.put("color2", ov.color2)
+        one.put("bold", ov.bold)
+        one.put("italic", ov.italic)
+        one.put("align", ov.align)
         ovArr.put(one)
     }
     o.put("overlays", ovArr)
@@ -272,7 +284,13 @@ fun readProject(dir: File): Project? {
                             opacity = one.optDouble("opacity", 1.0).toFloat(),
                             mask = one.optString("mask", ""),
                             crop = one.optString("crop", ""),
-                            orig = one.optString("orig", "")
+                            orig = one.optString("orig", ""),
+                            font = one.optString("font", ""),
+                            fx = one.optInt("fx", 0),
+                            color2 = one.optInt("color2", -16777216),
+                            bold = one.optBoolean("bold", false),
+                            italic = one.optBoolean("italic", false),
+                            align = one.optInt("align", 1)
                         )
                     )
                 }
