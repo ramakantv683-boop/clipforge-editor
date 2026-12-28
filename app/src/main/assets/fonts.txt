@@ -1,0 +1,1903 @@
+42dot Sans|n|L|400,300,500,600,700,800
+ABeeZee|n|L|400,400i
+Abel|n|L|400
+Abhaya Libre|s|L|400,500,600,700,800
+Aboreto|d|L|400
+Abril Fatface|d|L|400
+Abyssinica SIL|s|L|400
+Aclonica|n|L|400
+Acme|n|L|400
+Actor|n|L|400
+Adamina|s|L|400
+ADLaM Display|d|L|400
+Advent Pro|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Afacad|n|L|400,500,600,700,400i,500i,600i,700i
+Afacad Flux|n|L|400,100,200,300,500,600,700,800,900
+Agbalumo|d|L|400
+Agdasima|n|L|400,700
+Agrave Pro|h|L|400,100,200,300,500,600,700
+Agu Display|d|L|400
+Aguafina Script|h|L|400
+Akatab|n|L|400,500,600,700,800,900
+Akaya Kanadaka|d|L|400
+Akaya Telivigala|d|L|400
+Akronim|d|L|400
+Akshar|n|LD|400,300,500,600,700
+Akt|n|L|400,100,200,300,500,600,700,800,900
+Aladin|d|L|400
+Alan Sans|n|L|400,300,500,600,700,800,900
+Alata|n|L|400
+Alatsi|n|L|400
+Albert Sans|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Aldrich|n|L|400
+Alef|n|L|400,700
+Alegreya|s|L|400,500,600,700,800,900,400i,500i,600i,700i,800i,900i
+Alegreya Sans|n|L|400,100,300,500,700,800,900,100i,300i,400i,500i,700i,800i,900i
+Alegreya Sans SC|n|L|400,100,300,500,700,800,900,100i,300i,400i,500i,700i,800i,900i
+Alegreya SC|s|L|400,500,700,800,900,400i,500i,700i,800i,900i
+Aleo|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Alex Brush|h|L|400
+Alexandria|n|L|400,100,200,300,500,600,700,800,900
+Alfa Slab One|d|L|400
+Alice|s|L|400
+Alien Block|d|L|400
+Alike|s|L|400
+Alike Angular|s|L|400
+Alkalami|s|L|400
+Alkatra|d|LD|400,500,600,700
+Allan|d|L|400,700
+Allerta|n|L|400
+Allerta Stencil|n|L|400
+Allison|h|L|400
+Allura|h|L|400
+Almarai|n|L|400,300,700,800
+Almendra|s|L|400,700,400i,700i
+Almendra Display|d|L|400
+Almendra SC|s|L|400
+Alumni Sans|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Alumni Sans Collegiate One|d|L|400,400i
+Alumni Sans Collegiate One SC|d|L|400,400i
+Alumni Sans Inline One|n|L|400,400i
+Alumni Sans Pinstripe|d|L|400,400i
+Alumni Sans SC|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Alyamama|s|L|400,300,500,600,700,800,900
+Amarante|d|L|400
+Amaranth|n|L|400,700,400i,700i
+Amarna|n|L|400,100,200,300,500,600,700,100i,200i,300i,400i,500i,600i,700i
+Amatic SC|h|L|400,700
+Amethysta|s|L|400
+Amiko|n|LD|400,600,700
+Amiri|s|L|400,700,400i,700i
+Amiri Quran|s|L|400
+Amita|h|LD|400,700
+Anaheim|n|L|400,500,600,700,800
+Ancizar Sans|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Ancizar Serif|s|L|400,300,500,600,700,800,900,300i,400i,500i,600i,700i,800i,900i
+Andada Pro|s|L|400,500,600,700,800,400i,500i,600i,700i,800i
+Andika|n|L|400,700,400i,700i
+Anek Bangla|n|L|400,100,200,300,500,600,700,800
+Anek Devanagari|n|LD|400,100,200,300,500,600,700,800
+Anek Gujarati|n|L|400,100,200,300,500,600,700,800
+Anek Gurmukhi|n|L|400,100,200,300,500,600,700,800
+Anek Kannada|n|L|400,100,200,300,500,600,700,800
+Anek Latin|n|L|400,100,200,300,500,600,700,800
+Anek Malayalam|n|L|400,100,200,300,500,600,700,800
+Anek Odia|n|L|400,100,200,300,500,600,700,800
+Anek Tamil|n|L|400,100,200,300,500,600,700,800
+Anek Telugu|n|L|400,100,200,300,500,600,700,800
+Angkor|d|L|400
+Annapurna SIL|s|LD|400,700
+Annie Use Your Telescope|h|L|400
+Anonymous Pro|m|L|400,700,400i,700i
+Anta|n|L|400
+Antic|n|L|400
+Antic Didone|s|L|400
+Antic Slab|s|L|400
+Anton|d|L|400
+Anton SC|d|L|400
+Antonio|d|L|400,100,200,300,500,600,700
+Anuphan|n|L|400,100,200,300,500,600,700
+Anybody|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Aoboshi One|s|L|400
+AR One Sans|n|L|400,500,600,700
+Arapey|s|L|400,400i
+Arbutus|s|L|400
+Arbutus Slab|s|L|400
+Architects Daughter|h|L|400
+Archivo|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Archivo Black|n|L|400
+Archivo Narrow|n|L|400,500,600,700,400i,500i,600i,700i
+Are You Serious|h|L|400
+Aref Ruqaa|s|L|400,700
+Aref Ruqaa Ink|s|L|400,700
+Arima|d|L|400,100,200,300,500,600,700
+Arimo|n|L|400,500,600,700,400i,500i,600i,700i
+Arizonia|h|L|400
+Armata|n|L|400
+Arsenal|n|L|400,700,400i,700i
+Arsenal SC|n|L|400,700,400i,700i
+Artifika|s|L|400
+Arvo|s|L|400,700,400i,700i
+Arya|n|LD|400,700
+Asap|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Asap Condensed|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Asap Sharp|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Asar|s|LD|400
+Asimovian|n|L|400
+Asset|d|L|400
+Assistant|n|L|400,200,300,500,600,700,800
+Asta Sans|n|L|400,300,500,600,700,800
+Astloch|d|L|400,700
+Asul|s|L|400,700
+Athiti|n|L|400,200,300,500,600,700
+Atkinson Hyperlegible|n|L|400,700,400i,700i
+Atkinson Hyperlegible Mono|n|L|400,200,300,500,600,700,800,200i,300i,400i,500i,600i,700i,800i
+Atkinson Hyperlegible Next|n|L|400,200,300,500,600,700,800,200i,300i,400i,500i,600i,700i,800i
+Atma|d|L|400,300,500,600,700
+Atomic Age|d|L|400
+Aubrey|d|L|400
+Audiowide|d|L|400
+Autour One|d|L|400
+Average|s|L|400
+Average Sans|n|L|400
+Averia Gruesa Libre|d|L|400
+Averia Libre|d|L|400,300,700,300i,400i,700i
+Averia Sans Libre|d|L|400,300,700,300i,400i,700i
+Averia Serif Libre|d|L|400,300,700,300i,400i,700i
+Azeret Mono|m|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+B612|n|L|400,700,400i,700i
+B612 Mono|m|L|400,700,400i,700i
+Babylonica|h|L|400
+Bacasime Antique|s|L|400
+Bad Script|h|L|400
+Badeen Display|d|L|400
+Bagel Fat One|d|L|400
+Bahiana|d|L|400
+Bahianita|d|L|400
+Bai Jamjuree|n|L|400,200,300,500,600,700,200i,300i,400i,500i,600i,700i
+Bakbak One|d|LD|400
+Ballet|h|L|400
+Baloo 2|d|LD|400,500,600,700,800
+Baloo Bhai 2|d|L|400,500,600,700,800
+Baloo Bhaijaan 2|d|L|400,500,600,700,800
+Baloo Bhaina 2|d|L|400,500,600,700,800
+Baloo Chettan 2|d|L|400,500,600,700,800
+Baloo Da 2|d|L|400,500,600,700,800
+Baloo Paaji 2|d|L|400,500,600,700,800
+Baloo Tamma 2|d|L|400,500,600,700,800
+Baloo Tammudu 2|d|L|400,500,600,700,800
+Baloo Thambi 2|d|L|400,500,600,700,800
+Balsamiq Sans|d|L|400,700,400i,700i
+Balthazar|s|L|400
+Bangers|d|L|400
+Barlow|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Barlow Condensed|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Barlow Semi Condensed|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Barriecito|d|L|400
+Barrio|d|L|400
+Basic|n|L|400
+Baskervville|s|L|400,500,600,700,400i,500i,600i,700i
+Baskervville SC|s|L|400,500,600,700
+Batang|s|L|400
+BatangChe|s|L|400
+Battambang|d|L|400,100,300,700,900
+Baumans|d|L|400
+Bayon|n|L|400
+BBH Bartle|n|L|400
+BBH Bogle|n|L|400
+BBH Hegarty|n|L|400
+Be Vietnam Pro|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Beau Rivage|h|L|400
+Bebas Neue|d|L|400
+Beiruti|n|L|400,200,300,500,600,700,800,900
+Belanosima|d|L|400,600,700
+Belgrano|s|L|400
+Bellefair|s|L|400
+Belleza|n|L|400
+Bellota|d|L|400,300,700,300i,400i,700i
+Bellota Text|d|L|400,300,700,300i,400i,700i
+BenchNine|n|L|400,300,700
+Benne|s|L|400
+Bentham|s|L|400
+Berkshire Swash|h|L|400
+Besley|s|L|400,500,600,700,800,900,400i,500i,600i,700i,800i,900i
+Betania Patmos|h|L|400
+Betania Patmos GDL|h|L|400
+Betania Patmos Guide Line|d|L|400
+Betania Patmos In|h|L|400
+Betania Patmos In GDL|h|L|400
+Beth Ellen|h|L|400
+Bevan|s|L|400,400i
+Bhavuka|d|LD|400
+BhuTuka Expanded One|s|L|400
+Big Shoulders|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Display|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Display SC|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Inline|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Inline Display|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Inline Display SC|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Inline Text|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Inline Text SC|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Stencil|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Stencil Display|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Stencil Display SC|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Stencil Text|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Stencil Text SC|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Text|d|L|400,100,200,300,500,600,700,800,900
+Big Shoulders Text SC|d|L|400,100,200,300,500,600,700,800,900
+Bigelow Rules|d|L|400
+Bigshot One|d|L|400
+Bilbo|h|L|400
+Bilbo Swash Caps|h|L|400
+BioRhyme|s|L|400,200,300,500,600,700,800
+BioRhyme Expanded|s|L|400,200,300,700,800
+Birthstone|h|L|400
+Birthstone Bounce|h|L|400,500
+Biryani|n|LD|400,200,300,600,700,800,900
+Bitcount|d|L|400,100,200,300,500,600,700,800,900
+Bitcount Grid Double|d|L|400,100,200,300,500,600,700,800,900
+Bitcount Grid Double Ink|d|L|400,100,200,300,500,600,700,800,900
+Bitcount Grid Single|d|L|400,100,200,300,500,600,700,800,900
+Bitcount Grid Single Ink|d|L|400,100,200,300,500,600,700,800,900
+Bitcount Ink|d|L|400,100,200,300,500,600,700,800,900
+Bitcount Prop Double|d|L|400,100,200,300,500,600,700,800,900
+Bitcount Prop Double Ink|d|L|400,100,200,300,500,600,700,800,900
+Bitcount Prop Single|d|L|400,100,200,300,500,600,700,800,900
+Bitcount Prop Single Ink|d|L|400,100,200,300,500,600,700,800,900
+Bitcount Single|d|L|400,100,200,300,500,600,700,800,900
+Bitcount Single Ink|d|L|400,100,200,300,500,600,700,800,900
+Bitter|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+BIZ UDGothic|n|L|400,700
+BIZ UDMincho|s|L|400,700
+BIZ UDPGothic|n|L|400,700
+BIZ UDPMincho|s|L|400,700
+BJCree|s|L|400,500,600,700
+Black And White Picture|d|L|400
+Black Han Sans|n|L|400
+Black Ops One|d|L|400
+Blaka|d|L|400
+Blaka Hollow|d|L|400
+Blaka Ink|d|L|400
+Blinker|n|L|400,100,200,300,600,700,800,900
+Bodoni Moda|s|L|400,500,600,700,800,900,400i,500i,600i,700i,800i,900i
+Bodoni Moda SC|s|L|400,500,600,700,800,900,400i,500i,600i,700i,800i,900i
+Bokor|d|L|400
+Boldonse|d|L|400
+Bona Nova|s|L|400,700,400i
+Bona Nova SC|s|L|400,700,400i
+Bonbon|h|L|400
+Bonheur Royale|h|L|400
+Boogaloo|d|L|400
+Borel|h|L|400
+Bowlby One|d|L|400
+Bowlby One SC|d|L|400
+Bpmf Huninn|n|L|400
+Bpmf Iansui|h|L|400
+Bpmf Zihi Kai Std|n|L|400
+Braah One|n|L|400
+Brawler|s|L|400,700
+Bree Serif|s|L|400
+Bricolage Grotesque|n|L|400,200,300,500,600,700,800
+Briem Hand|h|L|400,100,200,300,500,600,700,800,900
+Bruno Ace|d|L|400
+Bruno Ace SC|d|L|400
+Brygada 1918|s|L|400,500,600,700,400i,500i,600i,700i
+Bubblegum Sans|d|L|400
+Bubbler One|n|L|400
+Buda|d|L|300
+Buenard|s|L|400,500,600,700
+Bungee|d|L|400
+Bungee Color|d|L|400
+Bungee Hairline|d|L|400
+Bungee Inline|d|L|400
+Bungee Outline|d|L|400
+Bungee Shade|d|L|400
+Bungee Spice|d|L|400
+Bungee Tint|d|L|400
+Butcherman|d|L|400
+Butterfly Kids|h|L|400
+Bytesized|n|L|400
+Caacupe One|d|L|400
+Cabin|n|L|400,500,600,700,400i,500i,600i,700i
+Cabin Condensed|n|L|400,500,600,700
+Cabin Sketch|d|L|400,700
+Cactus Classical Serif|s|L|400
+Caesar Dressing|d|L|400
+Cagliostro|n|L|400
+Cairo|d|L|400,200,300,500,600,700,800,900
+Cairo Play|d|L|400,200,300,500,600,700,800,900
+Cal Sans|n|L|400,500,600,700,400i,500i,600i,700i
+Cal Sans Text UI|n|L|400,500,600,700,400i,500i,600i,700i
+Caladea|s|L|400,700,400i,700i
+Calistoga|d|L|400
+Calligraffitti|h|L|400
+Cambay|n|LD|400,700,400i,700i
+Cambo|s|L|400
+Candal|n|L|400
+Cantarell|n|L|400,700,400i,700i
+Cantata One|s|L|400
+Cantora One|n|L|400
+Caprasimo|d|L|400
+Capriola|n|L|400,300,500,600,700
+Caramel|h|L|400
+Carattere|h|L|400
+Cardo|s|L|400,700,400i
+Carlito|n|L|400,700,400i,700i
+Carme|n|L|400
+Carrois Gothic|n|L|400
+Carrois Gothic SC|n|L|400
+Carter One|d|L|400
+Cascadia Code|n|L|400,200,300,500,600,700,200i,300i,400i,500i,600i,700i
+Cascadia Mono|n|L|400,200,300,500,600,700,200i,300i,400i,500i,600i,700i
+Castoro|s|L|400,500,600,700,400i,500i,600i,700i
+Castoro Titling|s|L|400
+Catamaran|n|L|400,100,200,300,500,600,700,800,900
+Caudex|s|L|400,700,400i,700i
+Cause|h|L|400,100,200,300,500,600,700,800,900
+Caveat|h|L|400,500,600,700
+Caveat Brush|h|L|400
+Cedarville Cursive|h|L|400
+Ceviche One|d|L|400
+Chakra Petch|n|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Changa|n|L|400,200,300,500,600,700,800
+Changa One|d|L|400,400i
+Chango|d|L|400
+Charis SIL|s|L|400,700,400i,700i
+Charm|h|L|400,700
+Charmonman|h|L|400,700
+Chathura|n|L|400,100,300,700,800
+Chau Philomene One|n|L|400,400i
+Chela One|d|L|400
+Chelsea Market|d|L|400
+Cherish|h|L|400
+Cherry Bomb One|d|L|400
+Cherry Cream Soda|d|L|400
+Cherry Swash|d|L|400,700
+Chewy|d|L|400
+Chicle|d|L|400
+Chilanka|h|L|400
+Chiron GoRound TC|n|L|400,200,300,500,600,700,800,900
+Chiron Hei HK|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Chiron Sung HK|s|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Chivo|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Chivo Mono|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Chocolate Classical Sans|n|L|400
+Chokokutai|d|L|400
+Chonburi|d|L|400
+Cinzel|s|L|400,500,600,700,800,900
+Cinzel Decorative|d|L|400,700,900
+Clarity City|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Clicker Script|h|L|400
+Climate Crisis|d|L|400
+Coda|d|L|400,800
+Codystar|d|L|400,300
+Coiny|d|L|400
+Combo|d|L|400
+Comfortaa|d|L|400,300,500,600,700
+Comforter|h|L|400
+Comforter Brush|h|L|400
+Comic Neue|h|L|400,300,700,300i,400i,700i
+Comic Relief|d|L|400,700
+Coming Soon|h|L|400
+Comme|n|L|400,100,200,300,500,600,700,800,900
+Commissioner|n|L|400,100,200,300,500,600,700,800,900
+Concert One|d|L|400
+Condiment|h|L|400
+Contrail One|d|L|400
+Convergence|n|L|400
+Cookie|h|L|400
+Copse|s|L|400
+Coral Pixels|d|L|400
+Corben|d|L|400,700
+Corinthia|h|L|400,700
+Cormorant|s|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Cormorant Garamond|s|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Cormorant Infant|s|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Cormorant SC|s|L|400,300,500,600,700
+Cormorant Unicase|s|L|400,300,500,600,700
+Cormorant Upright|s|L|400,300,500,600,700
+Cossette Texte|n|L|400,700
+Cossette Titre|n|L|400,700
+Courgette|h|L|400
+Courier Prime|m|L|400,700,400i,700i
+Cousine|m|L|400,700,400i,700i
+Coustard|s|L|400,900
+Covered By Your Grace|h|L|400
+Crafty Girls|h|L|400
+Creepster|d|L|400
+Creepster Caps|d|L|400
+Crete Round|s|L|400,400i
+Crimson Pro|s|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Crimson Text|s|L|400,600,700,400i,600i,700i
+Croissant One|d|L|400
+Crushed|d|L|400
+Cuprum|n|L|400,500,600,700,400i,500i,600i,700i
+Cute Font|d|L|400
+Cutive|s|L|400
+Cutive Mono|m|L|400
+Dai Banna SIL|s|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Damion|h|L|400
+Dancing Script|h|L|400,500,600,700
+Danfo|s|L|400
+Dangrek|d|L|400
+Darker Grotesque|n|L|400,300,500,600,700,800,900
+Darumadrop One|d|L|400
+Datatype|m|L|400,100,200,300,500,600,700,800,900
+David Libre|s|L|400,500,700
+Dawning of a New Day|h|L|400
+Days One|n|L|400
+Dekko|h|LD|400
+Dela Gothic One|d|L|400
+Delicious Handrawn|h|L|400
+Delius|h|L|400
+Delius Swash Caps|h|L|400
+Delius Unicase|h|L|400,700
+Della Respira|s|L|400
+Denk One|n|L|400
+Devonshire|h|L|400
+Dhurjati|n|L|400
+Dhyana|n|L|400,700
+Didact Gothic|n|L|400
+Digital Numbers|m|L|400
+Diphylleia|s|L|400
+Diplomata|d|L|400
+Diplomata SC|d|L|400
+DM Mono|m|L|400,300,500,300i,400i,500i
+DM Sans|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+DM Serif Display|s|L|400,400i
+DM Serif Text|s|L|400,400i
+Do Hyeon|n|L|400
+Dokdo|d|L|400
+Domine|s|L|400,500,600,700
+Donegal One|s|L|400
+Dongle|n|L|400,300,700
+Doppio One|n|L|400
+Dorsa|n|L|400
+Dosis|n|L|400,200,300,500,600,700,800
+DotGothic16|n|L|400
+Doto|n|L|400,100,200,300,500,600,700,800,900
+Dotum|n|L|400
+DotumChe|n|L|400
+Dr Sugiyama|h|L|400
+Duru Sans|n|L|400
+Dynalight|d|L|400
+DynaPuff|d|L|400,500,600,700
+Eagle Lake|h|L|400
+East Sea Dokdo|h|L|400
+Eater|d|L|400
+EB Garamond|s|L|400,500,600,700,800,400i,500i,600i,700i,800i
+Economica|n|L|400,700,400i,700i
+Eczar|s|LD|400,500,600,700,800
+Edu AU VIC WA NT Arrows|h|L|400,500,600,700
+Edu AU VIC WA NT Dots|h|L|400,500,600,700
+Edu AU VIC WA NT Guides|h|L|400,500,600,700
+Edu AU VIC WA NT Hand|h|L|400,500,600,700
+Edu AU VIC WA NT Pre|h|L|400,500,600,700
+Edu NSW ACT Foundation|h|L|400,500,600,700
+Edu QLD Beginner|h|L|400,500,600,700
+Edu SA Beginner|h|L|400,500,600,700
+Edu TAS Beginner|h|L|400,500,600,700
+Edu VIC WA NT Beginner|h|L|400,500,600,700
+Ek Mukta|n|LD|400,200,300,500,600,700,800
+El Messiri|n|L|400,500,600,700
+Electrolize|n|L|400
+Elms Sans|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Elsie|d|L|400,900
+Elsie Swash Caps|d|L|400,900
+Emblema One|d|L|400
+Emilys Candy|d|L|400
+Encode Sans|n|L|400,100,200,300,500,600,700,800,900
+Encode Sans Condensed|n|L|400,100,200,300,500,600,700,800,900
+Encode Sans Expanded|n|L|400,100,200,300,500,600,700,800,900
+Encode Sans SC|n|L|400,100,200,300,500,600,700,800,900
+Encode Sans Semi Condensed|n|L|400,100,200,300,500,600,700,800,900
+Encode Sans Semi Expanded|n|L|400,100,200,300,500,600,700,800,900
+Engagement|h|L|400
+Englebert|n|L|400
+Enriqueta|s|L|400,500,600,700
+Ephesis|h|L|400
+Epilogue|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Epunda Sans|n|L|400,300,500,600,700,800,900,300i,400i,500i,600i,700i,800i,900i
+Epunda Slab|s|L|400,300,500,600,700,800,900,300i,400i,500i,600i,700i,800i,900i
+Erica One|d|L|400
+Esteban|s|L|400
+Estedad|n|L|400,100,200,300,500,600,700,800,900
+Estonia|h|L|400
+Euphoria Script|h|L|400
+Ewert|d|L|400
+Exile|d|L|400
+Exo|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Exo 2|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Expletus Sans|d|L|400,500,600,700,400i,500i,600i,700i
+Explora|h|L|400
+Faculty Glyphic|n|L|400
+Fahkwang|n|L|400,200,300,500,600,700,200i,300i,400i,500i,600i,700i
+Familjen Grotesk|n|L|400,500,600,700,400i,500i,600i,700i
+Fanwood Text|s|L|400,400i
+Farro|n|L|400,300,500,700
+Farsan|d|L|400
+Fascinate|d|L|400
+Fascinate Inline|d|L|400
+Faster One|d|L|400
+Fasthand|d|L|400
+Fauna One|s|L|400
+Faustina|s|L|400,300,500,600,700,800,300i,400i,500i,600i,700i,800i
+Federant|d|L|400
+Federo|n|L|400
+Felipa|h|L|400
+Fenix|s|L|400
+Festive|h|L|400
+Figtree|n|L|400,300,500,600,700,800,900,300i,400i,500i,600i,700i,800i,900i
+Finger Paint|d|L|400
+Finlandica|n|L|400,500,600,700,400i,500i,600i,700i
+Finlandica Headline|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Finlandica Text|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Fira Code|m|L|400,300,500,600,700
+Fira Mono|m|L|400,500,700
+Fira Sans|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Fira Sans Condensed|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Fira Sans Extra Condensed|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Firjar|n|L|400,100,200,300,500,600,700,800
+Fjalla One|n|L|400
+Fjord One|s|L|400
+Flamenco|d|L|400,300
+Flavors|d|L|400
+Fleur De Leah|h|L|400
+Flow Block|d|L|400
+Flow Circular|d|L|400
+Flow Rounded|d|L|400
+Foldit|d|L|400,100,200,300,500,600,700,800,900
+Fondamento|h|L|400,400i
+Fontdiner Swanky|d|L|400
+Forum|d|L|400
+Fragment Mono|n|L|400,400i
+Fragment Mono SC|n|L|400,400i
+Francois One|n|L|400
+Frank Ruhl Libre|s|L|400,300,500,600,700,800,900
+Fraunces|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Freckle Face|d|L|400
+Fredericka the Great|d|L|400
+Fredoka|n|L|400,300,500,600,700
+Freehand|d|L|400
+Freeman|d|L|400
+Fresca|n|L|400
+Frijole|d|L|400
+Fruktur|d|L|400,400i
+Fugaz One|d|L|400
+Fuggles|h|L|400
+Funnel Display|d|L|400,300,500,600,700,800
+Funnel Sans|n|L|400,300,500,600,700,800,300i,400i,500i,600i,700i,800i
+Fustat|n|L|400,200,300,500,600,700,800
+Fuzzy Bubbles|h|L|400,700
+Ga Maamli|d|L|400
+Gabarito|d|L|400,500,600,700,800,900
+Gabriela|s|L|400
+Gaegu|h|L|400,300,700
+Gafata|n|L|400
+Gajraj One|d|LD|400
+Galada|d|L|400
+Galdeano|n|L|400
+Galindo|d|L|400
+Gamja Flower|h|L|400
+Gantari|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Gasoek One|n|L|400
+Gayathri|n|L|400,100,700
+Geist|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Geist Mono|m|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Geist Pixel|d|L|400
+Geist Serif|s|L|400
+Gelasio|s|L|400,500,600,700,400i,500i,600i,700i
+Gemunu Libre|n|L|400,200,300,500,600,700,800
+Genos|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Gentium Book Plus|s|L|400,700,400i,700i
+Gentium Plus|s|L|400,700,400i,700i
+Geo|n|L|400,400i
+Geologica|n|L|400,100,200,300,500,600,700,800,900
+Geom|n|L|400,300,500,600,700,800,900,300i,400i,500i,600i,700i,800i,900i
+Geomini|n|L|400,200,300,500,600,700,800
+Georama|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Geostar|d|L|400
+Geostar Fill|d|L|400
+Germania One|d|L|400
+GFS Didot|s|L|400
+GFS Neohellenic|n|L|400,700,400i,700i
+Gideon Roman|d|L|400
+Gidole|n|L|400
+Gidugu|n|L|400
+Gilda Display|s|L|400
+Girassol|d|L|400
+Give You Glory|h|L|400
+Glass Antiqua|d|L|400
+Glegoo|s|LD|400,700
+Gloock|d|L|400
+Gloria Hallelujah|h|L|400
+Glory|n|L|400,100,200,300,500,600,700,800,100i,200i,300i,400i,500i,600i,700i,800i
+Gluten|d|L|400,100,200,300,500,600,700,800,900
+Goblin One|d|L|400
+Gochi Hand|h|L|400
+Goldman|d|L|400,700
+Golos Text|n|L|400,500,600,700,800,900
+Google Sans|n|LD|400,500,600,700,400i,500i,600i,700i
+Google Sans Code|m|L|400,300,500,600,700,800,300i,400i,500i,600i,700i,800i
+Google Sans Flex|n|L|400,100,200,300,500,600,700,800,900
+Google Sans Gurage|n|L|400,500,600,700,400i,500i,600i,700i
+Google Sans Khmer Loopless|n|L|400,500,600,700,400i,500i,600i,700i
+Google Sans Lao Loopless|n|L|400,500,600,700,400i,500i,600i,700i
+Google Sans Thai Loopless|n|L|400,500,600,700,400i,500i,600i,700i
+Gorditas|d|L|400,700
+Gothic A1|n|L|400,100,200,300,500,600,700,800,900
+Gotu|n|LD|400
+Goudy Bookletter 1911|s|L|400
+Gowun Batang|s|L|400,700
+Gowun Dodum|n|L|400
+Graduate|s|L|400
+Grand Hotel|h|L|400
+Grandiflora One|s|L|400
+Grandstander|d|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Grape Nuts|h|L|400
+Gravitas One|d|L|400
+Great Vibes|h|L|400
+Grechen Fuemen|h|L|400
+Grenze|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Grenze Gotisch|d|L|400,100,200,300,500,600,700,800,900
+Grey Qo|h|L|400
+Griffy|d|L|400
+Gruppo|d|L|400
+Gudea|n|L|400,700,400i
+Gugi|d|L|400
+Gulim|n|L|400
+GulimChe|n|L|400
+Gulzar|s|L|400
+Gungsuh|s|L|400
+GungsuhChe|s|L|400
+Gupter|s|L|400,500,700
+Gurajada|n|L|400
+Gveret Levin|h|L|400
+Gwendolyn|h|L|400,700
+Habibi|s|L|400
+Hachi Maru Pop|h|L|400
+Hahmlet|s|L|400,100,200,300,500,600,700,800,900
+Halant|s|LD|400,300,500,600,700
+Hammersmith One|n|L|400
+Hanalei|d|L|400
+Hanalei Fill|d|L|400
+Handjet|d|L|400,100,200,300,500,600,700,800,900
+Handlee|h|L|400
+Hanken Grotesk|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Hanuman|s|L|400,100,200,300,500,600,700,800,900
+Happy Monkey|d|L|400
+Harmattan|n|L|400,500,600,700
+Headland One|s|L|400
+Hedvig Letters Sans|n|L|400
+Hedvig Letters Serif|s|L|400
+Heebo|n|L|400,100,200,300,500,600,700,800,900
+Henny Penny|d|L|400
+Hepta Slab|s|L|400,100,200,300,500,600,700,800,900
+Hermeneus One|n|L|400
+Herr Von Muellerhoff|h|L|400
+Hi Melody|h|L|400
+Hibur Mono|m|L|400
+Hina Mincho|s|L|400
+Hind|n|LD|400,300,500,600,700
+Hind Colombo|n|L|400,300,500,600,700
+Hind Guntur|n|L|400,300,500,600,700
+Hind Jalandhar|n|L|400,300,500,600,700
+Hind Kochi|n|L|400,300,500,600,700
+Hind Madurai|n|L|400,300,500,600,700
+Hind Mysuru|n|L|400,300,500,600,700
+Hind Siliguri|n|L|400,300,500,600,700
+Hind Vadodara|n|L|400,300,500,600,700
+Holtwood One SC|s|L|400
+Homemade Apple|h|L|400
+Homenaje|n|L|400
+Honk|d|L|400
+Host Grotesk|n|L|400,300,500,600,700,800,300i,400i,500i,600i,700i,800i
+Hubballi|n|L|400
+Hubot Sans|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Huninn|n|L|400
+Hurricane|h|L|400
+Iansui|h|L|400
+Ibarra Real Nova|s|L|400,500,600,700,400i,500i,600i,700i
+IBM Plex Mono|m|L|400,100,200,300,500,600,700,100i,200i,300i,400i,500i,600i,700i
+IBM Plex Sans|n|L|400,100,200,300,500,600,700,100i,200i,300i,400i,500i,600i,700i
+IBM Plex Sans Arabic|n|L|400,100,200,300,500,600,700
+IBM Plex Sans Condensed|n|L|400,100,200,300,500,600,700,100i,200i,300i,400i,500i,600i,700i
+IBM Plex Sans Devanagari|n|LD|400,100,200,300,500,600,700
+IBM Plex Sans Hebrew|n|L|400,100,200,300,500,600,700
+IBM Plex Sans JP|n|L|400,100,200,300,500,600,700
+IBM Plex Sans KR|n|L|400,100,200,300,500,600,700
+IBM Plex Sans Thai|n|L|400,100,200,300,500,600,700
+IBM Plex Sans Thai Looped|n|L|400,100,200,300,500,600,700
+IBM Plex Serif|s|L|400,100,200,300,500,600,700,100i,200i,300i,400i,500i,600i,700i
+Iceberg|d|L|400
+Iceland|d|L|400
+Idiqlat|s|L|400,200,300
+IM Fell Double Pica|s|L|400,400i
+IM Fell Double Pica SC|s|L|400
+IM Fell DW Pica|s|L|400,400i
+IM Fell DW Pica SC|s|L|400
+IM Fell English|s|L|400,400i
+IM Fell English SC|s|L|400
+IM Fell French Canon|s|L|400,400i
+IM Fell French Canon SC|s|L|400
+IM Fell Great Primer|s|L|400,400i
+IM Fell Great Primer SC|s|L|400
+Imbue|s|L|400,100,200,300,500,600,700,800,900
+Imperial Script|h|L|400
+Imprima|n|L|400
+Inclusive Sans|n|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Inconsolata|n|L|400,200,300,500,600,700,800,900
+Inder|n|L|400
+Indie Flower|h|L|400
+Ingrid Darling|h|L|400
+Inika|s|L|400,700
+Inknut Antiqua|s|LD|400,300,500,600,700,800,900
+Inria Sans|n|L|400,300,700,300i,400i,700i
+Inria Serif|s|L|400,300,700,300i,400i,700i
+Inspiration|h|L|400
+Instrument Sans|n|L|400,500,600,700,400i,500i,600i,700i
+Instrument Serif|s|L|400,400i
+Intel One Mono|m|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Inter|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Inter Tight|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Iosevka Charon|m|L|400,300,500,700,300i,400i,500i,700i
+Iosevka Charon Mono|m|L|400,300,500,700,300i,400i,500i,700i
+Irish Grover|d|L|400
+Island Moments|h|L|400
+Isometra|s|L|400
+Istok Web|n|L|400,700,400i,700i
+Italiana|n|L|400
+Italianno|h|L|400
+Itim|h|L|400
+Jacquard 12|d|L|400
+Jacquard 12 Charted|d|L|400
+Jacquard 24|d|L|400
+Jacquard 24 Charted|d|L|400
+Jacquarda Bastarda 9|d|L|400
+Jacquarda Bastarda 9 Charted|d|L|400
+Jacques Francois|s|L|400
+Jacques Francois Shadow|d|L|400
+Jaini|d|LD|400
+Jaini Purva|d|LD|400
+Jaldi|n|LD|400,700
+Jaro|n|L|400
+Jersey 10|d|L|400
+Jersey 10 Charted|d|L|400
+Jersey 15|d|L|400
+Jersey 15 Charted|d|L|400
+Jersey 20|d|L|400
+Jersey 20 Charted|d|L|400
+Jersey 25|d|L|400
+Jersey 25 Charted|d|L|400
+JetBrains Mono|m|L|400,100,200,300,500,600,700,800,100i,200i,300i,400i,500i,600i,700i,800i
+Jim Nightshade|h|L|400
+Joan|s|L|400
+Jockey One|n|L|400
+Jolly Lodger|d|L|400
+Jomhuria|d|L|400
+Jomolhari|s|L|400
+Josefin Sans|n|L|400,100,200,300,500,600,700,100i,200i,300i,400i,500i,600i,700i
+Josefin Slab|s|L|400,100,200,300,500,600,700,100i,200i,300i,400i,500i,600i,700i
+Jost|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Joti One|d|L|400
+jsMath cmbx10|s|L|400
+jsMath cmex10|s|L|400
+jsMath cmmi10|s|L|400
+jsMath cmr10|s|L|400
+jsMath cmsy10|s|L|400
+jsMath cmti10|s|L|400
+Jua|n|L|400
+Judson|s|L|400,700,400i
+Julee|h|L|400
+Julius Sans One|n|L|400
+Junge|s|L|400
+Jura|n|L|400,300,500,600,700
+Just Another Hand|h|L|400
+Just Me Again Down Here|h|L|400
+K2D|n|L|400,100,200,300,500,600,700,800,100i,200i,300i,400i,500i,600i,700i,800i
+Kablammo|d|L|400
+Kadwa|s|LD|400,700
+Kaisei Decol|s|L|400,500,700
+Kaisei HarunoUmi|s|L|400,500,700
+Kaisei Opti|s|L|400,500,700
+Kaisei Tokumin|s|L|400,500,700,800
+Kalam|h|LD|400,300,700
+Kalnia|s|L|400,100,200,300,500,600,700
+Kalnia Glaze|d|L|400,100,200,300,500,600,700
+Kameron|s|L|400,500,600,700
+Kanchenjunga|n|L|400,500,600,700
+Kanit|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Kantumruy Pro|n|L|400,100,200,300,500,600,700,100i,200i,300i,400i,500i,600i,700i
+Kapakana|h|L|400,300
+Karantina|d|L|400,300,700
+Karla|n|L|400,200,300,500,600,700,800,200i,300i,400i,500i,600i,700i,800i
+Karma|s|LD|400,300,500,600,700
+Katibeh|d|L|400
+Kaushan Script|h|L|400
+Kavivanar|h|L|400
+Kavoon|d|L|400
+Kay Pho Du|s|L|400,500,600,700
+Kdam Thmor Pro|n|L|400
+Keania One|d|L|400
+Kedebideri|n|L|400,500,600,700,800,900
+Kelly Slab|d|L|400
+Kenia|d|L|400
+Khand|n|LD|400,300,500,600,700
+Khula|n|LD|400,300,600,700,800
+Kings|h|L|400
+Kirang Haerang|d|L|400
+Kite One|n|L|400
+Kiwi Maru|s|L|400,300,500
+Klee One|h|L|400,600
+Knewave|d|L|400
+Kodchasan|n|L|400,200,300,500,600,700,200i,300i,400i,500i,600i,700i
+Kode Mono|n|L|400,500,600,700
+Koh Santepheap|s|L|400,100,300,700,900
+KoHo|n|L|400,200,300,500,600,700,200i,300i,400i,500i,600i,700i
+Kolker Brush|h|L|400
+Konkhmer Sleokchher|d|L|400
+Kosugi|n|L|400
+Kosugi Maru|n|L|400
+Kotta One|s|L|400
+Koulen|d|L|400
+Kranky|d|L|400
+Kreon|s|L|400,300,500,600,700
+Kripa|n|LD|400,100,200,300,500,600,700,800,900
+Kristi|h|L|400
+Krona One|n|L|400
+Krub|n|L|400,200,300,500,600,700,200i,300i,400i,500i,600i,700i
+Kufam|n|L|400,500,600,700,800,900,400i,500i,600i,700i,800i,900i
+Kulim Park|n|L|400,200,300,600,700,200i,300i,400i,600i,700i
+Kumar One|d|L|400
+Kumar One Outline|d|L|400
+Kumbh Sans|n|L|400,100,200,300,500,600,700,800,900
+Kurale|s|LD|400
+La Belle Aurore|h|L|400
+Labrada|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Lacquer|d|L|400
+Laila|s|LD|400,300,500,600,700
+Lakki Reddy|h|L|400
+Lalezar|n|L|400
+Lancelot|d|L|400
+Langar|d|L|400
+Lateef|s|L|400,200,300,500,600,700,800
+Lato|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Lavishly Yours|h|L|400
+League Gothic|n|L|400
+League Script|h|L|400
+League Spartan|n|L|400,100,200,300,500,600,700,800,900
+Leckerli One|h|L|400
+Ledger|s|L|400
+Lekton|m|L|400,700,400i
+Lemon|d|L|400
+Lemonada|d|L|400,300,500,600,700
+Lexend|n|L|400,100,200,300,500,600,700,800,900
+Lexend Deca|n|L|400,100,200,300,500,600,700,800,900
+Lexend Exa|n|L|400,100,200,300,500,600,700,800,900
+Lexend Giga|n|L|400,100,200,300,500,600,700,800,900
+Lexend Mega|n|L|400,100,200,300,500,600,700,800,900
+Lexend Peta|n|L|400,100,200,300,500,600,700,800,900
+Lexend Tera|n|L|400,100,200,300,500,600,700,800,900
+Lexend Zetta|n|L|400,100,200,300,500,600,700,800,900
+Libertinus Keyboard|d|L|400
+Libertinus Mono|m|L|400
+Libertinus Sans|n|L|400,700,400i
+Libertinus Serif|s|L|400,600,700,400i,600i,700i
+Libertinus Serif Display|d|L|400
+Libre Barcode 128|d|L|400
+Libre Barcode 128 Text|d|L|400
+Libre Barcode 39|d|L|400
+Libre Barcode 39 Extended|d|L|400
+Libre Barcode 39 Extended Text|d|L|400
+Libre Barcode 39 Text|d|L|400
+Libre Barcode EAN13 Text|d|L|400
+Libre Baskerville|s|L|400,500,600,700,400i,500i,600i,700i
+Libre Bodoni|s|L|400,500,600,700,400i,500i,600i,700i
+Libre Caslon Condensed|s|L|400,500,600,700,400i,500i,600i,700i
+Libre Caslon Display|s|L|400
+Libre Caslon Text|s|L|400,500,600,700,400i,500i,600i,700i
+Libre Franklin|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Licorice|h|L|400
+Life Savers|d|L|400,700,800
+Lilex|m|L|400,100,200,300,500,600,700,100i,200i,300i,400i,500i,600i,700i
+Lilita One|d|L|400
+Lily Script One|d|L|400
+Limelight|d|L|400
+Linden Hill|s|L|400,400i
+LINE Seed JP|n|L|400,100,700,800
+Lisu Bosa|s|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Liter|n|L|400
+Literata|s|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Liu Jian Mao Cao|h|L|400
+Livvic|n|L|400,100,200,300,500,600,700,900,100i,200i,300i,400i,500i,600i,700i,900i
+Lobster|d|L|400
+Lobster Two|d|L|400,700,400i,700i
+Londrina Outline|d|L|400
+Londrina Shadow|d|L|400
+Londrina Sketch|d|L|400
+Londrina Solid|d|L|400,100,300,900
+Long Cang|h|L|400
+Lora|s|L|400,500,600,700,400i,500i,600i,700i
+Love Light|h|L|400
+Love Ya Like A Sister|d|L|400
+Loved by the King|h|L|400
+Lovers Quarrel|h|L|400
+Luckiest Guy|d|L|400
+Lugrasimo|h|L|400
+Lumanosimo|h|L|400
+Lunasima|n|L|400,700
+Lusitana|s|L|400,700
+Lustria|s|L|400
+Luxurious Roman|d|L|400
+Luxurious Script|h|L|400
+LXGW Marker Gothic|n|L|400
+LXGW WenKai Mono TC|m|L|400,300,700
+LXGW WenKai TC|h|L|400,300,700
+M PLUS 1|n|L|400,100,200,300,500,600,700,800,900
+M PLUS 1 Code|m|L|400,100,200,300,500,600,700
+M PLUS 1p|n|L|400,100,300,500,700,800,900
+M PLUS 2|n|L|400,100,200,300,500,600,700,800,900
+M PLUS Code Latin|n|L|400,100,200,300,500,600,700
+M PLUS Rounded 1c|n|L|400,100,300,500,700,800,900
+M PLUS U|n|L|400,100,200,300,500,600,700,800,900
+Ma Shan Zheng|h|L|400
+Macondo|d|L|400
+Macondo Swash Caps|d|L|400
+Mada|n|L|400,200,300,500,600,700,800,900
+Madhuban|n|LD|400,300,500,600,700
+Madimi One|n|L|400
+Magra|n|L|400,700
+Maiden Orange|s|L|400
+Maitree|s|L|400,200,300,500,600,700
+Major Mono Display|m|L|400
+Mako|n|L|400
+Mali|h|L|400,200,300,500,600,700,200i,300i,400i,500i,600i,700i
+Mallanna|n|L|400
+Maname|s|L|400
+Mandali|n|L|400
+Manjari|n|L|400,100,700
+Manrope|n|L|400,200,300,500,600,700,800
+Mansalva|h|L|400
+Manuale|s|L|400,300,500,600,700,800,300i,400i,500i,600i,700i,800i
+Manufacturing Consent|d|L|400
+Marcellus|s|L|400
+Marcellus SC|s|L|400
+Marck Script|h|L|400
+Margarine|d|L|400
+Marhey|d|L|400,300,500,600,700
+Markazi Text|s|L|400,500,600,700
+Marko One|s|L|400
+Marmelad|n|L|400
+Martel|s|LD|400,200,300,600,700,800,900
+Martel Sans|n|LD|400,200,300,600,700,800,900
+Martian Mono|n|L|400,100,200,300,500,600,700,800
+Marvel|n|L|400,700,400i,700i
+Matangi|n|LD|400,300,500,600,700,800,900
+Mate|s|L|400,400i
+Mate SC|s|L|400
+Matemasie|n|L|400
+Maven Pro|n|L|400,500,600,700,800,900
+McLaren|d|L|400
+Mea Culpa|h|L|400
+Meddon|h|L|400
+MedievalSharp|d|L|400
+Medula One|d|L|400
+Meera Inimai|n|L|400
+Megrim|d|L|400
+Meie Script|h|L|400
+Menbere|n|L|400,100,200,300,500,600,700
+Meow Script|h|L|400
+Merge One|n|L|400
+Merienda|h|L|400,300,500,600,700,800,900
+Merriweather|s|L|400,300,500,600,700,800,900,300i,400i,500i,600i,700i,800i,900i
+Merriweather Sans|n|L|400,300,500,600,700,800,300i,400i,500i,600i,700i,800i
+Mervale Script|h|L|400
+Metal|d|L|400
+Metal Mania|d|L|400
+Metamorphous|d|L|400
+Metrophobic|n|L|400
+Metropolitan Line|n|L|400
+Miama|h|L|400i
+Michroma|n|L|400
+Micro 5|d|L|400
+Micro 5 Charted|d|L|400
+Milonga|d|L|400
+Miltonian|d|L|400
+Miltonian Tattoo|d|L|400
+Mina|n|L|400,700
+Mingzat|n|L|400
+Miniver|d|L|400
+Miranda Sans|n|L|400,500,600,700,400i,500i,600i,700i
+Miriam Libre|n|L|400,500,600,700
+Mirza|s|L|400,500,600,700
+Miss Fajardose|h|L|400
+Mitr|n|L|400,200,300,500,600,700
+Mochiy Pop One|n|L|400
+Mochiy Pop P One|n|L|400
+Modak|d|LD|400
+Modern Antiqua|d|L|400
+Moderustic|n|L|400,300,500,600,700,800
+Mogra|d|L|400
+Mohave|n|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Moirai One|d|L|400
+Molengo|n|L|400
+Molle|h|L|400i
+Momo Signature|n|L|400
+Momo Trust Display|n|L|400
+Momo Trust Sans|n|L|400,200,300,500,600,700,800
+Mona Sans|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Monda|n|L|400,500,600,700
+Monofett|m|L|400
+Monomakh|d|L|400
+Monomaniac One|n|L|400
+Monoton|d|L|400
+Monsieur La Doulaise|h|L|400
+Montaga|s|L|400
+Montagu Slab|s|L|400,100,200,300,500,600,700
+MonteCarlo|h|L|400
+Montenegrin Gothic One|s|L|400
+Montez|h|L|400
+Montserrat|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Montserrat Alternates|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Montserrat Subrayada|n|L|400,700
+Montserrat Underline|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Moo Lah Lah|d|L|400
+Mooli|n|L|400
+Moon Dance|h|L|400
+Moul|d|L|400
+Moulpali|n|L|400
+Mountains of Christmas|d|L|400,700
+Mouse Memoirs|n|L|400
+Mozilla Headline|n|L|400,200,300,500,600,700
+Mozilla Text|n|L|400,200,300,500,600,700
+Mr Bedfort|h|L|400
+Mr Dafoe|h|L|400
+Mr De Haviland|h|L|400
+Mrs Saint Delafield|h|L|400
+Mrs Sheppards|h|L|400
+Ms Madi|h|L|400
+Mukta|n|LD|400,200,300,500,600,700,800
+Mukta Mahee|n|L|400,200,300,500,600,700,800
+Mukta Malar|n|L|400,200,300,500,600,700,800
+Mukta Vaani|n|L|400,200,300,500,600,700,800
+Mulish|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Murecho|n|L|400,100,200,300,500,600,700,800,900
+MuseoModerno|d|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+My Soul|h|L|400
+Mynerve|h|L|400
+Mystery Quest|d|L|400
+Nabla|d|L|400
+Namdhinggo|s|L|400,500,600,700,800
+Nanum Brush Script|h|L|400
+Nanum Gothic|n|L|400,700,800
+Nanum Gothic Coding|h|L|400,700
+Nanum Myeongjo|s|L|400,700,800
+Nanum Pen Script|h|L|400
+Narnoor|n|L|400,500,600,700,800
+Nata Sans|n|L|400,100,200,300,500,600,700,800,900
+National Park|n|L|400,200,300,500,600,700,800
+NATS|n|L|400
+Neonderthaw|h|L|400
+Nerko One|h|L|400
+Neucha|h|L|400
+Neuton|s|L|400,200,300,700,800,400i
+Nevermind|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+New Amsterdam|n|L|400
+New Rocker|d|L|400
+New Tegomin|s|L|400
+News Cycle|n|L|400,700
+Newsreader|s|L|400,200,300,500,600,700,800,200i,300i,400i,500i,600i,700i,800i
+Niconne|h|L|400
+Niramit|n|L|400,200,300,500,600,700,200i,300i,400i,500i,600i,700i
+Nixie One|d|L|400
+Nobile|n|L|400,500,700,400i,500i,700i
+Nokora|n|L|400,100,200,300,500,600,700,800,900
+Norican|h|L|400
+Nosifer|d|L|400
+Nosifer Caps|d|L|400
+Notable|n|L|400
+Nothing You Could Do|h|L|400
+Noticia Text|s|L|400,700,400i,700i
+Noto Kufi Arabic|n|L|400,100,200,300,500,600,700,800,900
+Noto Music|n|L|400
+Noto Naskh Arabic|s|L|400,500,600,700
+Noto Nastaliq Urdu|s|L|400,500,600,700
+Noto Rashi Hebrew|s|L|400,100,200,300,500,600,700,800,900
+Noto Sans|n|LD|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Noto Sans Adlam|n|L|400,500,600,700
+Noto Sans Adlam Unjoined|n|L|400,500,600,700
+Noto Sans Anatolian Hieroglyphs|n|L|400
+Noto Sans Arabic|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Armenian|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Avestan|n|L|400
+Noto Sans Balinese|n|L|400,500,600,700
+Noto Sans Bamum|n|L|400,500,600,700
+Noto Sans Bassa Vah|n|L|400,500,600,700
+Noto Sans Batak|n|L|400
+Noto Sans Bengali|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Bhaiksuki|n|L|400
+Noto Sans Brahmi|n|L|400
+Noto Sans Buginese|n|L|400
+Noto Sans Buhid|n|L|400
+Noto Sans Canadian Aboriginal|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Carian|n|L|400
+Noto Sans Caucasian Albanian|n|L|400
+Noto Sans Chakma|n|L|400
+Noto Sans Cham|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Cherokee|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Chorasmian|n|L|400
+Noto Sans Coptic|n|L|400
+Noto Sans Cuneiform|n|L|400
+Noto Sans Cypriot|n|L|400
+Noto Sans Cypro Minoan|n|L|400
+Noto Sans Deseret|n|L|400
+Noto Sans Devanagari|n|LD|400,100,200,300,500,600,700,800,900
+Noto Sans Devanagari UI|n|D|400,100,200,300,500,600,700,800,900
+Noto Sans Display|d|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Noto Sans Duployan|n|L|400,700
+Noto Sans Egyptian Hieroglyphs|n|L|400
+Noto Sans Elbasan|n|L|400
+Noto Sans Elymaic|n|L|400
+Noto Sans Ethiopic|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Georgian|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Glagolitic|n|L|400
+Noto Sans Gothic|n|L|400
+Noto Sans Grantha|n|L|400
+Noto Sans Gujarati|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Gunjala Gondi|n|L|400,500,600,700
+Noto Sans Gurmukhi|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Hanifi Rohingya|n|L|400,500,600,700
+Noto Sans Hanunoo|n|L|400
+Noto Sans Hatran|n|L|400
+Noto Sans Hebrew|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans HK|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Imperial Aramaic|n|L|400
+Noto Sans Indic Siyaq Numbers|n|L|400
+Noto Sans Inscriptional Pahlavi|n|L|400
+Noto Sans Inscriptional Parthian|n|L|400
+Noto Sans Javanese|n|L|400,500,600,700
+Noto Sans JP|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Kaithi|n|L|400
+Noto Sans Kannada|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Kawi|n|L|400,500,600,700
+Noto Sans Kayah Li|n|L|400,500,600,700
+Noto Sans Kharoshthi|n|L|400
+Noto Sans Khmer|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Khojki|n|L|400
+Noto Sans Khudawadi|n|L|400
+Noto Sans KR|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Lao|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Lao Looped|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Lepcha|n|L|400
+Noto Sans Limbu|n|L|400
+Noto Sans Linear A|n|L|400
+Noto Sans Linear B|n|L|400
+Noto Sans Lisu|n|L|400,500,600,700
+Noto Sans Lycian|n|L|400
+Noto Sans Lydian|n|L|400
+Noto Sans Mahajani|n|L|400
+Noto Sans Malayalam|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Mandaic|n|L|400
+Noto Sans Manichaean|n|L|400
+Noto Sans Marchen|n|L|400
+Noto Sans Masaram Gondi|n|L|400
+Noto Sans Mayan Numerals|n|L|400
+Noto Sans Medefaidrin|n|L|400,500,600,700
+Noto Sans Meetei Mayek|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Mende Kikakui|n|L|400
+Noto Sans Meroitic|n|L|400
+Noto Sans Miao|n|L|400
+Noto Sans Modi|n|L|400
+Noto Sans Mongolian|n|L|400
+Noto Sans Mono|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Mro|n|L|400
+Noto Sans Multani|n|L|400
+Noto Sans Myanmar|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Nabataean|n|L|400
+Noto Sans Nag Mundari|n|L|400,500,600,700
+Noto Sans Nandinagari|n|L|400
+Noto Sans New Tai Lue|n|L|400,500,600,700
+Noto Sans Newa|n|L|400
+Noto Sans NKo|n|L|400
+Noto Sans NKo Unjoined|n|L|400,500,600,700
+Noto Sans Nushu|n|L|400
+Noto Sans Ogham|n|L|400
+Noto Sans Ol Chiki|n|L|400,500,600,700
+Noto Sans Old Hungarian|n|L|400
+Noto Sans Old Italic|n|L|400
+Noto Sans Old North Arabian|n|L|400
+Noto Sans Old Permic|n|L|400
+Noto Sans Old Persian|n|L|400
+Noto Sans Old Sogdian|n|L|400
+Noto Sans Old South Arabian|n|L|400
+Noto Sans Old Turkic|n|L|400
+Noto Sans Oriya|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Osage|n|L|400
+Noto Sans Osmanya|n|L|400
+Noto Sans Pahawh Hmong|n|L|400
+Noto Sans Palmyrene|n|L|400
+Noto Sans Pau Cin Hau|n|L|400
+Noto Sans PhagsPa|n|L|400
+Noto Sans Phoenician|n|L|400
+Noto Sans Psalter Pahlavi|n|L|400
+Noto Sans Rejang|n|L|400
+Noto Sans Runic|n|L|400
+Noto Sans Samaritan|n|L|400
+Noto Sans Saurashtra|n|L|400
+Noto Sans SC|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Sharada|n|L|400
+Noto Sans Shavian|n|L|400
+Noto Sans Siddham|n|L|400
+Noto Sans SignWriting|n|L|400
+Noto Sans Sinhala|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Sogdian|n|L|400
+Noto Sans Sora Sompeng|n|L|400,500,600,700
+Noto Sans Soyombo|n|L|400
+Noto Sans Sundanese|n|L|400,500,600,700
+Noto Sans Sunuwar|n|L|400
+Noto Sans Syloti Nagri|n|L|400
+Noto Sans Symbols|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Symbols 2|n|L|400
+Noto Sans Syriac|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Syriac Eastern|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Syriac Western|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Tagalog|n|L|400
+Noto Sans Tagbanwa|n|L|400
+Noto Sans Tai Le|n|L|400
+Noto Sans Tai Tham|n|L|400,500,600,700
+Noto Sans Tai Viet|n|L|400
+Noto Sans Takri|n|L|400
+Noto Sans Tamil|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Tamil Supplement|n|L|400
+Noto Sans Tangsa|n|L|400,500,600,700
+Noto Sans TC|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Telugu|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Thaana|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Thai|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Thai Looped|n|L|400,100,200,300,500,600,700,800,900
+Noto Sans Tifinagh|n|L|400
+Noto Sans Tirhuta|n|L|400
+Noto Sans Ugaritic|n|L|400
+Noto Sans Vai|n|L|400
+Noto Sans Vithkuqi|n|L|400,500,600,700
+Noto Sans Wancho|n|L|400
+Noto Sans Warang Citi|n|L|400
+Noto Sans Yi|n|L|400
+Noto Sans Zanabazar Square|n|L|400
+Noto Serif|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Noto Serif Ahom|s|L|400
+Noto Serif Armenian|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Balinese|s|L|400
+Noto Serif Bengali|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Devanagari|s|LD|400,100,200,300,500,600,700,800,900
+Noto Serif Display|d|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Noto Serif Dives Akuru|s|L|400
+Noto Serif Dogra|s|L|400
+Noto Serif Ethiopic|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Georgian|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Grantha|s|L|400
+Noto Serif Gujarati|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Gurmukhi|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Hebrew|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Hentaigana|s|L|400,200,300,500,600,700,800,900
+Noto Serif HK|s|L|400,200,300,500,600,700,800,900
+Noto Serif JP|s|L|400,200,300,500,600,700,800,900
+Noto Serif Kannada|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Khitan Small Script|s|L|400
+Noto Serif Khmer|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Khojki|s|L|400,500,600,700
+Noto Serif KR|s|L|400,200,300,500,600,700,800,900
+Noto Serif Lao|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Makasar|s|L|400
+Noto Serif Malayalam|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif NP Hmong|s|L|400,500,600,700
+Noto Serif Old Uyghur|s|L|400
+Noto Serif Oriya|s|L|400,500,600,700
+Noto Serif Ottoman Siyaq|s|L|400
+Noto Serif SC|s|L|400,200,300,500,600,700,800,900
+Noto Serif Sinhala|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Tamil|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Noto Serif Tangut|s|L|400
+Noto Serif TC|s|L|400,200,300,500,600,700,800,900
+Noto Serif Telugu|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Thai|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Tibetan|s|L|400,100,200,300,500,600,700,800,900
+Noto Serif Todhri|s|L|400
+Noto Serif Toto|s|L|400,500,600,700
+Noto Serif Vithkuqi|s|L|400,500,600,700
+Noto Serif Yezidi|s|L|400,500,600,700
+Noto Traditional Nushu|n|L|400,300,500,600,700
+Noto Znamenny Musical Notation|n|L|400
+Nova Cut|d|L|400
+Nova Flat|d|L|400
+Nova Mono|m|L|400
+Nova Oval|d|L|400
+Nova Round|d|L|400
+Nova Script|d|L|400
+Nova Slim|d|L|400
+Nova Square|d|L|400
+NTR|n|L|400
+Numans|n|L|400
+Nunito|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Nunito Sans|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Nuosu SIL|n|L|400
+Odibee Sans|d|L|400
+Odor Mean Chey|s|L|400
+Offside|d|L|400
+OFL Sorts Mill Goudy TT|s|L|400,400i
+Oi|d|L|400
+Ojuju|n|L|400,200,300,500,600,700,800
+Old Standard TT|s|L|400,700,400i
+Oldenburg|d|L|400
+Ole|h|L|400
+Oleo Script|d|L|400,700
+Oleo Script Swash Caps|d|L|400,700
+Onest|n|L|400,100,200,300,500,600,700,800,900
+Oooh Baby|h|L|400
+Open Sans|n|L|400,300,500,600,700,800,300i,400i,500i,600i,700i,800i
+Oranienbaum|s|L|400
+Orbit|n|L|400
+Orbitron|n|L|400,500,600,700,800,900
+Oregano|d|L|400,400i
+Orelega One|d|L|400
+Orienta|n|L|400
+Original Surfer|d|L|400
+Oswald|n|L|400,200,300,500,600,700
+Otomanopee One|n|L|400
+Outfit|n|L|400,100,200,300,500,600,700,800,900
+Over the Rainbow|h|L|400
+Overlock|d|L|400,700,900,400i,700i,900i
+Overlock SC|d|L|400
+Overpass|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Overpass Mono|m|L|400,300,500,600,700
+Ovo|s|L|400
+Oxanium|d|L|400,200,300,500,600,700,800
+Oxygen|n|L|400,300,700
+Oxygen Mono|m|L|400
+Pacifico|h|L|400
+Padauk|n|L|400,700
+Padyakke Expanded One|s|L|400
+Palanquin|n|LD|400,100,200,300,500,600,700
+Palanquin Dark|n|LD|400,500,600,700
+Palette Mosaic|d|L|400
+Pangolin|h|L|400
+Paprika|d|L|400
+Parastoo|s|L|400,500,600,700
+Parisienne|h|L|400
+Parkinsans|n|L|400,300,500,600,700,800
+Passero One|d|L|400
+Passion One|d|L|400,700,900
+Passions Conflict|h|L|400
+Pathway Extreme|d|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Pathway Gothic One|n|L|400
+Patrick Hand|h|L|400
+Patrick Hand SC|h|L|400
+Pattaya|n|L|400
+Patua One|d|L|400
+Pavanam|n|L|400
+Paytone One|n|L|400
+Peddana|s|L|400
+Peralta|s|L|400
+Permanent Marker|h|L|400
+Petemoss|h|L|400
+Petit Formal Script|h|L|400
+Petrona|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Philosopher|n|L|400,700,400i,700i
+Phudu|d|L|400,300,500,600,700,800,900
+Piazzolla|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Piedra|d|L|400
+Pinyon Script|h|L|400
+Pirata One|d|L|400
+Pixelify Sans|d|L|400,500,600,700
+Plaster|d|L|400
+Platypi|s|L|400,300,500,600,700,800,300i,400i,500i,600i,700i,800i
+Play|n|L|400,700
+Playball|d|L|400
+Playfair|d|L|400,300,500,600,700,800,900,300i,400i,500i,600i,700i,800i,900i
+Playfair Display|s|L|400,500,600,700,800,900,400i,500i,600i,700i,800i,900i
+Playfair Display SC|s|L|400,700,900,400i,700i,900i
+Playpen Sans|h|L|400,100,200,300,500,600,700,800
+Playpen Sans Arabic|h|L|400,100,200,300,500,600,700,800
+Playpen Sans Deva|h|LD|400,100,200,300,500,600,700,800
+Playpen Sans Hebrew|h|L|400,100,200,300,500,600,700,800
+Playpen Sans Thai|h|L|400,100,200,300,500,600,700,800
+Pliant|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Plus Jakarta Sans|n|L|400,200,300,500,600,700,800,200i,300i,400i,500i,600i,700i,800i
+Pochaevsk|d|L|400
+Podkova|s|L|400,500,600,700,800
+Poetsen One|d|L|400
+Poiret One|d|L|400
+Poller One|d|L|400
+Poltawski Nowy|s|L|400,500,600,700,400i,500i,600i,700i
+Poly|s|L|400,400i
+Pompiere|d|L|400
+Ponnala|d|L|400
+Ponomar|d|L|400
+Pontano Sans|n|L|400,300,500,600,700
+Poor Story|d|L|400
+Poppins|n|LD|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Port Lligat Sans|n|L|400
+Port Lligat Slab|s|L|400
+Porter Sans Block|d|L|400
+Potta One|d|L|400
+Pragati Narrow|n|LD|400,700
+Praise|h|L|400
+Prata|s|L|400
+Preahvihear|n|L|400
+Press Start 2P|d|L|400
+Pridi|s|L|400,200,300,500,600,700
+Princess Sofia|h|L|400
+Prociono|s|L|400
+Prompt|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Prosto One|d|L|400
+Protest Guerrilla|d|L|400
+Protest Revolution|d|L|400
+Protest Riot|d|L|400
+Protest Strike|d|L|400
+Proza Libre|n|L|400,500,600,700,800,400i,500i,600i,700i,800i
+PT Mono|m|L|400
+PT Sans|n|L|400,700,400i,700i
+PT Sans Caption|n|L|400,700
+PT Sans Narrow|n|L|400,700
+PT Serif|s|L|400,700,400i,700i
+PT Serif Caption|s|L|400,400i
+Public Sans|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Puppies Play|h|L|400
+Puritan|n|L|400,700,400i,700i
+Purple Purse|d|L|400
+Pushster|d|L|400
+Qahiri|n|L|400
+Quando|s|L|400
+Quantico|n|L|400,700,400i,700i
+Quattrocento|s|L|400,700
+Quattrocento Sans|n|L|400,700,400i,700i
+Questrial|n|L|400
+Quicksand|n|L|400,300,500,600,700
+Quintessential|h|L|400
+Qwigley|h|L|400
+Qwitcher Grypen|h|L|400,700
+Racing Sans One|d|L|400
+Radio Canada|n|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Radio Canada Big|n|L|400,500,600,700,400i,500i,600i,700i
+Radley|s|L|400,400i
+Rajdhani|n|LD|400,300,500,600,700
+Rakkas|d|L|400
+Raleway|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Raleway Dots|d|L|400
+Ramabhadra|n|L|400
+Ramaraja|s|L|400
+Rambla|n|L|400,700,400i,700i
+Rammetto One|d|L|400
+Rampart One|d|L|400
+Ramsina|s|L|400
+Ranchers|d|L|400
+Rancho|h|L|400
+Ranga|d|LD|400,700
+Rasa|s|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Rationale|n|L|400
+Ravi Prakash|d|L|400
+Readex Pro|n|L|400,200,300,500,600,700
+Recursive|n|L|400,300,500,600,700,800,900
+Red Hat Display|n|L|400,300,500,600,700,800,900,300i,400i,500i,600i,700i,800i,900i
+Red Hat Mono|n|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Red Hat Text|n|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Red Rose|d|L|400,300,500,600,700
+Redacted|d|L|400
+Redacted Script|d|L|400,300,700
+Redaction|s|L|400,700,400i
+Redaction 10|s|L|400,700,400i
+Redaction 100|d|L|400,700,400i
+Redaction 20|s|L|400,700,400i
+Redaction 35|d|L|400,700,400i
+Redaction 50|d|L|400,700,400i
+Redaction 70|d|L|400,700,400i
+Reddit Mono|m|L|400,200,300,500,600,700,800,900
+Reddit Sans|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Reddit Sans Condensed|n|L|400,200,300,500,600,700,800,900
+Redressed|h|L|400
+Reem Kufi|n|L|400,500,600,700
+Reem Kufi Fun|n|L|400,500,600,700
+Reem Kufi Ink|n|L|400
+Reenie Beanie|h|L|400
+Reggae One|d|L|400
+REM|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Rethink Sans|n|L|400,500,600,700,800,400i,500i,600i,700i,800i
+Revalia|d|L|400
+Rhodium Libre|s|LD|400
+Ribeye|d|L|400
+Ribeye Marrow|d|L|400
+Righteous|d|L|400
+Risque|d|L|400
+Road Rage|d|L|400
+Roboto|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Roboto Condensed|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Roboto Flex|n|L|400,100,200,300,500,600,700,800,900
+Roboto Mono|m|L|400,100,200,300,500,600,700,100i,200i,300i,400i,500i,600i,700i
+Roboto Serif|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Roboto Slab|s|L|400,100,200,300,500,600,700,800,900
+Rochester|h|L|400
+Rock 3D|d|L|400
+Rock Salt|h|L|400
+RocknRoll One|n|L|400
+Rokkitt|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Romanesco|h|L|400
+Ropa Sans|n|L|400,400i
+Rosario|n|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Rosarivo|s|L|400,400i
+Rouge Script|h|L|400
+Rowdies|d|L|400,300,700
+Rozha One|s|LD|400
+Rubik|n|L|400,300,500,600,700,800,900,300i,400i,500i,600i,700i,800i,900i
+Rubik 80s Fade|d|L|400
+Rubik Beastly|d|L|400
+Rubik Broken Fax|d|L|400
+Rubik Bubbles|d|L|400
+Rubik Burned|d|L|400
+Rubik Dirt|d|L|400
+Rubik Distressed|d|L|400
+Rubik Doodle Shadow|d|L|400
+Rubik Doodle Triangles|d|L|400
+Rubik Gemstones|d|L|400
+Rubik Glitch|d|L|400
+Rubik Glitch Pop|d|L|400
+Rubik Iso|d|L|400
+Rubik Lines|d|L|400
+Rubik Maps|d|L|400
+Rubik Marker Hatch|d|L|400
+Rubik Maze|d|L|400
+Rubik Microbe|d|L|400
+Rubik Mono One|n|L|400
+Rubik Moonrocks|d|L|400
+Rubik One|n|L|400
+Rubik Pixels|d|L|400
+Rubik Puddles|d|L|400
+Rubik Scribble|d|L|400
+Rubik Spray Paint|d|L|400
+Rubik Storm|d|L|400
+Rubik Vinyl|d|L|400
+Rubik Wet Paint|d|L|400
+Ruda|n|L|400,500,600,700,800,900
+Rufina|s|L|400,700
+Ruge Boogie|h|L|400
+Ruluko|n|L|400
+Rum Raisin|n|L|400
+Ruslan Display|d|L|400
+Russo One|n|L|400
+Ruthie|h|L|400
+Ruwudu|s|L|400,500,600,700
+Rye|d|L|400
+Sacramento|h|L|400
+Sahitya|s|LD|400,700
+Sail|d|L|400
+Saira|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Saira Condensed|n|L|400,100,200,300,500,600,700,800,900
+Saira Extra Condensed|n|L|400,100,200,300,500,600,700,800,900
+Saira Semi Condensed|n|L|400,100,200,300,500,600,700,800,900
+Saira Stencil|d|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Saira Stencil One|d|L|400
+Salsa|d|L|400
+Sanchez|s|L|400,400i
+Sancreek|d|L|400
+Sankofa Display|n|L|400
+Sansation|n|L|400,300,700,300i,400i,700i
+Sansita|n|L|400,700,800,900,400i,700i,800i,900i
+Sansita One|d|L|400
+Sansita Swashed|d|L|400,300,500,600,700,800,900
+Sarabun|n|L|400,100,200,300,500,600,700,800,100i,200i,300i,400i,500i,600i,700i,800i
+Sarala|n|LD|400,700
+Sarina|d|L|400
+Sarpanch|n|LD|400,500,600,700,800,900
+Sassy Frass|h|L|400
+Satisfy|h|L|400
+Savate|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Sawarabi Gothic|n|L|400
+Sawarabi Mincho|s|L|400
+Scada|n|L|400,700,400i,700i
+Scheherazade New|s|L|400,500,600,700
+Schibsted Grotesk|n|L|400,500,600,700,800,900,400i,500i,600i,700i,800i,900i
+Schoolbell|h|L|400
+Science Gothic|n|L|400,100,200,300,500,600,700,800,900
+Scope One|s|L|400
+Scoutie Sans|n|L|400,200,300,500,600,700,800,200i,300i,400i,500i,600i,700i,800i
+Seaweed Script|d|L|400
+Secular One|n|L|400
+Sedan|s|L|400,400i
+Sedan SC|s|L|400
+Sedgwick Ave|h|L|400
+Sedgwick Ave Display|h|L|400
+Sekuya|d|L|400
+Sen|n|L|400,500,600,700,800
+Send Flowers|h|L|400
+Sevillana|d|L|400
+Seymour One|n|L|400
+Shadows Into Light|h|L|400
+Shadows Into Light Two|h|L|400
+Shafarik|d|L|400
+Shalimar|h|L|400
+Shantell Sans|d|L|400,300,500,600,700,800,300i,400i,500i,600i,700i,800i
+Shanti|n|L|400
+Share|n|L|400,700,400i,700i
+Share Tech|n|L|400
+Share Tech Mono|m|L|400
+Shippori Antique|n|L|400
+Shippori Antique B1|n|L|400
+Shippori Mincho|s|L|400,500,600,700,800
+Shippori Mincho B1|s|L|400,500,600,700,800
+Shizuru|d|L|400
+Shojumaru|d|L|400
+Short Stack|h|L|400
+Shrikhand|d|L|400
+Sigmar|d|L|400
+Sigmar One|d|L|400
+Signika|n|L|400,300,500,600,700
+Signika Negative|n|L|400,300,500,600,700
+Signika Negative SC|n|L|400,300,600,700
+Signika SC|n|L|400,300,500,600,700
+Silkscreen|d|L|400,700
+Simonetta|d|L|400,900,400i,900i
+Sintony|n|L|400,700
+Sirin Stencil|d|L|400
+Sirivennela|n|L|400
+Sistype|n|L|400,700,400i
+Sitara|s|LD|400,700,400i,700i
+Six Caps|n|L|400
+Sixtyfour|m|L|400
+Sixtyfour Convergence|m|L|400
+Skranji|d|L|400,700
+Slabo 13px|s|L|400
+Slabo 27px|s|L|400
+Slackey|d|L|400
+Slackside One|h|L|400
+Smokum|d|L|400
+Smooch|h|L|400
+Smooch Sans|n|L|400,100,200,300,500,600,700,800,900
+Smythe|d|L|400
+SN Pro|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Sniglet|d|L|400,800
+Snippet|n|L|400
+Snowburst One|d|L|400
+Sofadi One|d|L|400
+Sofia|h|L|400
+Sofia Sans|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Sofia Sans Condensed|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Sofia Sans Extra Condensed|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Sofia Sans Semi Condensed|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Solitreo|h|L|400
+Solway|s|L|400,300,500,700,800
+Sometype Mono|m|L|400,500,600,700,400i,500i,600i,700i
+Sono|m|L|400,200,300,500,600,700,800
+Sonsie One|d|L|400
+Sora|n|L|400,100,200,300,500,600,700,800
+Sorts Mill Goudy|s|L|400,400i
+Sour Gummy|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Source Code Pro|m|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Source Sans 3|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Source Serif 4|s|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Space Grotesk|n|L|400,300,500,600,700
+Space Mono|m|L|400,700,400i,700i
+Special Elite|d|L|400
+Special Gothic|n|L|400,500,600,700
+Special Gothic Condensed One|n|L|400
+Special Gothic Expanded One|n|L|400
+Spectral|s|L|400,200,300,500,600,700,800,200i,300i,400i,500i,600i,700i,800i
+Spectral SC|s|L|400,200,300,500,600,700,800,200i,300i,400i,500i,600i,700i,800i
+Spicy Rice|d|L|400
+Spinnaker|n|L|400
+Spirax|d|L|400
+Splash|h|L|400
+Spline Sans|n|L|400,300,500,600,700
+Spline Sans Mono|n|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Squada One|d|L|400
+Square Peg|h|L|400
+Sree Krushnadevaraya|s|L|400
+Sriracha|h|L|400
+Srisakdi|d|L|400,700
+Staatliches|d|L|400
+Stack Sans Headline|n|L|400,200,300,500,600,700
+Stack Sans Notch|n|L|400,200,300,500,600,700
+Stack Sans Text|n|L|400,200,300,500,600,700
+Stalemate|h|L|400
+Stalinist One|d|L|400
+Stardos Stencil|d|L|400,700
+Stick|n|L|400
+Stick No Bills|n|L|400,200,300,500,600,700,800
+Stint Ultra Condensed|s|L|400
+Stint Ultra Expanded|s|L|400
+STIX Two Text|s|L|400,500,600,700,400i,500i,600i,700i
+Stoke|s|L|400,300
+Story Script|n|L|400
+Strait|n|L|400
+Strichpunkt Sans|n|L|400,500,600,700,800,900
+Strong|n|L|400
+Style Script|h|L|400
+Sue Ellen Francisco|h|L|400
+Suez One|s|L|400
+Sulphur Point|n|L|400,300,700
+Sumana|s|LD|400,700
+Sunshiney|h|L|400
+Supermercado One|d|L|400
+Sura|s|LD|400,700
+Suranna|s|L|400
+Suravaram|s|L|400
+SUSE|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+SUSE Mono|n|L|400,100,200,300,500,600,700,800,100i,200i,300i,400i,500i,600i,700i,800i
+Suwannaphum|s|L|400,100,300,700,900
+Swanky and Moo Moo|h|L|400
+Syncopate|n|L|400,700
+Syne|d|L|400,500,600,700,800
+Syne Mono|m|L|400
+Syne Tactile|d|L|400
+Tac One|n|L|400
+Tagesschrift|d|L|400
+Tai Heritage Pro|s|L|400,700
+Tajawal|n|L|400,200,300,500,700,800,900
+Tangerine|h|L|400,700
+Tapestry|h|L|400
+Taprom|d|L|400
+TASA Explorer|n|L|400,500,600,700,800
+TASA Orbiter|n|L|400,500,600,700,800
+Tauri|n|L|400
+Taviraj|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Teachers|n|L|400,500,600,700,800,400i,500i,600i,700i,800i
+Teko|n|LD|400,300,500,600,700
+Tektur|n|L|400,500,600,700,800,900
+Telex|n|L|400
+Tenali Ramakrishna|n|L|400
+Tenor Sans|n|L|400
+Text Me One|n|L|400
+Texturina|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Thabit|s|L|400,700,400i,700i
+Thasadith|n|L|400,700,400i,700i
+The Girl Next Door|h|L|400
+The Nautigal|h|L|400,700
+Tienne|s|L|400,700,900
+TikTok Sans|n|L|400,300,500,600,700,800,900
+Tillana|d|LD|400,500,600,700,800
+Tilt Neon|d|L|400
+Tilt Prism|d|L|400
+Tilt Warp|d|L|400
+Timmana|n|L|400
+Tinos|s|L|400,700,400i,700i
+Tiny5|d|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Tiny5 Duo|d|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Tiro Bangla|s|L|400,400i
+Tiro Devanagari Hindi|s|LD|400,400i
+Tiro Devanagari Marathi|s|LD|400,400i
+Tiro Devanagari Sanskrit|s|LD|400,400i
+Tiro Gurmukhi|s|L|400,400i
+Tiro Kannada|s|L|400,400i
+Tiro Tamil|s|L|400,400i
+Tiro Telugu|s|L|400,400i
+Tirra|n|L|400,500,600,700,800,900
+Titan One|d|L|400
+Titillium Web|n|L|400,200,300,600,700,900,200i,300i,400i,600i,700i
+Tomorrow|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Tourney|d|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Trade Winds|d|L|400
+Train One|d|L|400
+Triodion|d|L|400
+Trirong|s|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Trispace|n|L|400,100,200,300,500,600,700,800
+Trocchi|s|L|400
+Trochut|d|L|400,700,400i
+Truculenta|n|L|400,100,200,300,500,600,700,800,900
+Trykker|s|L|400
+Tsukimi Rounded|n|L|400,300,500,600,700
+Tuffy|n|L|400,700,400i,700i
+Tulpen One|d|L|400
+Turret Road|d|L|400,200,300,500,700,800
+Twinkle Star|h|L|400
+Ubuntu|n|L|400,300,500,700,300i,400i,500i,700i
+Ubuntu Condensed|n|L|400
+Ubuntu Mono|m|L|400,700,400i,700i
+Ubuntu Sans|n|L|400,100,200,300,500,600,700,800,100i,200i,300i,400i,500i,600i,700i,800i
+Ubuntu Sans Mono|m|L|400,500,600,700,400i,500i,600i,700i
+Uchen|s|L|400
+Ultra|s|L|400
+Unbounded|n|L|400,200,300,500,600,700,800,900
+Uncial Antiqua|d|L|400
+Underdog|d|L|400
+Unica One|d|L|400
+UnifrakturCook|d|L|700
+UnifrakturMaguntia|d|L|400
+Unkempt|d|L|400,700
+Unlock|d|L|400
+Unna|s|L|400,700,400i,700i
+UoqMunThenKhung|s|L|400
+Updock|h|L|400
+Urbanist|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Valley Sans|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Vampiro One|d|L|400
+Varela|n|L|400
+Varela Round|n|L|400
+Varta|n|L|400,300,500,600,700
+Vast Shadow|s|L|400
+Vazirmatn|n|L|400,100,200,300,500,600,700,800,900
+Vend Sans|n|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Vesper Libre|s|LD|400,500,700,900
+Viaoda Libre|d|L|400
+Vibes|d|L|400
+Vibur|h|L|400
+Victor Mono|n|L|400,100,200,300,500,600,700,100i,200i,300i,400i,500i,600i,700i
+Vidaloka|s|L|400
+Viga|n|L|400
+Vina Sans|d|L|400
+Voces|n|L|400
+Volkhov|s|L|400,700,400i,700i
+Vollkorn|s|L|400,500,600,700,800,900,400i,500i,600i,700i,800i,900i
+Vollkorn SC|s|L|400,600,700,900
+Voltaire|n|L|400
+VT323|m|L|400
+Vujahday Script|h|L|400
+Waiting for the Sunrise|h|L|400
+Wallpoet|d|L|400
+Walter Turncoat|h|L|400
+Warnes|d|L|400
+Water Brush|h|L|400
+Waterfall|h|L|400
+WDXL Lubrifont JP N|n|L|400
+WDXL Lubrifont SC|n|L|400
+WDXL Lubrifont TC|n|L|400
+Wellfleet|s|L|400
+Wendy One|n|L|400
+Whisper|h|L|400
+WindSong|h|L|400,500
+Winky Rough|n|L|400,300,500,600,700,800,900,300i,400i,500i,600i,700i,800i,900i
+Winky Sans|n|L|400,300,500,600,700,800,900,300i,400i,500i,600i,700i,800i,900i
+Wire One|n|L|400
+Wittgenstein|s|L|400,500,600,700,800,900,400i,500i,600i,700i,800i,900i
+Wix Madefor Display|n|L|400,500,600,700,800
+Wix Madefor Text|n|L|400,500,600,700,800,400i,500i,600i,700i,800i
+Work Sans|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Workbench|m|L|400
+Xanh Mono|m|L|400,400i
+Xmind|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Yaldevi|n|L|400,200,300,500,600,700
+Yaldevi Colombo|n|L|400,200,300,500,600,700
+Yanone Kaffeesatz|n|L|400,200,300,500,600,700
+Yantramanav|n|LD|400,100,300,500,700,900
+Yarndings 12|d|L|400
+Yarndings 12 Charted|d|L|400
+Yarndings 20|d|L|400
+Yarndings 20 Charted|d|L|400
+Yatra One|d|LD|400
+Yellowtail|h|L|400
+Yeon Sung|d|L|400
+Yeseva One|d|L|400
+Yesteryear|h|L|400
+Yomogi|h|L|400
+Young Serif|s|L|400
+Yrsa|s|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Ysabeau|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Ysabeau Infant|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Ysabeau Office|n|L|400,100,200,300,500,600,700,800,900,100i,200i,300i,400i,500i,600i,700i,800i,900i
+Ysabeau SC|n|L|400,100,200,300,500,600,700,800,900
+Yuji Boku|s|L|400
+Yuji Hentaigana Akari|h|L|400
+Yuji Hentaigana Akebono|h|L|400
+Yuji Mai|s|L|400
+Yuji Syuku|s|L|400
+Yusei Magic|n|L|400
+Yuyu|h|L|400
+Yuyu Short|h|L|400
+Zain|n|L|400,200,300,700,800,900,300i,400i
+Zalando Sans|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Zalando Sans Expanded|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+Zalando Sans SemiExpanded|n|L|400,200,300,500,600,700,800,900,200i,300i,400i,500i,600i,700i,800i,900i
+ZCOOL KuaiLe|n|L|400
+ZCOOL QingKe HuangYou|n|L|400
+ZCOOL XiaoWei|n|L|400
+Zen Antique|s|L|400
+Zen Antique Soft|s|L|400
+Zen Dots|d|L|400
+Zen Kaku Gothic Antique|n|L|400,300,500,700,900
+Zen Kaku Gothic New|n|L|400,300,500,700,900
+Zen Kurenaido|n|L|400
+Zen Loop|d|L|400,400i
+Zen Maru Gothic|n|L|400,300,500,700,900
+Zen Old Mincho|s|L|400,500,600,700,900
+Zen Tokyo Zoo|d|L|400
+Zeyada|h|L|400
+Zhi Mang Xing|h|L|400
+Zilla Slab|s|L|400,300,500,600,700,300i,400i,500i,600i,700i
+Zilla Slab Highlight|s|L|400,700
