@@ -434,14 +434,36 @@ fun PreviewArea(
                                             val cyc = life + 500L
                                             val relT = animClock - animBase
                                             val tt = if (relT < 0L) 0L else minOf(relT % cyc, life)
-                                            AnimLetters(
-                                                ov.text,
-                                                Color(ov.color),
-                                                fontSp,
+                                            if (isFancy(o)) {
+                                                FancyText(
+                                                    o,
+                                                    sizePx,
+                                                    boxSize.width.toFloat(),
+                                                    boxSize.height.toFloat(),
+                                                    isLetterMode(ov),
+                                                    { i, n -> evalAnim(ov, tt, life, i, n) },
+                                                    flipMod
+                                                )
+                                            } else {
+                                                AnimLetters(
+                                                    ov.text,
+                                                    Color(ov.color),
+                                                    fontSp,
+                                                    boxSize.width.toFloat(),
+                                                    boxSize.height.toFloat(),
+                                                    isLetterMode(ov),
+                                                    { i, n -> evalAnim(ov, tt, life, i, n) },
+                                                    flipMod
+                                                )
+                                            }
+                                        } else if (isFancy(o)) {
+                                            FancyText(
+                                                o,
+                                                sizePx,
                                                 boxSize.width.toFloat(),
                                                 boxSize.height.toFloat(),
-                                                isLetterMode(ov),
-                                                { i, n -> evalAnim(ov, tt, life, i, n) },
+                                                false,
+                                                null,
                                                 flipMod
                                             )
                                         } else {
