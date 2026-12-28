@@ -1,8 +1,11 @@
 package com.clipforge.editor
 
+import android.app.Activity
 import android.media.MediaMetadataRetriever
+import android.view.View
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -81,6 +84,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var musicScreenOpen by remember { mutableStateOf(false) }
     var cropClipId by remember { mutableStateOf<String?>(null) }
     var cropPipId by remember { mutableStateOf<String?>(null) }
+    var fullScreen by remember { mutableStateOf(false) }
     var textTyping by remember { mutableStateOf(false) }
     var exportOpen by remember { mutableStateOf(false) }
     var selOv by remember { mutableStateOf<String?>(null) }
@@ -760,6 +764,46 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         )
     }
 
+    fun openFull() {
+        if (items.isEmpty()) {
+            toast("Add a clip first")
+            return
+        }
+        activeTool = null
+        textTab = "text"
+        selOv = null
+        clipPicked = false
+        exportOpen = false
+        fullScreen = true
+        // ruki ho to puri video shuru se chalao
+        if (!playingAll) {
+            scrubTo(0L)
+            togglePlay()
+        }
+    }
+
+    fun closeFull() {
+        fullScreen = false
+        playingAll = false
+        exo.pause()
+    }
+
+    BackHandler(enabled = fullScreen) { closeFull() }
+
+    // full screen mein phone ki upar-neeche wali pattiyan chhup jati hain
+    @Suppress("DEPRECATION")
+    DisposableEffect(fullScreen) {
+        val window = (context as? Activity)?.window
+        val on = fullScreen
+        if (on) {
+            window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        }
+        onDispose {
+            if (on) window?.decorView?.systemUiVisibility = 0
+        }
+    }
+
     val cropClip = clips.firstOrNull { it.id == cropClipId }
     if (cropClip != null && mediaFolder != null) {
         val file = File(mediaFolder, cropClip.file)
@@ -845,7 +889,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             }
             .imePadding()
     ) {
-        if (!textTyping) {
+        if (fullScreen) {
+            FullTopBar { closeFull() }
+        }
+
+        if (!textTyping && !fullScreen) {
             EditorTopBar(
                 onBack = { onBack() },
                 onUndo = { doUndo() },
@@ -868,7 +916,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             settings = settings,
             overlayDir = overlayDir,
             selOv = selOv,
-            onSelOv = { id -> selOv = id },
+            onSelOv = { id -> if (!fullScreen) selOv = id },
             animPreviewOn = animPreviewOn,
             animClock = animClock,
             animBase = animBase,
@@ -881,7 +929,18 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             pips = pips
         )
 
-        if (!textTyping && activeTool != "Music") {
+        if (fullScreen) {
+            FullPlayBar(
+                pos = playMs,
+                dur = tlTotal,
+                isPlaying = playingAll,
+                onSeek = { f -> scrubTo((f * tlTotal).toLong()) },
+                onPlayPause = { togglePlay() },
+                onExit = { closeFull() }
+            )
+        }
+
+        if (!textTyping && !fullScreen && activeTool != "Music") {
             PlayBar(
                 pos = playMs,
                 dur = tlTotal,
@@ -889,11 +948,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 onSeek = { f -> scrubTo((f * tlTotal).toLong()) },
                 onPlayPause = { togglePlay() },
                 onUndo = { doUndo() },
-                onRedo = { doRedo() }
+                onRedo = { doRedo() },
+                onFull = { openFull() }
             )
         }
 
-        if (activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && activeTool != "Animation" && activeTool != "Music" && !textTyping) {
+        if (!fullScreen && activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && activeTool != "Animation" && activeTool != "Music" && !textTyping) {
             ToolStrip(activeTool) { name -> onTool(name) }
         }
 
@@ -1048,7 +1108,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (!animTabOpen && !textTyping && !bigElements && activeTool != "Music") {
+        if (!fullScreen && !animTabOpen && !textTyping && !bigElements && activeTool != "Music") {
             TimelineBar(
                 items = items,
                 playMs = playMs,
