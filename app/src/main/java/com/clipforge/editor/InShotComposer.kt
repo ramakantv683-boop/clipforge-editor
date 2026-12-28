@@ -69,25 +69,50 @@ fun InShotComposer(
     onNewText: (String) -> Unit,
     onAddOverlay: (String, Float) -> Unit,
     onUpdateOverlay: (String, (Overlay) -> Overlay) -> Unit,
+    onDeleteOverlay: (String) -> Unit,
     onClose: () -> Unit
 ) {
     val ctx = LocalTextAnim.current
     val start = remember { settings.overlays.firstOrNull { it.id == editId } }
     var text by remember { mutableStateOf(start?.text ?: "") }
     var color by remember { mutableStateOf(if (start != null) Color(start.color) else Color.White) }
-    var isNew by remember { mutableStateOf(start == null) }
     var mode by remember { mutableStateOf("key") }
-    var pendingColor by remember { mutableStateOf(false) }
+    // jis text par kaam chal raha hai
+    var boundId by remember { mutableStateOf(start?.id) }
+    // naya text banne ka intezar: banne se pehle ki id
+    var oldIds by remember { mutableStateOf<Set<String>?>(null) }
 
-    val targetId = if (isNew) null else (editId ?: selOv)
-    val chosen = settings.overlays.firstOrNull { it.id == targetId }
+    val chosen = settings.overlays.firstOrNull { it.id == boundId }
 
     LaunchedEffect(Unit) { ctx?.onTextTab?.invoke("text") }
-    // likhne se pehle chuna hua rang naye text par lagao
-    LaunchedEffect(chosen?.id) {
-        if (chosen != null && pendingColor) {
-            pendingColor = false
-            if (chosen.color != color.toArgb()) onUpdateOverlay(chosen.id) { it.copy(color = color.toArgb()) }
+
+    // har akshar turant preview par
+    fun type(t: String) {
+        text = t
+        val id = boundId
+        if (id != null) {
+            onUpdateOverlay(id) { it.copy(text = t) }
+        } else if (oldIds == null && t.isNotBlank()) {
+            oldIds = settings.overlays.map { it.id }.toSet()
+            onAddOverlay(t, 0.09f)
+        }
+    }
+
+    LaunchedEffect(settings.overlays) {
+        val before = oldIds
+        if (before != null) {
+            val made = settings.overlays.lastOrNull { it.id !in before }
+            if (made != null) {
+                oldIds = null
+                boundId = made.id
+                val t = text
+                val c = color.toArgb()
+                if (made.text != t || made.color != c) onUpdateOverlay(made.id) { it.copy(text = t, color = c) }
+            }
+        } else if (boundId != null && settings.overlays.none { it.id == boundId }) {
+            // preview ke cross se hata diya
+            boundId = null
+            text = ""
         }
     }
 
@@ -98,25 +123,10 @@ fun InShotComposer(
 
     fun pickColor(c: Color) {
         color = c
-        if (chosen != null) change { it.copy(color = c.toArgb()) } else pendingColor = true
-    }
-
-    fun save(): Boolean {
-        val t = text.trim()
-        if (t.isEmpty()) return false
-        if (isNew) {
-            if (color != Color.White) pendingColor = true
-            onAddOverlay(t, 0.09f)
-            isNew = false
-        } else if (chosen != null && chosen.text != t) {
-            onUpdateOverlay(chosen.id) { it.copy(text = t) }
-        }
-        onNewText("")
-        return true
+        change { it.copy(color = c.toArgb()) }
     }
 
     fun open(m: String) {
-        if (m != "key") save()
         if (m == "anim") {
             ctx?.onTextTab?.invoke("anim")
         } else {
@@ -125,9 +135,30 @@ fun InShotComposer(
         mode = m
     }
 
-    fun close() {
+    fun finish() {
         ctx?.onTextTab?.invoke("text")
+        onNewText("")
         onClose()
+    }
+
+    // ✓ : jo dikh raha hai wahi pakka
+    fun done() {
+        val id = boundId
+        if (id != null && text.isBlank()) onDeleteOverlay(id)
+        finish()
+    }
+
+    // ✕ : naya text hatao, purane ka likha wapas
+    fun cancel() {
+        val id = boundId
+        if (id != null) {
+            if (start == null) {
+                onDeleteOverlay(id)
+            } else if (chosen != null && chosen.text != start.text) {
+                onUpdateOverlay(id) { it.copy(text = start.text) }
+            }
+        }
+        finish()
     }
 
     Column(Modifier.fillMaxWidth()) {
@@ -143,7 +174,7 @@ fun InShotComposer(
             ) {
                 BasicTextField(
                     value = text,
-                    onValueChange = { text = it },
+                    onValueChange = { type(it) },
                     textStyle = TextStyle(color = color, fontSize = 15.sp),
                     cursorBrush = SolidColor(Color(0xFF2ECC71)),
                     modifier = Modifier.weight(1f),
@@ -160,7 +191,7 @@ fun InShotComposer(
                         .size(20.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF8E8E93))
-                        .clickable { text = "" },
+                        .clickable { type("") },
                     contentAlignment = Alignment.Center
                 ) {
                     Text("✕", color = Color(0xFF141414), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -176,7 +207,7 @@ fun InShotComposer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("✕", color = Color.White, fontSize = 18.sp, modifier = Modifier.clickable { close() })
+            Text("✕", color = Color.White, fontSize = 18.sp, modifier = Modifier.clickable { cancel() })
 
             Box(
                 Modifier
@@ -247,10 +278,7 @@ fun InShotComposer(
                 color = Color.White,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable {
-                    save()
-                    close()
-                }
+                modifier = Modifier.clickable { done() }
             )
         }
 
