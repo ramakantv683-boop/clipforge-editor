@@ -287,7 +287,11 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
 
+    // jis text par abhi typing chal rahi hai
+    val typingId = remember { arrayOf("") }
+
     fun commit(newClips: List<Clip>, newSettings: Settings = settings) {
+        typingId[0] = ""
         undoStack = undoStack + listOf(Snap(clips, settings))
         redoStack = emptyList()
         clips = newClips
@@ -296,6 +300,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun doUndo() {
+        typingId[0] = ""
         if (undoStack.isEmpty()) {
             toast("Nothing to undo")
         } else {
@@ -309,6 +314,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun doRedo() {
+        typingId[0] = ""
         if (redoStack.isEmpty()) {
             toast("Nothing to redo")
         } else {
@@ -331,12 +337,24 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             y = 0.4f
         )
         commit(clips, settings.copy(overlays = settings.overlays + ov))
+        typingId[0] = ov.id
         selOv = ov.id
     }
 
     fun updateOverlay(id: String, change: (Overlay) -> Overlay) {
-        val list = settings.overlays.map { if (it.id == id) change(it) else it }
-        commit(clips, settings.copy(overlays = list))
+        val old = settings.overlays.firstOrNull { it.id == id } ?: return
+        val new = change(old)
+        val list = settings.overlays.map { if (it.id == id) new else it }
+        val typing = new.text != old.text && new == old.copy(text = new.text)
+        if (typing && typingId[0] == id) {
+            val s = settings.copy(overlays = list)
+            redoStack = emptyList()
+            settings = s
+            if (projectDir != null) saveSettings(projectDir, clips, s)
+        } else {
+            commit(clips, settings.copy(overlays = list))
+            if (typing) typingId[0] = id
+        }
     }
 
     fun deleteOverlay(id: String) {
