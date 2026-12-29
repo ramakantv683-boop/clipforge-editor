@@ -172,7 +172,8 @@ fun PreviewArea(
             .fillMaxWidth()
             .padding(12.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.Black),
+            .background(Color.Black)
+            .then(if (MotionEdit.targetId != null) Modifier.motionZoomGesture() else Modifier),
         contentAlignment = Alignment.Center) {
       MaskGuideOverlay(Modifier.matchParentSize())
         if (curFile == null) {
@@ -190,6 +191,7 @@ fun PreviewArea(
             Box(
                 Modifier
                     .aspectRatio(canvasRatio(canvas))
+                    .then(if (MotionEdit.targetId != null) Modifier.motionZoomLayer() else Modifier)
                     .clipToBounds()
                     .background(bgBrush(settings.bg))
                     .onSizeChanged { boxSize = it },
@@ -231,11 +233,11 @@ fun PreviewArea(
                         for (ov in settings.overlays) {
                             val inWindow = playMs >= ov.startMs &&
                                 (ov.durMs <= 0L || playMs < ov.startMs + ov.durMs)
-                            val keepForEdit = selOv == ov.id && !playing
+                            val keepForEdit = (selOv == ov.id && !playing) || MotionEdit.targetId == ov.id
                             if (!inWindow && !keepForEdit) continue
                             val o = live[ov.id] ?: ov
                             val isSel = selOv == ov.id
-                            val editing = isSel && !playing && !maskEditing
+                            val editing = isSel && !playing && !maskEditing && MotionEdit.targetId == null
                             val isImg = ov.image.isNotEmpty()
                             val lo = 0.005f
                             val hi = if (isImg) 6.0f else 1.5f
@@ -420,15 +422,22 @@ fun PreviewArea(
                                         .onSizeChanged { frameSz[ov.id] = it }
                                         .onGloballyPositioned { frameCo[ov.id] = it }
                                         .then(if (editing) Modifier.border(1.dp, Color.White) else Modifier)
-                                        .clickable {
-                                            // chune hue text par dobara tap = keyboard kholo
-                                            val edit = !isImg && !playing && (selOv == ov.id || textComposerOpen)
-                                            onSelOv(ov.id)
-                                            if (edit) {
-                                                onEditOverlay(ov.id)
-                                                textEditRequest = ov.id
+                                        .then(
+                                            if (MotionEdit.targetId != null) {
+                                                // brush karte waqt tap se kuch aur na chune
+                                                Modifier
+                                            } else {
+                                                Modifier.clickable {
+                                                    // chune hue text par dobara tap = keyboard kholo
+                                                    val edit = !isImg && !playing && (selOv == ov.id || textComposerOpen)
+                                                    onSelOv(ov.id)
+                                                    if (edit) {
+                                                        onEditOverlay(ov.id)
+                                                        textEditRequest = ov.id
+                                                    }
+                                                }
                                             }
-                                        }
+                                        )
                                 ) {
                                     val flipMod = Modifier.graphicsLayer(scaleX = if (o.flip) -1f else 1f)
                                     if (!isImg) {
@@ -506,6 +515,13 @@ fun PreviewArea(
                                                     modifier = Modifier.fillMaxSize()
                                                 )
                                             }
+                                        } else if (ov.motion.isNotEmpty() || MotionEdit.targetId == ov.id) {
+                                            MotionImage(
+                                                File(overlayDir, ov.image),
+                                                ov,
+                                                wDp,
+                                                flipMod.clipLook(lookClip(ov).copy(opacity = 1f), IntSize.Zero)
+                                            )
                                         } else if (hasImageAnim(ov) || (selOv == ov.id && imgAnimPanelOpen)) {
                                             AnimatedImage(
                                                 File(overlayDir, ov.image),
