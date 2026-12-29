@@ -281,6 +281,13 @@ fun buildAllOverlays(
         } else if (overlayDir != null) {
             val f = File(overlayDir, ov.image)
             if (!f.exists()) continue
+            // Animation2 wali photo
+            val motion = parseMotion(ov.motion)
+            if (motion != null && motion.anim >= 0) {
+                val pic = loadMotionBitmap(f, Math.min(2048, Math.max(width, height))) ?: continue
+                out.add(MotionOverlay(pic, motion, ov, width, height))
+                continue
+            }
             val tW = ov.size * width
             val bmpW = Math.max(8, Math.min(tW.toInt(), width * 2))
             val bounds = BitmapFactory.Options()
