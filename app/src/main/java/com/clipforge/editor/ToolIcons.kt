@@ -72,6 +72,17 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
             ln(0.69f, 0.55f, 0.69f, 0.83f, thin.width)
             ln(0.55f, 0.69f, 0.83f, 0.69f, thin.width)
         }
+        "animation2" -> {
+            ring(0.5f, 0.3f, 0.15f, thin)
+            dot(0.5f, 0.3f, 0.055f)
+            val air = Path().apply {
+                moveTo(w * 0.14f, h * 0.64f)
+                quadraticTo(w * 0.32f, h * 0.50f, w * 0.5f, h * 0.64f)
+                quadraticTo(w * 0.68f, h * 0.78f, w * 0.86f, h * 0.64f)
+            }
+            drawPath(air, color = color, style = thin)
+            ln(0.3f, 0.84f, 0.7f, 0.84f, thin.width)
+        }
         "add_element" -> {
             box(0.18f, 0.18f, 0.64f, 0.64f, 0.14f, thin)
             ln(0.5f, 0.33f, 0.5f, 0.67f)
