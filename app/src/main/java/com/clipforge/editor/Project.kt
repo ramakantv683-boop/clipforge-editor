@@ -72,7 +72,8 @@ data class Overlay(
     val color2: Int = -16777216,
     val bold: Boolean = false,
     val italic: Boolean = false,
-    val align: Int = 1
+    val align: Int = 1,
+    val motion: String = ""
 )
 
 // timeline ki audio patti: file projectDir/audio ke andar hoti hai
@@ -196,6 +197,7 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("bold", ov.bold)
         one.put("italic", ov.italic)
         one.put("align", ov.align)
+        one.put("motion", ov.motion)
         ovArr.put(one)
     }
     o.put("overlays", ovArr)
@@ -290,7 +292,8 @@ fun readProject(dir: File): Project? {
                             color2 = one.optInt("color2", -16777216),
                             bold = one.optBoolean("bold", false),
                             italic = one.optBoolean("italic", false),
-                            align = one.optInt("align", 1)
+                            align = one.optInt("align", 1),
+                            motion = one.optString("motion", "")
                         )
                     )
                 }
