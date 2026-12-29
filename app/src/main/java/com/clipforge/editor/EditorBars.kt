@@ -22,6 +22,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -156,6 +160,8 @@ private fun toolAction(label: String): String = when (label) {
 
 @Composable
 fun ToolStrip(activeTool: String?, onTool: (String) -> Unit) {
+    var motionOpen by remember { mutableStateOf(false) }
+    if (motionOpen) MotionScreen { motionOpen = false }
     Column {
         LazyRow(
             Modifier
@@ -167,7 +173,7 @@ fun ToolStrip(activeTool: String?, onTool: (String) -> Unit) {
             items(toolList) { t ->
                 val action = toolAction(t.second)
                 ToolItem(t.first, t.second, activeTool == action) {
-                    onTool(action)
+                    if (action == "Animation2") motionOpen = true else onTool(action)
                 }
             }
         }
