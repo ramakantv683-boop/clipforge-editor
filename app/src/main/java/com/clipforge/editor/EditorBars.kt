@@ -160,8 +160,6 @@ private fun toolAction(label: String): String = when (label) {
 
 @Composable
 fun ToolStrip(activeTool: String?, onTool: (String) -> Unit) {
-    var motionOpen by remember { mutableStateOf(false) }
-    if (motionOpen) MotionScreen { motionOpen = false }
     Column {
         LazyRow(
             Modifier
@@ -173,7 +171,7 @@ fun ToolStrip(activeTool: String?, onTool: (String) -> Unit) {
             items(toolList) { t ->
                 val action = toolAction(t.second)
                 ToolItem(t.first, t.second, activeTool == action) {
-                    if (action == "Animation2") motionOpen = true else onTool(action)
+                    onTool(action)
                 }
             }
         }
