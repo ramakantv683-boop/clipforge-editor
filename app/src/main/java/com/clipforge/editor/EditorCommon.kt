@@ -53,7 +53,8 @@ val toolList = listOf(
     "copy" to "Copy",
     "rotate" to "Rotate",
     "elements" to "Elements",
-    "add_element" to "Add Element"
+    "add_element" to "Add Element",
+    "animation2" to "Animation2"
 )
 
 val canvasOptions = listOf("16:9", "9:16", "1:1", "4:5", "4:3")
