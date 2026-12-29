@@ -287,11 +287,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
 
-    // jis text par abhi typing chal rahi hai
-    val typingId = remember { arrayOf("") }
-
     fun commit(newClips: List<Clip>, newSettings: Settings = settings) {
-        typingId[0] = ""
         undoStack = undoStack + listOf(Snap(clips, settings))
         redoStack = emptyList()
         clips = newClips
@@ -300,7 +296,6 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun doUndo() {
-        typingId[0] = ""
         if (undoStack.isEmpty()) {
             toast("Nothing to undo")
         } else {
@@ -314,7 +309,6 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun doRedo() {
-        typingId[0] = ""
         if (redoStack.isEmpty()) {
             toast("Nothing to redo")
         } else {
@@ -328,33 +322,25 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun addOverlay(text: String, size: Float) {
+        // naya text 3 second ka; sticker pehle jaisa poori video par
+        val sticker = text in emojiList
         val ov = Overlay(
             id = UUID.randomUUID().toString(),
             text = text,
             color = Color.White.toArgb(),
             size = size,
             x = 0.3f,
-            y = 0.4f
+            y = 0.4f,
+            startMs = if (sticker) 0L else playMs.coerceAtMost(maxOf(0L, tlTotal - 3000L)),
+            durMs = if (sticker) 0L else minOf(3000L, maxOf(500L, tlTotal))
         )
         commit(clips, settings.copy(overlays = settings.overlays + ov))
-        typingId[0] = ov.id
         selOv = ov.id
     }
 
     fun updateOverlay(id: String, change: (Overlay) -> Overlay) {
-        val old = settings.overlays.firstOrNull { it.id == id } ?: return
-        val new = change(old)
-        val list = settings.overlays.map { if (it.id == id) new else it }
-        val typing = new.text != old.text && new == old.copy(text = new.text)
-        if (typing && typingId[0] == id) {
-            val s = settings.copy(overlays = list)
-            redoStack = emptyList()
-            settings = s
-            if (projectDir != null) saveSettings(projectDir, clips, s)
-        } else {
-            commit(clips, settings.copy(overlays = list))
-            if (typing) typingId[0] = id
-        }
+        val list = settings.overlays.map { if (it.id == id) change(it) else it }
+        commit(clips, settings.copy(overlays = list))
     }
 
     fun deleteOverlay(id: String) {
@@ -534,6 +520,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 if (name == null) {
                     toast("Could not add this photo")
                 } else {
+                    // nayi PIP photo 5 second ki
                     val ov = Overlay(
                         id = UUID.randomUUID().toString(),
                         text = "",
@@ -541,7 +528,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                         size = 0.35f,
                         x = 0.3f,
                         y = 0.3f,
-                        image = name
+                        image = name,
+                        startMs = playMs.coerceAtMost(maxOf(0L, tlTotal - 5000L)),
+                        durMs = minOf(5000L, maxOf(500L, tlTotal))
                     )
                     commit(clips, settings.copy(overlays = settings.overlays + ov))
                     selOv = ov.id
