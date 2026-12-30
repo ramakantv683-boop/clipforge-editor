@@ -2,7 +2,6 @@ package com.clipforge.editor
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,12 +53,6 @@ class TextAnimCtx(
 
 val LocalTextAnim = compositionLocalOf<TextAnimCtx?> { null }
 
-private val composerColors = listOf(
-    0xFFFFFFFF, 0xFF000000, 0xFF8E8E93, 0xFFFF3B30, 0xFFFF2D55, 0xFFFF9500,
-    0xFFFFCC00, 0xFFFFEB3B, 0xFF34C759, 0xFF00C7BE, 0xFF32ADE6, 0xFF007AFF,
-    0xFF5856D6, 0xFFAF52DE, 0xFFFF6FB5, 0xFFA2845E
-).map { Color(it) }
-
 @Composable
 fun InShotComposer(
     settings: Settings,
@@ -77,6 +69,7 @@ fun InShotComposer(
     var text by remember { mutableStateOf(start?.text ?: "") }
     var color by remember { mutableStateOf(if (start != null) Color(start.color) else Color.White) }
     var mode by remember { mutableStateOf("key") }
+    var colorTab by remember { mutableStateOf("TEXT") }
     // jis text par kaam chal raha hai
     var boundId by remember { mutableStateOf(start?.id) }
     // naya text banne ka intezar: banne se pehle ki id
@@ -121,11 +114,6 @@ fun InShotComposer(
         onUpdateOverlay(id, f)
     }
 
-    fun pickColor(c: Color) {
-        color = c
-        change { it.copy(color = c.toArgb()) }
-    }
-
     fun open(m: String) {
         if (m == "anim") {
             ctx?.onTextTab?.invoke("anim")
@@ -162,7 +150,7 @@ fun InShotComposer(
     }
 
     Column(Modifier.fillMaxWidth()) {
-        if (mode == "key" || mode == "color") {
+        if (mode == "key") {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -175,7 +163,7 @@ fun InShotComposer(
                 BasicTextField(
                     value = text,
                     onValueChange = { type(it) },
-                    textStyle = TextStyle(color = color, fontSize = 15.sp),
+                    textStyle = TextStyle(color = chosen?.let { Color(it.color) } ?: color, fontSize = 15.sp),
                     cursorBrush = SolidColor(Color(0xFF2ECC71)),
                     modifier = Modifier.weight(1f),
                     decorationBox = { inner ->
@@ -238,7 +226,12 @@ fun InShotComposer(
                     .padding(horizontal = 4.dp, vertical = 2.dp)
             )
 
-            Box(Modifier.size(22.dp).clip(CircleShape).clickable { open("color") }) {
+            Box(
+                Modifier.size(22.dp).clip(CircleShape).clickable {
+                    if (colorTab == "OPACITY") colorTab = "TEXT"
+                    open("color")
+                }
+            ) {
                 Canvas(Modifier.fillMaxSize()) {
                     drawCircle(
                         brush = Brush.sweepGradient(
@@ -260,7 +253,7 @@ fun InShotComposer(
                 modifier = Modifier.clickable { open("font") }
             )
 
-            Canvas(Modifier.size(20.dp).clickable { open("align") }) {
+            Canvas(Modifier.size(20.dp).clickable { open("space") }) {
                 val w = size.width
                 val h = size.height
                 drawLine(Color.White, Offset(w * 0.2f, h * 0.28f), Offset(w * 0.8f, h * 0.28f), 2f, StrokeCap.Round)
@@ -268,7 +261,12 @@ fun InShotComposer(
                 drawLine(Color.White, Offset(w * 0.2f, h * 0.72f), Offset(w * 0.72f, h * 0.72f), 2f, StrokeCap.Round)
             }
 
-            Canvas(Modifier.size(20.dp).clickable { open("opacity") }) {
+            Canvas(
+                Modifier.size(20.dp).clickable {
+                    colorTab = "OPACITY"
+                    open("color")
+                }
+            ) {
                 drawCircle(Color.White, radius = size.minDimension * 0.36f, center = Offset(size.width * 0.42f, size.height * 0.55f))
                 drawCircle(Color(0xFF8E8E93), radius = size.minDimension * 0.32f, center = Offset(size.width * 0.62f, size.height * 0.42f))
             }
@@ -282,24 +280,7 @@ fun InShotComposer(
             )
         }
 
-        if (mode == "color") {
-            LazyRow(
-                Modifier.fillMaxWidth().padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(composerColors) { c ->
-                    Box(
-                        Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(c)
-                            .border(if (c == color) 3.dp else 1.dp, Color(0xFF2ECC71), CircleShape)
-                            .clickable { pickColor(c) }
-                    )
-                }
-            }
-            TextHueSlider { pickColor(it) }
-        } else if (mode != "key") {
+        if (mode != "key") {
             if (chosen == null || (mode == "anim" && ctx == null)) {
                 Text(
                     "Pehle ⌨ dabake text likho",
@@ -307,14 +288,14 @@ fun InShotComposer(
                     fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp)
                 )
+            } else if (mode == "color") {
+                TextColorPanel(chosen, colorTab, { colorTab = it }) { change(it) }
+            } else if (mode == "space") {
+                TextSpacePanel(chosen) { change(it) }
             } else if (mode == "style") {
                 TextStylePanel(chosen) { change(it) }
             } else if (mode == "font") {
                 TextFontPanel(chosen) { change(it) }
-            } else if (mode == "align") {
-                TextAlignPanel(chosen) { change(it) }
-            } else if (mode == "opacity") {
-                TextOpacityPanel(chosen) { change(it) }
             } else if (ctx != null) {
                 ComposerAnimations(chosen, ctx, onUpdateOverlay)
             }
