@@ -21,7 +21,10 @@ class ClipEdit(
     val flipH: Boolean = false,
     val flipV: Boolean = false,
     val photoMs: Long = 3000L,
-    val crop: String = ""
+    val crop: String = "",
+    val zoom: Float = 1f,
+    val panX: Float = 0f,
+    val panY: Float = 0f
 )
 
 data class Clip(
@@ -39,7 +42,11 @@ data class Clip(
     val speed: Float = 1f,
     val opacity: Float = 1f,
     val mask: String = "",
-    val crop: String = ""
+    val crop: String = "",
+    // canvas par do ungli se: kitna bada, aur kitna khiska (canvas ka hissa)
+    val zoom: Float = 1f,
+    val panX: Float = 0f,
+    val panY: Float = 0f
 )
 
 data class Overlay(
@@ -235,6 +242,9 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("opacity", c.opacity.toDouble())
         one.put("mask", c.mask)
         one.put("crop", c.crop)
+        one.put("zoom", c.zoom.toDouble())
+        one.put("panX", c.panX.toDouble())
+        one.put("panY", c.panY.toDouble())
         arr.put(one)
     }
     o.put("clips", arr)
@@ -363,7 +373,10 @@ fun readProject(dir: File): Project? {
                                 speed = item.optDouble("speed", 1.0).toFloat(),
                                 opacity = item.optDouble("opacity", 1.0).toFloat(),
                                 mask = item.optString("mask", ""),
-                                crop = item.optString("crop", "")
+                                crop = item.optString("crop", ""),
+                                zoom = item.optDouble("zoom", 1.0).toFloat(),
+                                panX = item.optDouble("panX", 0.0).toFloat(),
+                                panY = item.optDouble("panY", 0.0).toFloat()
                             )
                         )
                     } else {
