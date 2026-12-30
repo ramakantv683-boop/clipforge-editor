@@ -1036,6 +1036,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             pips = pips,
             totalMs = totalMs,
             zoomOn = !fullScreen,
+            clipZoomOn = activeTool == "Canvas",
             clipStartMs = items.getOrNull(sel)?.startAtMs ?: 0L,
             onZoomClip = { id, z, x, y ->
                 updateClip(id) { it.copy(zoom = z, panX = x, panY = y) }
