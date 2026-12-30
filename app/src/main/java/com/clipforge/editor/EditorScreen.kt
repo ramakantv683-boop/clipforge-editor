@@ -346,7 +346,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         val new = change(old)
         val list = settings.overlays.map { if (it.id == id) new else it }
         val typing = new.text != old.text && new == old.copy(text = new.text)
-        if (typing && typingId[0] == id) {
+        // rang/spacing ki patti khinchte waqt undo mein ek hi kadam bane
+        if ((typing && typingId[0] == id) || (TextDrag.on && TextDrag.saved)) {
             val s = settings.copy(overlays = list)
             redoStack = emptyList()
             settings = s
@@ -354,6 +355,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         } else {
             commit(clips, settings.copy(overlays = list))
             if (typing) typingId[0] = id
+            if (TextDrag.on) TextDrag.saved = true
         }
     }
 
