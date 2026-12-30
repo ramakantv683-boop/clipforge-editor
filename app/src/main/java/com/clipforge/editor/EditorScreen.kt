@@ -473,6 +473,40 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
+    // timeline ke aage/piche wale handle se clip chhoti-badi karna
+    fun trimClip(id: String, front: Boolean, grow: Long) {
+        val item = items.firstOrNull { it.clip.id == id } ?: return
+        val c = item.clip
+        val speed = c.speed.coerceIn(0.25f, 4f)
+        var startNew = c.startMs
+        var endNew = c.endMs
+        var photoNew = c.photoMs
+        var newLen = (item.lenMs + grow).coerceIn(500L, 600000L)
+        var seek = -1L
+        if (item.isVideo) {
+            val end = if (c.endMs > 0) c.endMs else item.fullMs
+            val least = (500f * speed).toLong()
+            if (front) {
+                startNew = (c.startMs - (grow * speed).toLong()).coerceIn(0L, maxOf(0L, end - least))
+                seek = startNew
+                newLen = ((end - startNew) / speed).toLong()
+            } else {
+                val e = minOf(item.fullMs, maxOf(c.startMs + least, end + (grow * speed).toLong()))
+                endNew = if (e >= item.fullMs) 0L else e
+                seek = maxOf(c.startMs, e - 50L)
+                newLen = ((e - c.startMs) / speed).toLong()
+            }
+        } else {
+            photoNew = newLen
+        }
+        playingAll = false
+        exo.pause()
+        updateClip(id) { it.copy(startMs = startNew, endMs = endNew, photoMs = photoNew) }
+        // naya kinara turant preview mein dikhe
+        playMs = if (front) item.startAtMs else item.startAtMs + maxOf(0L, newLen - 1L)
+        if (item.isVideo && item.index == sel) exo.seekTo(seek)
+    }
+
     fun selectClip(i: Int) {
         val item = items.getOrNull(i) ?: return
         playMs = item.startAtMs
@@ -1180,7 +1214,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     }
                 },
                 onAdd = { onAdd() },
-                onResizePhoto = { id, ms -> updateClip(id) { it.copy(photoMs = ms) } },
+                onTrim = { id, front, grow -> trimClip(id, front, grow) },
                 onToggleMute = {
                     commit(clips, settings.copy(muteOriginal = !settings.muteOriginal))
                 }
