@@ -293,6 +293,41 @@ fun Modifier.motionZoomLayer(): Modifier = graphicsLayer {
     translationY = MotionEdit.pan.y
 }
 
+// ---------- main bar ki photo par bhi brush animation ----------
+
+fun clipMotionId(clip: Clip): String = "clip:" + clip.id
+
+// main photo ko brush wale panel ke liye photo-layer jaisa dikhate hain
+fun clipAsOverlay(clip: Clip, startMs: Long = 0L, scale: Float = 1f): Overlay = Overlay(
+    id = clipMotionId(clip), text = "", color = -1, size = 1f, x = 0f, y = 0f,
+    image = clip.file, motion = clip.motion, startMs = startMs, sx = scale
+)
+
+// udne / gate wale animation mein cheez apni jagah chhod deti hai
+private fun leavesHole(kind: Int): Boolean = kind == KIND_FLY || kind == KIND_BIRD || kind == KIND_GATE
+
+@androidx.annotation.OptIn(UnstableApi::class)
+class ClipMotionOverlay(image: Bitmap, private val spec: MotionSpec) : BitmapOverlay() {
+    private val layer = MotionLayer(image, spec.strokes)
+    private val clock = MotionClock()
+    private val painter = MotionPainter(clock)
+    private val frames = arrayOfNulls<Bitmap>(2)
+    private var index = 0
+    private var first = -1L
+
+    override fun getBitmap(presentationTimeUs: Long): Bitmap {
+        if (first < 0L || presentationTimeUs < first) first = presentationTimeUs
+        index = 1 - index
+        val frame = frames[index]
+            ?: Bitmap.createBitmap(layer.width, layer.height, Bitmap.Config.ARGB_8888).also { frames[index] = it }
+        val info = motionAnims.getOrNull(spec.anim)
+        frame.eraseColor(if (info != null && leavesHole(info.kind)) android.graphics.Color.BLACK else 0)
+        clock.fixed(spec.speed, spec.range, spec.angle, spec.ease, (presentationTimeUs - first) / 1_000_000f)
+        painter.draw(Canvas(frame), layer, spec.anim, 1f, clock.phase, spec.loop, spec.keys)
+        return frame
+    }
+}
+
 // ---------- preview mein PIP photo ----------
 
 @Composable
@@ -302,13 +337,14 @@ fun MotionImage(
     widthDp: Dp,
     modifier: Modifier,
     videoPlaying: Boolean,
-    playMs: Long
+    playMs: Long,
+    base: Boolean = false
 ) {
     val density = LocalDensity.current
     val editing = MotionEdit.targetId == ov.id
     val saved = remember(ov.motion) { parseMotion(ov.motion) }
     val image by produceState<Bitmap?>(null, file.path) {
-        value = withContext(Dispatchers.IO) { loadMotionBitmap(file, 720) }
+        value = withContext(Dispatchers.IO) { loadMotionBitmap(file, if (base) 1080 else 720) }
     }
     val bmp = image ?: return
 
@@ -435,6 +471,11 @@ fun MotionImage(
                 val once = if (syncVideo) clock.phase else clock.phase - origin[0]
                 // ruke video mein laga hua animation dohrata rahe, taki dikhe
                 val loop = if (editing) MotionEdit.loop else if (syncVideo) saved?.loop == true else true
+                // main photo: hilne wale hisse ke neeche asli photo rahe (kaala chhed na dikhe)
+                if (base && info != null && !leavesHole(info.kind)) {
+                    plain.alpha = (alpha * 255f).toInt()
+                    c.drawBitmap(bmp, 0f, 0f, plain)
+                }
                 painter.draw(c, layer, anim, alpha, once.coerceAtLeast(0f), loop, keys)
             } else {
                 plain.alpha = (alpha * 255f).toInt()
