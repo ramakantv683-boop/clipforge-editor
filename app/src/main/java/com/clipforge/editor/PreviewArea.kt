@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -134,6 +135,9 @@ private fun EdgeDot(modifier: Modifier) {
     }
 }
 
+// PIP kitni badi ho sakti hai (screen ki chaudai ka guna)
+private const val PIP_MAX = 15f
+
 @Composable
 fun PreviewArea(
     modifier: Modifier,
@@ -163,7 +167,8 @@ fun PreviewArea(
     pips: PipPlayers? = null,
     totalMs: Long = 0L,
     zoomOn: Boolean = true,
-    onZoomClip: (String, Float, Float, Float) -> Unit = { _, _, _, _ -> }
+    onZoomClip: (String, Float, Float, Float) -> Unit = { _, _, _, _ -> },
+    clipStartMs: Long = 0L
 ) {
     val density = LocalDensity.current
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -178,6 +183,10 @@ fun PreviewArea(
     val clipNow = rememberUpdatedState(cur)
     val zoomAllowed = rememberUpdatedState(zoomOn)
     val zoomDone = rememberUpdatedState(onZoomClip)
+    val overlaysNow = rememberUpdatedState(settings.overlays)
+    val selNow = rememberUpdatedState(selOv)
+    val playingNow = rememberUpdatedState(playing)
+    val patchNow = rememberUpdatedState(onPatchOverlay)
 
     Box(
         modifier
@@ -213,10 +222,41 @@ fun PreviewArea(
                             var id: String? = null
                             var scale = 1f
                             var off = Offset.Zero
+                            // PIP photo/video chuni ho to do ungli kahin bhi rakho, wahi badi-chhoti hogi
+                            var pip: Overlay? = null
+                            var start: Overlay? = null
                             do {
                                 val event = awaitPointerEvent()
                                 val clip = clipNow.value
-                                if (zoomAllowed.value && clip != null && MotionEdit.targetId == null &&
+                                val chosen = overlaysNow.value.firstOrNull {
+                                    it.id == selNow.value && it.image.isNotEmpty()
+                                }
+                                if (zoomAllowed.value && chosen != null && id == null && !playingNow.value &&
+                                    MotionEdit.targetId == null && size.width > 0 && size.height > 0 &&
+                                    event.changes.count { it.pressed } >= 2 &&
+                                    event.changes.none { it.isConsumed }
+                                ) {
+                                    val from = start ?: chosen
+                                    start = from
+                                    var g = pip ?: from
+                                    val w = size.width.toFloat()
+                                    val h = size.height.toFloat()
+                                    val newSize = (g.size * event.calculateZoom()).coerceIn(0.005f, PIP_MAX)
+                                    val f = if (g.size > 0f) newSize / g.size else 1f
+                                    val ratio = if (from.size > 0f) g.size / from.size else 1f
+                                    val wPrev = (frameSz[from.id]?.width ?: 0) * (if (pip == null) 1f else ratio)
+                                    val hPrev = (frameSz[from.id]?.height ?: 0) * (if (pip == null) 1f else ratio)
+                                    val pan = event.calculatePan()
+                                    g = g.copy(
+                                        x = (g.x + pan.x / w - wPrev * (f - 1f) / (2f * w)).coerceIn(-50f, 50f),
+                                        y = (g.y + pan.y / h - hPrev * (f - 1f) / (2f * h)).coerceIn(-50f, 50f),
+                                        size = newSize,
+                                        rot = g.rot + event.calculateRotation()
+                                    )
+                                    pip = g
+                                    live = live + (g.id to g)
+                                    event.changes.forEach { it.consume() }
+                                } else if (zoomAllowed.value && chosen == null && pip == null && clip != null && MotionEdit.targetId == null &&
                                     event.changes.count { it.pressed } >= 2 &&
                                     event.changes.none { it.isConsumed }
                                 ) {
@@ -240,6 +280,13 @@ fun PreviewArea(
                                     event.changes.forEach { it.consume() }
                                 }
                             } while (event.changes.any { it.pressed })
+                            val moved = pip
+                            if (moved != null) {
+                                live = live - moved.id
+                                patchNow.value(moved.id) {
+                                    it.copy(x = moved.x, y = moved.y, size = moved.size, rot = normRot(moved.rot))
+                                }
+                            }
                             val done = id
                             if (done != null) {
                                 // beech ke paas chhoda to seedha beech mein
@@ -286,6 +333,26 @@ fun PreviewArea(
                                 },
                                 modifier = Modifier.fillMaxSize()
                             )
+                        } else if (cur != null && (cur.motion.isNotEmpty() || MotionEdit.targetId == clipMotionId(cur))) {
+                            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                val ratio = if (photoSize.width > 0 && photoSize.height > 0) {
+                                    photoSize.width.toFloat() / photoSize.height
+                                } else {
+                                    1f
+                                }
+                                val wide = with(density) {
+                                    minOf(constraints.maxWidth.toFloat(), constraints.maxHeight * ratio).toDp()
+                                }
+                                MotionImage(
+                                    curFile,
+                                    clipAsOverlay(cur, clipStartMs, maxOf(0.05f, cur.zoom * rel)),
+                                    wide,
+                                    Modifier,
+                                    playing,
+                                    playMs,
+                                    true
+                                )
+                            }
                         } else {
                             MediaThumb(curFile, 1080, Modifier.fillMaxSize(), ContentScale.Fit)
                         }
@@ -304,7 +371,7 @@ fun PreviewArea(
                             val editing = isSel && !playing && !maskEditing && MotionEdit.targetId == null
                             val isImg = ov.image.isNotEmpty()
                             val lo = 0.005f
-                            val hi = if (isImg) 6.0f else 1.5f
+                            val hi = if (isImg) PIP_MAX else 1.5f
                             val bw = boxSize.width.toFloat()
                             val bh = boxSize.height.toFloat()
 
@@ -355,9 +422,9 @@ fun PreviewArea(
                                                     val hPrev = fh0 * ratio
                                                     g = g.copy(
                                                         x = (g.x + pan.x / bw - wPrev * (f - 1f) / (2f * bw))
-                                                            .coerceIn(-10f, 10f),
+                                                            .coerceIn(-50f, 50f),
                                                         y = (g.y + pan.y / bh - hPrev * (f - 1f) / (2f * bh))
-                                                            .coerceIn(-10f, 10f),
+                                                            .coerceIn(-50f, 50f),
                                                         size = newS,
                                                         rot = g.rot + rotation
                                                     )
@@ -470,15 +537,16 @@ fun PreviewArea(
                                     Modifier
                                         .padding(PAD)
                                         .layout { measurable, constraints ->
+                                            val big = if (isImg && o.size > 2f) o.size / 2f else 1f
                                             val p = measurable.measure(
                                                 constraints.copy(minWidth = 0, minHeight = 0)
                                             )
-                                            val w = (p.width * o.sx).toInt().coerceAtLeast(1)
-                                            val h = (p.height * o.sy).toInt().coerceAtLeast(1)
+                                            val w = (p.width * o.sx * big).toInt().coerceAtLeast(1)
+                                            val h = (p.height * o.sy * big).toInt().coerceAtLeast(1)
                                             layout(w, h) {
                                                 p.placeWithLayer(0, 0) {
-                                                    scaleX = o.sx
-                                                    scaleY = o.sy
+                                                    scaleX = o.sx * big
+                                                    scaleY = o.sy * big
                                                     transformOrigin = TransformOrigin(0f, 0f)
                                                 }
                                             }
@@ -581,7 +649,7 @@ fun PreviewArea(
                                             )
                                         }
                                     } else if (overlayDir != null) {
-                                        val wDp = with(density) { (o.size * boxSize.width).toDp() }
+                                        val wDp = with(density) { (minOf(o.size, 2f) * boxSize.width).toDp() }
                                         if (ov.video.isNotEmpty() && pips != null) {
                                             val part = parseCut(ov.crop)
                                             val vr = pips.ratioOf(overlayDir, ov.video) * part.w / part.h
@@ -607,7 +675,7 @@ fun PreviewArea(
                                         } else if (ov.motion.isNotEmpty() || MotionEdit.targetId == ov.id) {
                                             MotionImage(
                                                 File(overlayDir, ov.image),
-                                                ov,
+                                                if (o.size > 2f) ov.copy(sx = ov.sx * o.size / 2f) else ov,
                                                 wDp,
                                                 flipMod.clipLook(lookClip(ov).copy(opacity = 1f), IntSize.Zero),
                                                 playing,
@@ -628,7 +696,7 @@ fun PreviewArea(
                                         } else {
                                             MediaThumb(
                                                 File(overlayDir, ov.image),
-                                                800,
+                                                if (o.size > 1f) 2000 else 800,
                                                 Modifier
                                                     .width(wDp)
                                                     .then(flipMod)
