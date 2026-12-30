@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +84,65 @@ private fun tlThumbBitmap(file: File, isVideo: Boolean, atMs: Long): Bitmap? {
 }
 
 @Composable
+private fun TrimHandle(
+    x: Float,
+    item: TlItem,
+    front: Boolean,
+    pxPerMs: Float,
+    onMove: (Long) -> Unit,
+    onDone: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val latestItem by rememberUpdatedState(item)
+    val move by rememberUpdatedState(onMove)
+    val done by rememberUpdatedState(onDone)
+    val cancel by rememberUpdatedState(onCancel)
+    Box(
+        Modifier
+            .padding(top = 6.dp)
+            .atX(x)
+            .width(22.dp)
+            .height(56.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color.White)
+            .pointerInput(pxPerMs) {
+                var moved = 0f
+                var least = 0L
+                var most = 0L
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        moved = 0f
+                        val it = latestItem
+                        val c = it.clip
+                        val speed = c.speed.coerceIn(0.25f, 4f)
+                        val end = if (c.endMs > 0) c.endMs else it.fullMs
+                        least = minOf(0L, 500L - it.lenMs)
+                        most = if (!it.isVideo) {
+                            600000L - it.lenMs
+                        } else if (front) {
+                            (c.startMs / speed).toLong()
+                        } else {
+                            ((it.fullMs - end) / speed).toLong()
+                        }
+                        most = maxOf(0L, most)
+                    },
+                    onDragCancel = { cancel() },
+                    onDragEnd = { done() },
+                    onHorizontalDrag = { change, dx ->
+                        change.consume()
+                        moved += dx
+                        val grow = (if (front) -moved else moved) / pxPerMs
+                        move(grow.toLong().coerceIn(least, most))
+                    }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(if (front) "‹" else "›", color = Color.Black, fontSize = 18.sp)
+    }
+}
+
+@Composable
 fun TimelineBar(
     items: List<TlItem>,
     playMs: Long,
@@ -94,7 +154,7 @@ fun TimelineBar(
     onScrub: (Long) -> Unit,
     onSelectClip: (Int) -> Unit,
     onAdd: () -> Unit,
-    onResizePhoto: (String, Long) -> Unit = { _, _ -> },
+    onTrim: (String, Boolean, Long) -> Unit = { _, _, _ -> },
     onToggleMute: () -> Unit = {}
 ) {
     val density = LocalDensity.current
@@ -103,9 +163,10 @@ fun TimelineBar(
     val latestPlay by rememberUpdatedState(playMs)
     val latestTotal by rememberUpdatedState(totalMs)
     val latestScrub by rememberUpdatedState(onScrub)
-    val latestResize by rememberUpdatedState(onResizePhoto)
+    val latestTrim by rememberUpdatedState(onTrim)
     val thumbs = remember { mutableStateMapOf<String, ImageBitmap>() }
-    var resize by remember { mutableStateOf<Pair<Int, Long>?>(null) }
+    // kaun si clip, kaun si taraf (true = aage wali), kitni lambi hui (ms)
+    var resize by remember { mutableStateOf<Triple<Int, Boolean, Long>?>(null) }
 
     BoxWithConstraints(
         Modifier
@@ -133,9 +194,10 @@ fun TimelineBar(
         var startMs = 0L
         items.forEachIndexed { idx, item ->
             val r = resize
-            val extra = if (r != null && r.first == idx) r.second else 0L
-            val len = maxOf(500L, item.lenMs + extra)
-            val x0 = xOf(startMs)
+            val front = if (r != null && r.first == idx && r.second) r.third else 0L
+            val back = if (r != null && r.first == idx && !r.second) r.third else 0L
+            val len = maxOf(500L, item.lenMs + back)
+            val x0 = xOf(startMs - front)
             val x1 = xOf(startMs + len)
             startMs += len
             val left = maxOf(0f, x0)
@@ -190,41 +252,28 @@ fun TimelineBar(
                 }
             }
 
-            if (idx == sel && !item.isVideo && x1 >= 0f && x1 <= widthPx) {
-                val latestItem by rememberUpdatedState(item)
-                Box(
-                    Modifier
-                        .padding(top = 6.dp)
-                        .atX(x1 - with(density) { 11.dp.toPx() })
-                        .width(22.dp)
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.White)
-                        .pointerInput(idx) {
-                            var moved = 0f
-                            detectHorizontalDragGestures(
-                                onDragStart = { moved = 0f },
-                                onDragCancel = { resize = null },
-                                onDragEnd = {
+            // chuni hui clip (video ya photo) ke aage aur piche dono handle
+            if (idx == sel) {
+                val half = with(density) { 11.dp.toPx() }
+                for (isFront in listOf(true, false)) {
+                    val hx = if (isFront) x0 else x1
+                    if (hx >= 0f && hx <= widthPx) {
+                        key(item.clip.id, isFront) {
+                            TrimHandle(
+                                x = hx - half,
+                                item = item,
+                                front = isFront,
+                                pxPerMs = pxPerMs,
+                                onMove = { grow -> resize = Triple(idx, isFront, grow) },
+                                onDone = {
                                     val d = resize
-                                    if (d != null) {
-                                        latestResize(
-                                            latestItem.clip.id.toString(),
-                                            maxOf(500L, latestItem.lenMs + d.second)
-                                        )
-                                    }
                                     resize = null
+                                    if (d != null && d.third != 0L) latestTrim(item.clip.id, isFront, d.third)
                                 },
-                                onHorizontalDrag = { change, dx ->
-                                    change.consume()
-                                    moved += dx
-                                    resize = idx to (moved / pxPerMs).toLong()
-                                }
+                                onCancel = { resize = null }
                             )
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("›", color = Color.Black, fontSize = 18.sp)
+                        }
+                    }
                 }
             }
         }
