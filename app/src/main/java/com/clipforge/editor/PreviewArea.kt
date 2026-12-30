@@ -509,8 +509,11 @@ fun PreviewArea(
                                         val fontSp = with(density) { sizePx.toSp() }
                                         val isAnimSel = animPreviewOn && selOv == ov.id && !playing
                                         // play karte waqt har animation wala text hilta hai, export jaisa
-                                        val playAnim = playing && (ov.animIn.isNotEmpty() ||
-                                            ov.animOut.isNotEmpty() || ov.animLoop.isNotEmpty())
+                                        // InShot jaisa: ruke hue par bhi wahi dikhe jo video mein is time par hoga;
+                                        // chuna hua text poora dikhta hai taaki khiska sakein
+                                        val playAnim = !isAnimSel && (playing || selOv != ov.id) &&
+                                            (ov.animIn.isNotEmpty() || ov.animOut.isNotEmpty() ||
+                                                ov.animLoop.isNotEmpty())
                                         if (isAnimSel || playAnim) {
                                             val inMs = animById[ov.animIn]?.let { effMs(it, ov.animSpeed) } ?: 0f
                                             val outMs = animById[ov.animOut]?.let { effMs(it, ov.animSpeed) } ?: 0f
@@ -529,6 +532,14 @@ fun PreviewArea(
                                                     if (relT < 0L) 0L else minOf(relT % cyc, life)
                                                 }
                                             }
+                                            // shuru mein (play se pehle) animation wala text chhupa rahe
+                                            val xfAt: (Int, Int) -> AnimXf = { i, n ->
+                                                if (playAnim && !playing && playMs <= ov.startMs) {
+                                                    AnimXf(alpha = 0f)
+                                                } else {
+                                                    evalAnim(ov, tt(), life, i, n)
+                                                }
+                                            }
                                             if (isFancy(o)) {
                                                 FancyText(
                                                     o,
@@ -536,7 +547,7 @@ fun PreviewArea(
                                                     boxSize.width.toFloat(),
                                                     boxSize.height.toFloat(),
                                                     isLetterMode(ov),
-                                                    { i, n -> evalAnim(ov, tt(), life, i, n) },
+                                                    xfAt,
                                                     flipMod
                                                 )
                                             } else {
@@ -547,7 +558,7 @@ fun PreviewArea(
                                                     boxSize.width.toFloat(),
                                                     boxSize.height.toFloat(),
                                                     isLetterMode(ov),
-                                                    { i, n -> evalAnim(ov, tt(), life, i, n) },
+                                                    xfAt,
                                                     flipMod
                                                 )
                                             }
