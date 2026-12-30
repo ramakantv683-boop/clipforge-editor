@@ -33,6 +33,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.MatrixTransformation
+import androidx.media3.common.util.Size
+import android.graphics.Matrix
 import androidx.media3.effect.Crop
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
@@ -81,6 +84,31 @@ private fun errChain(e: Throwable): String {
         n += 1
     }
     return sb.toString()
+}
+
+// canvas zoom wali clip: poori tasveer ko preview jaisi jagah aur naap par rakhta hai
+@androidx.annotation.OptIn(UnstableApi::class)
+private class ZoomFrame(
+    private val outW: Int,
+    private val outH: Int,
+    private val fill: Boolean,
+    private val zoom: Float,
+    private val panX: Float,
+    private val panY: Float
+) : MatrixTransformation {
+    private val matrix = Matrix()
+
+    override fun configure(inputWidth: Int, inputHeight: Int): Size {
+        val rx = outW.toFloat() / inputWidth
+        val ry = outH.toFloat() / inputHeight
+        val s = (if (fill) maxOf(rx, ry) else minOf(rx, ry)) * zoom
+        matrix.reset()
+        matrix.postScale(inputWidth * s / outW, inputHeight * s / outH)
+        matrix.postTranslate(panX * 2f, -panY * 2f)
+        return Size(outW, outH)
+    }
+
+    override fun getMatrix(presentationTimeUs: Long): Matrix = matrix
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -142,7 +170,11 @@ fun startExport2(
         } else {
             Presentation.LAYOUT_SCALE_TO_FIT
         }
-        effectList.add(Presentation.createForWidthAndHeight(width, height, layout))
+        if (t != null && (t.zoom != 1f || t.panX != 0f || t.panY != 0f)) {
+            effectList.add(ZoomFrame(width, height, t.fill, t.zoom, t.panX, t.panY))
+        } else {
+            effectList.add(Presentation.createForWidthAndHeight(width, height, layout))
+        }
         if (isVideoFile(f)) {
             val audioList = ArrayList<AudioProcessor>()
             if (!settings.muteOriginal) {
