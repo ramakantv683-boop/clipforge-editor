@@ -570,6 +570,43 @@ private fun MotionSlider(
 
 // ek animation ka chalta hua card
 @Composable
+private fun MotionNoneCard(selected: Boolean, onClick: () -> Unit) {
+    Column(Modifier.clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.Canvas(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF141414))
+                .border(2.dp, if (selected) motionGreen else Color.Transparent, RoundedCornerShape(8.dp))
+        ) {
+            // gol ke andar tirchi lakeer
+            drawIntoCanvas {
+                val c = it.nativeCanvas
+                val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = size.width * 0.06f
+                p.color = 0xFFD0D0D0.toInt()
+                val mx = size.width / 2f
+                val my = size.height / 2f
+                val r = size.width * 0.22f
+                val d = r * 0.707f
+                c.drawCircle(mx, my, r, p)
+                c.drawLine(mx - d, my - d, mx + d, my + d, p)
+            }
+        }
+        Text(
+            "NONE",
+            color = if (selected) Color.White else Color(0xFFA5A5AB),
+            fontSize = 9.sp,
+            lineHeight = 11.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.height(24.dp)
+        )
+    }
+}
+
+@Composable
 private fun MotionCard(
     cards: MotionCards,
     index: Int,
@@ -747,6 +784,18 @@ fun MotionPanel(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            item {
+                MotionNoneCard(MotionEdit.anim < 0 && MotionEdit.strokes.isEmpty()) {
+                    // animation aur brush dono nishan hata do; ✓ dabane par pakka hoga
+                    MotionEdit.anim = -1
+                    MotionEdit.previewing = false
+                    MotionEdit.keyMode = false
+                    MotionEdit.strokes.clear()
+                    MotionEdit.keys.clear()
+                    MotionEdit.strokeVersion++
+                    MotionEdit.restart++
+                }
+            }
             items(shown.size) { n ->
                 val i = shown[n]
                 MotionCard(cards, i, MotionEdit.previewing && MotionEdit.anim == i, time) {
