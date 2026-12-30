@@ -46,7 +46,8 @@ data class Clip(
     // canvas par do ungli se: kitna bada, aur kitna khiska (canvas ka hissa)
     val zoom: Float = 1f,
     val panX: Float = 0f,
-    val panY: Float = 0f
+    val panY: Float = 0f,
+    val motion: String = ""
 )
 
 data class Overlay(
@@ -245,6 +246,7 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("zoom", c.zoom.toDouble())
         one.put("panX", c.panX.toDouble())
         one.put("panY", c.panY.toDouble())
+        one.put("motion", c.motion)
         arr.put(one)
     }
     o.put("clips", arr)
@@ -376,7 +378,8 @@ fun readProject(dir: File): Project? {
                                 crop = item.optString("crop", ""),
                                 zoom = item.optDouble("zoom", 1.0).toFloat(),
                                 panX = item.optDouble("panX", 0.0).toFloat(),
-                                panY = item.optDouble("panY", 0.0).toFloat()
+                                panY = item.optDouble("panY", 0.0).toFloat(),
+                                motion = item.optString("motion", "")
                             )
                         )
                     } else {
