@@ -520,7 +520,9 @@ fun PreviewArea(
                                                 File(overlayDir, ov.image),
                                                 ov,
                                                 wDp,
-                                                flipMod.clipLook(lookClip(ov).copy(opacity = 1f), IntSize.Zero)
+                                                flipMod.clipLook(lookClip(ov).copy(opacity = 1f), IntSize.Zero),
+                                                playing,
+                                                playMs
                                             )
                                         } else if (hasImageAnim(ov) || (selOv == ov.id && imgAnimPanelOpen)) {
                                             AnimatedImage(
