@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
@@ -168,7 +169,8 @@ fun PreviewArea(
     totalMs: Long = 0L,
     zoomOn: Boolean = true,
     onZoomClip: (String, Float, Float, Float) -> Unit = { _, _, _, _ -> },
-    clipStartMs: Long = 0L
+    clipStartMs: Long = 0L,
+    clipZoomOn: Boolean = false
 ) {
     val density = LocalDensity.current
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -187,6 +189,8 @@ fun PreviewArea(
     val selNow = rememberUpdatedState(selOv)
     val playingNow = rememberUpdatedState(playing)
     val patchNow = rememberUpdatedState(onPatchOverlay)
+    // main bar ki photo/video sirf Canvas tool khula ho tab zoom hoti hai
+    val clipZoom = rememberUpdatedState(clipZoomOn)
 
     Box(
         modifier
@@ -225,38 +229,49 @@ fun PreviewArea(
                             // PIP photo/video chuni ho to do ungli kahin bhi rakho, wahi badi-chhoti hogi
                             var pip: Overlay? = null
                             var start: Overlay? = null
+                            var grabbed = false
                             do {
-                                val event = awaitPointerEvent()
-                                val clip = clipNow.value
+                                // PIP wala zoom sabse pehle yahin pakadte hain, taaki PIP ka apna
+                                // gesture ruk jaye aur dono ek doosre ka naap na mitayein
+                                val first = awaitPointerEvent(PointerEventPass.Initial)
                                 val chosen = overlaysNow.value.firstOrNull {
                                     it.id == selNow.value && it.image.isNotEmpty()
                                 }
-                                if (zoomAllowed.value && chosen != null && id == null && !playingNow.value &&
-                                    MotionEdit.targetId == null && size.width > 0 && size.height > 0 &&
-                                    event.changes.count { it.pressed } >= 2 &&
-                                    event.changes.none { it.isConsumed }
+                                val two = first.changes.count { it.pressed } >= 2
+                                if (!grabbed && two && zoomAllowed.value && chosen != null && id == null &&
+                                    !playingNow.value && MotionEdit.targetId == null
                                 ) {
-                                    val from = start ?: chosen
-                                    start = from
-                                    var g = pip ?: from
-                                    val w = size.width.toFloat()
-                                    val h = size.height.toFloat()
-                                    val newSize = (g.size * event.calculateZoom()).coerceIn(0.005f, PIP_MAX)
-                                    val f = if (g.size > 0f) newSize / g.size else 1f
-                                    val ratio = if (from.size > 0f) g.size / from.size else 1f
-                                    val wPrev = (frameSz[from.id]?.width ?: 0) * (if (pip == null) 1f else ratio)
-                                    val hPrev = (frameSz[from.id]?.height ?: 0) * (if (pip == null) 1f else ratio)
-                                    val pan = event.calculatePan()
-                                    g = g.copy(
-                                        x = (g.x + pan.x / w - wPrev * (f - 1f) / (2f * w)).coerceIn(-50f, 50f),
-                                        y = (g.y + pan.y / h - hPrev * (f - 1f) / (2f * h)).coerceIn(-50f, 50f),
-                                        size = newSize,
-                                        rot = g.rot + event.calculateRotation()
-                                    )
-                                    pip = g
-                                    live = live + (g.id to g)
-                                    event.changes.forEach { it.consume() }
-                                } else if (zoomAllowed.value && chosen == null && pip == null && clip != null && MotionEdit.targetId == null &&
+                                    // pehli baar sirf rokte hain; naap agli harkat se badlega
+                                    grabbed = true
+                                    first.changes.forEach { it.consume() }
+                                } else if (grabbed) {
+                                    if (two && chosen != null && size.width > 0 && size.height > 0) {
+                                        val from = start ?: chosen
+                                        start = from
+                                        var g = pip ?: from
+                                        val w = size.width.toFloat()
+                                        val h = size.height.toFloat()
+                                        val newSize = (g.size * first.calculateZoom()).coerceIn(0.005f, PIP_MAX)
+                                        val f = if (g.size > 0f) newSize / g.size else 1f
+                                        val ratio = if (from.size > 0f) g.size / from.size else 1f
+                                        val wPrev = (frameSz[from.id]?.width ?: 0) * (if (pip == null) 1f else ratio)
+                                        val hPrev = (frameSz[from.id]?.height ?: 0) * (if (pip == null) 1f else ratio)
+                                        val pan = first.calculatePan()
+                                        g = g.copy(
+                                            x = (g.x + pan.x / w - wPrev * (f - 1f) / (2f * w)).coerceIn(-50f, 50f),
+                                            y = (g.y + pan.y / h - hPrev * (f - 1f) / (2f * h)).coerceIn(-50f, 50f),
+                                            size = newSize,
+                                            rot = g.rot + first.calculateRotation()
+                                        )
+                                        pip = g
+                                        live = live + (g.id to g)
+                                    }
+                                    first.changes.forEach { it.consume() }
+                                }
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                val clip = clipNow.value
+                                if (zoomAllowed.value && clipZoom.value && !grabbed && chosen == null && clip != null &&
+                                    MotionEdit.targetId == null &&
                                     event.changes.count { it.pressed } >= 2 &&
                                     event.changes.none { it.isConsumed }
                                 ) {
