@@ -35,6 +35,7 @@ import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.common.util.Size
+import android.graphics.Bitmap
 import android.graphics.Matrix
 import androidx.media3.effect.Crop
 import androidx.media3.effect.OverlayEffect
@@ -204,7 +205,28 @@ fun startExport2(
             if (settings.muteOriginal) b.setRemoveAudio(true)
             items.add(b.build())
         } else {
-            val mi = MediaItem.fromUri(Uri.fromFile(f))
+            var source = f
+            // main photo par brush animation
+            val motion = parseMotion(c?.motion ?: "")
+            if (motion != null && motion.anim >= 0) {
+                try {
+                    val pic = loadMotionBitmap(f, Math.min(2048, Math.max(width, height)))
+                    if (pic != null) {
+                        val even = Bitmap.createScaledBitmap(
+                            pic, Math.max(2, pic.width / 2 * 2), Math.max(2, pic.height / 2 * 2), true
+                        )
+                        val temp = File(context.cacheDir, "motion_clip_" + index + ".png")
+                        temp.outputStream().use { even.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        source = temp
+                        val moving: TextureOverlay = ClipMotionOverlay(even, motion)
+                        effectList.add(0, OverlayEffect(ImmutableList.copyOf(listOf(moving))))
+                    }
+                } catch (e: Throwable) {
+                    onDone("Photo animation build failed:\n" + errChain(e))
+                    return null
+                }
+            }
+            val mi = MediaItem.fromUri(Uri.fromFile(source))
             val photoUs = (t?.photoMs ?: 3000L) * 1000L
             items.add(
                 EditedMediaItem.Builder(mi)
