@@ -14,6 +14,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +39,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
+
+// animation ki ghadi: sirf wahi hissa dobara banta hai jo ise padhta hai
+object AnimClock {
+    var ms by mutableStateOf(0L)
+}
 
 class AnimXf(
     val alpha: Float = 1f,
@@ -628,6 +638,8 @@ fun AnimCard(p: AnimPreset, tab: String, selected: Boolean, clock: Long, onClick
     val hDp = 52.dp
     val unitW = with(density) { wDp.toPx() }
     val unitH = with(density) { hDp.toPx() }
+    // chhote card 20 baar per second kaafi hain, isse phone par bojh kam
+    val tick by remember { derivedStateOf { AnimClock.ms / 50L * 50L } }
     val borderMod = if (selected) {
         Modifier.border(2.dp, Theme.accent, RoundedCornerShape(10.dp))
     } else {
@@ -655,7 +667,7 @@ fun AnimCard(p: AnimPreset, tab: String, selected: Boolean, clock: Long, onClick
                 unitW,
                 unitH,
                 p.letter,
-                { i, n -> cardXf(p, tab, clock, i, n) }
+                { i, n -> cardXf(p, tab, tick, i, n) }
             )
         }
         Text(
