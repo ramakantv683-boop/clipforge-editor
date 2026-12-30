@@ -561,14 +561,44 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
+    // PIP ka Replace: kaun si layer badalni hai
+    var replaceId by remember { mutableStateOf<String?>(null) }
+
+    // jagah, naap aur samay wahi; sirf andar ki file nayi
+    fun replaceOverlay(target: String, name: String, videoLen: Long) {
+        val old = settings.overlays.firstOrNull { it.id == target } ?: return
+        val video = videoLen > 0L
+        var dur = old.durMs
+        if (video) {
+            val room = if (dur > 0L) dur else maxOf(500L, tlTotalMs(items) - old.startMs)
+            dur = minOf(videoLen, room)
+        }
+        val fresh = old.copy(
+            id = UUID.randomUUID().toString(),
+            image = name,
+            video = if (video) name else "",
+            vOff = 0L,
+            durMs = dur,
+            crop = "",
+            orig = "",
+            motion = ""
+        )
+        commit(clips, settings.copy(overlays = settings.overlays.map { if (it.id == target) fresh else it }))
+        selOv = fresh.id
+    }
+
     val overlayPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
+        val target = replaceId
+        replaceId = null
         if (uri != null && projectDir != null) {
             scope.launch {
                 val name = withContext(Dispatchers.IO) { copyOverlayImage(context, projectDir, uri) }
                 if (name == null) {
                     toast("Could not add this photo")
+                } else if (target != null) {
+                    replaceOverlay(target, name, 0L)
                 } else {
                     val ov = Overlay(
                         id = UUID.randomUUID().toString(),
@@ -630,6 +660,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     val videoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
+        val target = replaceId
+        replaceId = null
         if (uri != null && projectDir != null) {
             scope.launch {
                 val name = withContext(Dispatchers.IO) { copyOverlayImage(context, projectDir, uri) }
@@ -641,6 +673,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     if (len <= 0L) {
                         vf.delete()
                         toast("This file is not a playable video")
+                    } else if (target != null) {
+                        replaceOverlay(target, name, len)
                     } else {
                         val st = playMs.coerceAtMost(maxOf(0L, tlTotal - 500L))
                         val d = minOf(len, maxOf(500L, tlTotal - st))
@@ -693,9 +727,13 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             }
         } else if (name == "Animation2") {
             val photos = settings.overlays.filter { it.image.isNotEmpty() && it.video.isEmpty() }
-            val target = photos.firstOrNull { it.id == selOv } ?: photos.lastOrNull()
+            val main = cur?.takeIf { curFile != null && !currentIsVideo }?.let { clipAsOverlay(it) }
+            val target = photos.firstOrNull { it.id == selOv }
+                ?: (if (clipPicked) main else null)
+                ?: photos.lastOrNull()
+                ?: main
             if (target == null) {
-                toast("Pehle PIP se photo add karo")
+                toast("Pehle koi photo ya PNG lagao")
             } else {
                 playingAll = false
                 exo.pause()
@@ -998,6 +1036,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             pips = pips,
             totalMs = totalMs,
             zoomOn = !fullScreen,
+            clipStartMs = items.getOrNull(sel)?.startAtMs ?: 0L,
             onZoomClip = { id, z, x, y ->
                 updateClip(id) { it.copy(zoom = z, panX = x, panY = y) }
             }
@@ -1066,6 +1105,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     onClose = {
                         activeTool = null
                         selOv = null
+                    },
+                    onReplace = { id, video ->
+                        replaceId = id
+                        if (video) videoPicker.launch("video/*") else overlayPicker.launch("image/*")
                     }
                 )
             }
@@ -1105,10 +1148,18 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             }
 
             if (activeTool == "Animation2") {
+                val mainPhoto = cur?.takeIf { curFile != null && !currentIsVideo }
                 MotionPanel(
-                    settings = settings,
+                    settings = if (mainPhoto == null) settings
+                    else settings.copy(overlays = listOf(clipAsOverlay(mainPhoto)) + settings.overlays),
                     onSelect = { id -> selOv = id },
-                    onApply = { id, motion -> updateOverlay(id) { it.copy(motion = motion) } },
+                    onApply = { id, motion ->
+                        if (id.startsWith("clip:")) {
+                            updateClip(id.removePrefix("clip:")) { it.copy(motion = motion) }
+                        } else {
+                            updateOverlay(id) { it.copy(motion = motion) }
+                        }
+                    },
                     onClose = {
                         activeTool = null
                         selOv = null
