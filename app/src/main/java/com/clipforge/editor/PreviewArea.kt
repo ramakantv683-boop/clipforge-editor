@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
+import kotlin.math.abs
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateRotation
@@ -157,7 +160,10 @@ fun PreviewArea(
     onDeleteOverlay: (String) -> Unit = {},
     onPatchOverlay: (String, (Overlay) -> Overlay) -> Unit = { _, _ -> },
     onEditOverlay: (String) -> Unit = {},
-    pips: PipPlayers? = null
+    pips: PipPlayers? = null,
+    totalMs: Long = 0L,
+    zoomOn: Boolean = true,
+    onZoomClip: (String, Float, Float, Float) -> Unit = { _, _, _, _ -> }
 ) {
     val density = LocalDensity.current
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -166,6 +172,12 @@ fun PreviewArea(
     val frameCo = remember { HashMap<String, LayoutCoordinates>() }
     val handleCo = remember { HashMap<String, LayoutCoordinates>() }
     val padPx = with(density) { PAD.roundToPx() }
+
+    // canvas zoom: ungli uthne tak yahin, uske baad clip mein save
+    var view by remember { mutableStateOf<Triple<String, Float, Offset>?>(null) }
+    val clipNow = rememberUpdatedState(cur)
+    val zoomAllowed = rememberUpdatedState(zoomOn)
+    val zoomDone = rememberUpdatedState(onZoomClip)
 
     Box(
         modifier
@@ -194,12 +206,64 @@ fun PreviewArea(
                     .then(if (MotionEdit.targetId != null) Modifier.motionZoomLayer() else Modifier)
                     .clipToBounds()
                     .background(bgBrush(settings.bg))
-                    .onSizeChanged { boxSize = it },
+                    .onSizeChanged { boxSize = it }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var id: String? = null
+                            var scale = 1f
+                            var off = Offset.Zero
+                            do {
+                                val event = awaitPointerEvent()
+                                val clip = clipNow.value
+                                if (zoomAllowed.value && clip != null && MotionEdit.targetId == null &&
+                                    event.changes.count { it.pressed } >= 2 &&
+                                    event.changes.none { it.isConsumed }
+                                ) {
+                                    if (id == null) {
+                                        id = clip.id
+                                        scale = clip.zoom
+                                        off = Offset(clip.panX, clip.panY)
+                                    }
+                                    val w = size.width.toFloat()
+                                    val h = size.height.toFloat()
+                                    val point = event.calculateCentroid()
+                                    if (point != Offset.Unspecified && w > 0f && h > 0f) {
+                                        val mid = point - Offset(w / 2f, h / 2f)
+                                        val next = (scale * event.calculateZoom()).coerceIn(0.1f, 10f)
+                                        val old = Offset(off.x * w, off.y * h)
+                                        val moved = mid - (mid - old) * (next / scale) + event.calculatePan()
+                                        off = Offset((moved.x / w).coerceIn(-5f, 5f), (moved.y / h).coerceIn(-5f, 5f))
+                                        scale = next
+                                        view = Triple(clip.id, scale, off)
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                }
+                            } while (event.changes.any { it.pressed })
+                            val done = id
+                            if (done != null) {
+                                // beech ke paas chhoda to seedha beech mein
+                                if (abs(scale - 1f) < 0.04f) scale = 1f
+                                val px = if (abs(off.x) < 0.02f) 0f else off.x
+                                val py = if (abs(off.y) < 0.02f) 0f else off.y
+                                zoomDone.value(done, scale, px, py)
+                                view = null
+                            }
+                        }
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .graphicsLayer {
+                            val v = view?.takeIf { it.first == cur?.id }
+                            val z = v?.second ?: cur?.zoom ?: 1f
+                            scaleX = z
+                            scaleY = z
+                            translationX = (v?.third?.x ?: cur?.panX ?: 0f) * size.width
+                            translationY = (v?.third?.y ?: cur?.panY ?: 0f) * size.height
+                        }
                         .graphicsLayer(rotationZ = rot.toFloat(), scaleX = rel * fx, scaleY = rel * fy)
                         .photoColorFilter(photoMatrix)
                         .clipLook(cur, contentSize),
@@ -443,16 +507,27 @@ fun PreviewArea(
                                     if (!isImg) {
                                         val sizePx = o.size * boxSize.height
                                         val fontSp = with(density) { sizePx.toSp() }
-                                        val isAnimSel = animPreviewOn && selOv == ov.id
-                                        if (isAnimSel) {
+                                        val isAnimSel = animPreviewOn && selOv == ov.id && !playing
+                                        // play karte waqt har animation wala text hilta hai, export jaisa
+                                        val playAnim = playing && (ov.animIn.isNotEmpty() ||
+                                            ov.animOut.isNotEmpty() || ov.animLoop.isNotEmpty())
+                                        if (isAnimSel || playAnim) {
                                             val inMs = animById[ov.animIn]?.let { effMs(it, ov.animSpeed) } ?: 0f
                                             val outMs = animById[ov.animOut]?.let { effMs(it, ov.animSpeed) } ?: 0f
-                                            val life = (inMs + outMs + 1400f).toLong()
+                                            val life = if (playAnim) {
+                                                animLifeMs(ov, if (totalMs > 0L) totalMs else 60000L)
+                                            } else {
+                                                (inMs + outMs + 1400f).toLong()
+                                            }
                                             val cyc = life + 500L
                                             // ghadi yahan nahi, draw ke waqt padhte hain: poori screen dobara nahi banti
                                             val tt: () -> Long = {
-                                                val relT = AnimClock.ms - animBase
-                                                if (relT < 0L) 0L else minOf(relT % cyc, life)
+                                                if (playAnim) {
+                                                    (playMs - ov.startMs).coerceIn(0L, life)
+                                                } else {
+                                                    val relT = AnimClock.ms - animBase
+                                                    if (relT < 0L) 0L else minOf(relT % cyc, life)
+                                                }
                                             }
                                             if (isFancy(o)) {
                                                 FancyText(
