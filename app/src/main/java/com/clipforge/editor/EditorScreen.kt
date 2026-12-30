@@ -175,7 +175,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     LaunchedEffect(animTabOpen) {
         if (animTabOpen) {
             while (true) {
-                withFrameMillis { animClock = it }
+                withFrameMillis { AnimClock.ms = it }
             }
         }
     }
@@ -1094,7 +1094,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 newText = newText,
                 onTextTab = { t -> textTab = t },
                 onAnimTab = { t -> animTab = t },
-                onAnimRestart = { animBase = animClock },
+                onAnimRestart = { animBase = AnimClock.ms },
                 onNewText = { t -> newText = t },
                 onTypingChange = { typing -> textTyping = typing },
                 onAddOverlay = { t, s -> addOverlay(t, s) },
