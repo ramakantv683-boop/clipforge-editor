@@ -14,7 +14,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-// Animation2: brush wale hisse (ya poori photo) ke 80+ animations
+// Animation2: brush wale hisse (ya poori photo) ke 157 animations
 
 val motionEaseNames = listOf("Smooth", "Natural hawa", "Ruk-ruk ke", "Linear")
 
@@ -94,6 +94,35 @@ class MotionIn(val clock: MotionClock) {
     fun w(x: Float): Float = clock.wave(x)
 }
 
+const val KIND_POSE = 0
+const val KIND_WARP = 1
+const val KIND_FLOW = 2
+const val KIND_FLY = 3
+const val KIND_GATE = 4
+const val KIND_BEAT = 5
+const val KIND_FX = 6
+const val KIND_BIRD = 7
+
+// dhadkan ki setting: do-teen dhakke, takat, jhoomna, ek chakkar ka waqt
+class MotionBeat(
+    val beats: FloatArray,
+    val power: Float,
+    val per: Float,
+    val sway: Float = 0f,
+    val glow: Boolean = false,
+    val echo: Boolean = false
+)
+
+// paani: bahne ki disha, ripple, takat, chamak, boond
+class MotionFlow(
+    val x: Float,
+    val y: Float,
+    val ripple: Float,
+    val amp: Float,
+    val spark: Boolean = false,
+    val drop: Boolean = false
+)
+
 // pivot: 0 beech, 1 neeche, 2 upar, 3 baayein, 4 daayein
 // warp: hisse ke andar (u,v = 0..1) har bindu ko khiskao, o[0]=x, o[1]=y
 class MotionAnim(
@@ -101,10 +130,21 @@ class MotionAnim(
     val cat: String,
     val pivot: Int,
     val pose: (MotionPose.(MotionIn) -> Unit)? = null,
-    val warp: (MotionIn.(Float, Float, FloatArray) -> Unit)? = null
-)
+    val warp: (MotionIn.(Float, Float, FloatArray) -> Unit)? = null,
+    val kind: Int = if (warp != null) KIND_WARP else KIND_POSE,
+    val mode: Int = 0,
+    val rate: Float = 1f,
+    val flow: MotionFlow? = null,
+    val beat: MotionBeat? = null
+) {
+    // jo ek shuru se aakhir tak chalte hain
+    val once: Boolean
+        get() = kind == KIND_FLY || kind == KIND_GATE || (kind == KIND_FX && mode in 4..7)
+    val usesKeys: Boolean
+        get() = kind == KIND_FLY || kind == KIND_BIRD
+}
 
-val motionCats = listOf("Sab", "Hawa", "Lehar", "Jhoola", "Float", "Saans", "Ghoomna", "Chamak")
+val motionCats = listOf("Sab", "Panchi", "Paani", "Udaan", "Gate", "Dhadkan", "Jaadu", "Hawa", "Lehar", "Jhoola", "Float", "Saans", "Ghoomna", "Chamak")
 
 val motionAnims: List<MotionAnim> = buildList {
     fun move(name: String, cat: String, pivot: Int = 0, pose: MotionPose.(MotionIn) -> Unit) {
@@ -113,6 +153,87 @@ val motionAnims: List<MotionAnim> = buildList {
     fun bend(name: String, cat: String, warp: MotionIn.(Float, Float, FloatArray) -> Unit) {
         add(MotionAnim(name, cat, 0, warp = warp))
     }
+
+    fun water(name: String, flow: MotionFlow) {
+        add(MotionAnim(name, "Paani", 0, kind = KIND_FLOW, flow = flow))
+    }
+    fun special(name: String, cat: String, kind: Int, mode: Int, rate: Float = 1f) {
+        add(MotionAnim(name, cat, 0, kind = kind, mode = mode, rate = rate))
+    }
+    fun heart(name: String, beat: MotionBeat) {
+        add(MotionAnim(name, "Dhadkan", 0, kind = KIND_BEAT, beat = beat))
+    }
+
+    // ----- naye: paani, udaan, gate, dhadkan, jaadu, panchi -----
+    water("Paani behna →", MotionFlow(1f, 0f, 0.25f, 1f))
+    water("Paani behna ←", MotionFlow(-1f, 0f, 0.25f, 1f))
+    water("Jharna girna ↓", MotionFlow(0f, 1f, 0.25f, 1f))
+    water("Paani upar ↑", MotionFlow(0f, -1f, 0.25f, 1f))
+    water("Nadi tirchi ↘", MotionFlow(0.8f, 0.6f, 0.25f, 1f))
+    water("Nadi tirchi ↙", MotionFlow(-0.8f, 0.6f, 0.25f, 1f))
+    water("Talab ki lehar", MotionFlow(0f, 0f, 1f, 1f))
+    water("Shaant paani", MotionFlow(0.15f, 0f, 0.45f, 0.5f))
+    water("Samundar lehar", MotionFlow(0.5f, 0f, 2.2f, 1.4f))
+    water("Paani par chamak", MotionFlow(0.3f, 0f, 0.5f, 1f, spark = true))
+    water("Boond ke ghere", MotionFlow(0f, 0f, 0f, 1f, drop = true))
+    water("Jharna tez", MotionFlow(0f, 2.2f, 0.4f, 1f, spark = true))
+    special("Udaan seedhi", "Udaan", KIND_FLY, 0)
+    special("Udaan lehrake", "Udaan", KIND_FLY, 1)
+    special("Udaan titli jaisi", "Udaan", KIND_FLY, 2)
+    special("Udaan ghoomke", "Udaan", KIND_FLY, 3)
+    special("Udaan bada hote", "Udaan", KIND_FLY, 4)
+    special("Udaan dheere gayab", "Udaan", KIND_FLY, 5)
+    special("Udaan uchhalke", "Udaan", KIND_FLY, 6)
+    special("Udaan patte jaisi", "Udaan", KIND_FLY, 7)
+    special("Shabd ek-ek udna", "Udaan", KIND_FLY, 8)
+    special("Gate andar khulna", "Gate", KIND_GATE, 0)
+    special("Gate bahar khulna", "Gate", KIND_GATE, 1)
+    special("Gate side mein khisakna", "Gate", KIND_GATE, 2)
+    special("Gate upar uthna", "Gate", KIND_GATE, 3)
+    special("Gate neeche jaana", "Gate", KIND_GATE, 4)
+    special("Parda khulna", "Gate", KIND_GATE, 5)
+    special("Baayan darwaza", "Gate", KIND_GATE, 6)
+    special("Daayan darwaza", "Gate", KIND_GATE, 7)
+    special("Upar-neeche khulna", "Gate", KIND_GATE, 8)
+    special("Beech se gol khulna", "Gate", KIND_GATE, 9)
+    special("Dhundhla hoke khulna", "Gate", KIND_GATE, 10)
+    special("Gate ghoomke hatna", "Gate", KIND_GATE, 11)
+    heart("Dhadkan (video jaisi)", MotionBeat(floatArrayOf(0.1f, 0.32f), 0.35f, 1.2f, sway = 1f))
+    heart("Dil dhak-dhak", MotionBeat(floatArrayOf(0.1f, 0.3f), 1.6f, 1.2f))
+    heart("Teen dhadkan", MotionBeat(floatArrayOf(0.1f, 0.28f, 0.46f), 1.4f, 1.5f))
+    heart("Dheemi dhadkan", MotionBeat(floatArrayOf(0.15f, 0.45f), 1f, 2.2f))
+    heart("Tez dhadkan", MotionBeat(floatArrayOf(0.1f, 0.35f), 1.3f, 0.7f))
+    heart("Dhadkan + chamak", MotionBeat(floatArrayOf(0.1f, 0.3f), 1.3f, 1.3f, glow = true))
+    heart("Dhadkan lehar", MotionBeat(floatArrayOf(0.1f, 0.3f), 1.2f, 1.4f, echo = true))
+    heart("Dhadkan jhoom", MotionBeat(floatArrayOf(0.1f, 0.32f), 1f, 1.3f, sway = 4f))
+    special("Chamak pherna", "Jaadu", KIND_FX, 0)
+    special("Sunehri chamak", "Jaadu", KIND_FX, 1)
+    special("Rang badalna", "Jaadu", KIND_FX, 2)
+    special("Sitare jhilmil", "Jaadu", KIND_FX, 3)
+    special("Likhte hue dikhna", "Jaadu", KIND_FX, 4)
+    special("Upar se dikhna", "Jaadu", KIND_FX, 5)
+    special("Beech se dikhna", "Jaadu", KIND_FX, 6)
+    special("Dheere se ubharna", "Jaadu", KIND_FX, 7)
+    special("Patte girna", "Jaadu", KIND_FX, 8)
+    special("Gubbare jaise udte copies", "Jaadu", KIND_FX, 9)
+    special("Parchhai peeche", "Jaadu", KIND_FX, 10)
+    special("Roshni ka ghera", "Jaadu", KIND_FX, 11)
+    special("Akshar lehar", "Jaadu", KIND_FX, 12)
+    special("Akshar uchhalna", "Jaadu", KIND_FX, 13)
+    special("Panchi udna", "Panchi", KIND_BIRD, 0, 1.0f)
+    special("Panchiyon ka jhund", "Panchi", KIND_BIRD, 0, 1.0f)
+    special("Hans ki dheemi udaan", "Panchi", KIND_BIRD, 1, 0.55f)
+    special("Tota tez udaan", "Panchi", KIND_BIRD, 0, 2.0f)
+    special("Kabootar jhund", "Panchi", KIND_BIRD, 0, 0.9f)
+    special("Gol chakkar lagana", "Panchi", KIND_BIRD, 2, 1.0f)
+    special("Hawa mein mandrana", "Panchi", KIND_BIRD, 3, 1.2f)
+    special("Aasman mein tairna", "Panchi", KIND_BIRD, 1, 0.25f)
+    special("Lehrate hue udna", "Panchi", KIND_BIRD, 4, 1.1f)
+    special("Door udke jaana", "Panchi", KIND_BIRD, 5, 1.0f)
+    special("Door se paas aana", "Panchi", KIND_BIRD, 6, 1.0f)
+    special("Utar kar baithna", "Panchi", KIND_BIRD, 7, 1.3f)
+    special("Pankh phadphadana", "Panchi", KIND_BIRD, 8, 1.6f)
+    special("Jodi udaan", "Panchi", KIND_BIRD, 9, 1.0f)
 
     // ----- Hawa: ek sira pakda hua, baaki hile -----
     fun wind(name: String, power: Float, rate: Float, lag: Float) = bend(name, "Hawa") { _, v, o ->
@@ -162,13 +283,13 @@ val motionAnims: List<MotionAnim> = buildList {
     flag("Jhanda ulta", false, 6f, 1.6f)
     flag("Chunni udna", true, 9f, 2.2f)
     flag("Dheema jhanda", true, 3.5f, 0.8f)
-    fun water(name: String, waves: Float, rate: Float, power: Float) = bend(name, "Lehar") { _, v, o ->
+    fun ripple(name: String, waves: Float, rate: Float, power: Float) = bend(name, "Lehar") { _, v, o ->
         o[0] = w(p * rate + v * waves) * r * power
     }
-    water("Paani lehar", 9f, 1.2f, 0.45f)
-    water("Paani tez", 14f, 2.6f, 0.45f)
-    water("Halki ripple", 20f, 1.4f, 0.18f)
-    water("Saap chaal", 6f, 1.6f, 1.1f)
+    ripple("Paani lehar", 9f, 1.2f, 0.45f)
+    ripple("Paani tez", 14f, 2.6f, 0.45f)
+    ripple("Halki ripple", 20f, 1.4f, 0.18f)
+    ripple("Saap chaal", 6f, 1.6f, 1.1f)
     bend("Aadi lehar", "Lehar") { u, _, o -> o[1] = w(p * 1.2f - u * 8f) * r * 0.6f }
     bend("Parda", "Lehar") { u, v, o -> o[0] = w(p * 0.8f + u * 9f) * r * 0.7f * v }
     bend("Gol lehar", "Lehar") { u, v, o ->
@@ -375,28 +496,36 @@ val motionAnims: List<MotionAnim> = buildList {
 class MotionStroke(val width: Float, val points: MutableList<Float>)
 
 // brush wale hisse ko ek baar alag karke rakhta hai. strokes khali = poori photo
-class MotionLayer(image: Bitmap, strokes: List<MotionStroke>) {
-    val width = image.width
-    val height = image.height
-    val box = Rect(0, 0, image.width, image.height)
-    var part: Bitmap = image
+class MotionLayer(source: Bitmap, strokes: List<MotionStroke>) {
+    val image: Bitmap = source
+    val width = source.width
+    val height = source.height
+    val box = Rect(0, 0, source.width, source.height)
+    var part: Bitmap = source
         private set
     var rest: Bitmap? = null
         private set
+    var mask: Bitmap = source
+        private set
+
+    // alag-alag panchi (ek baar banta hai)
+    val birds: List<MotionPiece> by lazy { motionBirds(this) }
+    val words: List<MotionPiece> by lazy { motionWords(this) }
 
     init {
         if (strokes.isNotEmpty()) {
-            val mask = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            drawStrokes(Canvas(mask), strokes, width.toFloat(), height.toFloat(), 0xFF000000.toInt())
-            val selected = image.copy(Bitmap.Config.ARGB_8888, true)
+            val brush = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            drawStrokes(Canvas(brush), strokes, width.toFloat(), height.toFloat(), 0xFF000000.toInt())
+            val selected = source.copy(Bitmap.Config.ARGB_8888, true)
             val keep = Paint()
             keep.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
-            Canvas(selected).drawBitmap(mask, 0f, 0f, keep)
-            val others = image.copy(Bitmap.Config.ARGB_8888, true)
+            Canvas(selected).drawBitmap(brush, 0f, 0f, keep)
+            val others = source.copy(Bitmap.Config.ARGB_8888, true)
             val remove = Paint()
             remove.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
-            Canvas(others).drawBitmap(mask, 0f, 0f, remove)
+            Canvas(others).drawBitmap(brush, 0f, 0f, remove)
             rest = others
+            mask = brush
             val row = IntArray(width)
             var left = width
             var top = height
@@ -417,7 +546,7 @@ class MotionLayer(image: Bitmap, strokes: List<MotionStroke>) {
                 box.set(left, top, right + 1, bottom + 1)
                 part = Bitmap.createBitmap(selected, box.left, box.top, box.width(), box.height())
             } else {
-                rest = image
+                rest = source
                 part = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
                 box.set(0, 0, 1, 1)
             }
@@ -449,58 +578,5 @@ fun drawStrokes(canvas: Canvas, strokes: List<MotionStroke>, w: Float, h: Float,
             paint.strokeWidth = wide
             canvas.drawPath(path, paint)
         }
-    }
-}
-
-private const val COLS = 20
-private const val ROWS = 28
-
-// preview aur export dono isi se banate hain
-class MotionPainter(private val clock: MotionClock) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val pose = MotionPose()
-    private val input = MotionIn(clock)
-    private val verts = FloatArray((COLS + 1) * (ROWS + 1) * 2)
-    private val off = FloatArray(2)
-
-    fun draw(canvas: Canvas, layer: MotionLayer, index: Int, opacity: Float = 1f) {
-        val anim = motionAnims.getOrNull(index) ?: return
-        input.r = clock.range * layer.width / 360f
-        val base = (opacity.coerceIn(0f, 1f) * 255f).toInt()
-        paint.alpha = base
-        layer.rest?.let { canvas.drawBitmap(it, 0f, 0f, paint) }
-        pose.reset()
-        anim.pose?.invoke(pose, input)
-        val box = layer.box
-        val px = if (anim.pivot == 3) box.left.toFloat() else if (anim.pivot == 4) box.right.toFloat() else box.exactCenterX()
-        val py = if (anim.pivot == 1) box.bottom.toFloat() else if (anim.pivot == 2) box.top.toFloat() else box.exactCenterY()
-        paint.alpha = (base * pose.alpha.coerceIn(0f, 1f)).toInt()
-        canvas.save()
-        canvas.translate(px + pose.x, py + pose.y)
-        canvas.rotate(pose.rot)
-        if (pose.skew != 0f) canvas.skew(-pose.skew, 0f)
-        canvas.scale(pose.sx, pose.sy)
-        canvas.translate(-px, -py)
-        val warp = anim.warp
-        if (warp == null) {
-            canvas.drawBitmap(layer.part, box.left.toFloat(), box.top.toFloat(), paint)
-        } else {
-            val w = layer.part.width.toFloat()
-            val h = layer.part.height.toFloat()
-            var n = 0
-            for (j in 0..ROWS) {
-                val v = j.toFloat() / ROWS
-                for (i in 0..COLS) {
-                    val u = i.toFloat() / COLS
-                    off[0] = 0f
-                    off[1] = 0f
-                    input.warp(u, v, off)
-                    verts[n++] = box.left + u * w + off[0]
-                    verts[n++] = box.top + v * h + off[1]
-                }
-            }
-            canvas.drawBitmapMesh(layer.part, COLS, ROWS, verts, 0, null, 0, paint)
-        }
-        canvas.restore()
     }
 }
