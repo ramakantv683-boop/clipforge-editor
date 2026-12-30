@@ -193,8 +193,7 @@ fun PreviewArea(
             .fillMaxWidth()
             .padding(12.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.Black)
-            .then(if (MotionEdit.targetId != null) Modifier.motionZoomGesture() else Modifier),
+            .background(Color.Black),
         contentAlignment = Alignment.Center) {
       MaskGuideOverlay(Modifier.matchParentSize())
         if (curFile == null) {
@@ -212,6 +211,7 @@ fun PreviewArea(
             Box(
                 Modifier
                     .aspectRatio(canvasRatio(canvas))
+                    .then(if (MotionEdit.targetId != null) Modifier.motionZoomGesture() else Modifier)
                     .then(if (MotionEdit.targetId != null) Modifier.motionZoomLayer() else Modifier)
                     .clipToBounds()
                     .background(bgBrush(settings.bg))
@@ -701,7 +701,7 @@ fun PreviewArea(
                                                     .width(wDp)
                                                     .then(flipMod)
                                                     .clipLook(lookClip(ov), IntSize.Zero),
-                                                ContentScale.Fit
+                                                ContentScale.FillWidth
                                             )
                                         }
                                     }
