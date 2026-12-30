@@ -44,11 +44,13 @@ fun PipBar(
     onDelete: (String) -> Unit,
     updateOverlay: (String, (Overlay) -> Overlay) -> Unit,
     onTool: (String) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onReplace: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     val chosen = settings.overlays.firstOrNull { it.id == selOv && it.image.isNotEmpty() }
     var adding by remember { mutableStateOf(false) }
     var volumeOpen by remember { mutableStateOf(false) }
+    var replacing by remember { mutableStateOf(false) }
     val isVideo = chosen != null && chosen.video.isNotEmpty()
 
     Column(
@@ -68,6 +70,24 @@ fun PipBar(
                 Chip("Photo", false) {
                     adding = false
                     onAddPhoto()
+                }
+            }
+        }
+
+        if (replacing && chosen != null) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Kisse badlein:", color = Color.White, fontSize = 12.sp)
+                Chip("Video", false) {
+                    replacing = false
+                    onReplace(chosen.id, true)
+                }
+                Chip("Photo / PNG", false) {
+                    replacing = false
+                    onReplace(chosen.id, false)
                 }
             }
         }
@@ -104,7 +124,16 @@ fun PipBar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             LazyRow(Modifier.weight(1f)) {
                 item {
-                    PipItem("pip", "PIP+", true, adding) { adding = !adding }
+                    PipItem("pip", "PIP+", true, adding) {
+                        adding = !adding
+                        replacing = false
+                    }
+                }
+                item {
+                    PipItem("replace", "Replace", chosen != null, replacing) {
+                        replacing = !replacing
+                        adding = false
+                    }
                 }
                 item {
                     PipItem("crop", "Crop", chosen != null, false) { onTool("Crop") }
