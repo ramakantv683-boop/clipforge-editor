@@ -449,8 +449,11 @@ fun PreviewArea(
                                             val outMs = animById[ov.animOut]?.let { effMs(it, ov.animSpeed) } ?: 0f
                                             val life = (inMs + outMs + 1400f).toLong()
                                             val cyc = life + 500L
-                                            val relT = animClock - animBase
-                                            val tt = if (relT < 0L) 0L else minOf(relT % cyc, life)
+                                            // ghadi yahan nahi, draw ke waqt padhte hain: poori screen dobara nahi banti
+                                            val tt: () -> Long = {
+                                                val relT = AnimClock.ms - animBase
+                                                if (relT < 0L) 0L else minOf(relT % cyc, life)
+                                            }
                                             if (isFancy(o)) {
                                                 FancyText(
                                                     o,
@@ -458,7 +461,7 @@ fun PreviewArea(
                                                     boxSize.width.toFloat(),
                                                     boxSize.height.toFloat(),
                                                     isLetterMode(ov),
-                                                    { i, n -> evalAnim(ov, tt, life, i, n) },
+                                                    { i, n -> evalAnim(ov, tt(), life, i, n) },
                                                     flipMod
                                                 )
                                             } else {
@@ -469,7 +472,7 @@ fun PreviewArea(
                                                     boxSize.width.toFloat(),
                                                     boxSize.height.toFloat(),
                                                     isLetterMode(ov),
-                                                    { i, n -> evalAnim(ov, tt, life, i, n) },
+                                                    { i, n -> evalAnim(ov, tt(), life, i, n) },
                                                     flipMod
                                                 )
                                             }
