@@ -767,11 +767,13 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     } else {
         clips.map { c ->
             val changed = c.startMs > 0 || c.endMs > 0 || c.rotation != 0 || c.fill ||
-                c.filter.isNotEmpty() || c.flipH || c.flipV || c.photoMs != 3000L || c.crop.isNotEmpty()
+                c.filter.isNotEmpty() || c.flipH || c.flipV || c.photoMs != 3000L || c.crop.isNotEmpty() ||
+                c.zoom != 1f || c.panX != 0f || c.panY != 0f
             Pair(
                 File(mediaFolder, c.file),
                 if (changed) {
-                    ClipEdit(c.startMs, c.endMs, c.rotation, c.fill, c.filter, c.flipH, c.flipV, c.photoMs, c.crop)
+                    ClipEdit(c.startMs, c.endMs, c.rotation, c.fill, c.filter, c.flipH, c.flipV, c.photoMs, c.crop,
+                        c.zoom, c.panX, c.panY)
                 } else {
                     null
                 }
@@ -959,7 +961,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             onDeleteOverlay = { id -> deleteOverlay(id) },
             onPatchOverlay = { id, ch -> updateOverlay(id, ch) },
             onEditOverlay = { id -> editOverlay(id) },
-            pips = pips
+            pips = pips,
+            totalMs = totalMs,
+            zoomOn = !fullScreen,
+            onZoomClip = { id, z, x, y ->
+                updateClip(id) { it.copy(zoom = z, panX = x, panY = y) }
+            }
         )
 
         if (fullScreen) {
