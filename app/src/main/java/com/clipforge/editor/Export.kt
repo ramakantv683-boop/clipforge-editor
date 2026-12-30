@@ -303,6 +303,11 @@ fun renderPhotoToGallery(
         m.postRotate(rot.toFloat())
         m.postScale(s, s)
         m.postTranslate(w / 2f, h / 2f)
+        // canvas par kiya hua zoom aur khiskana
+        if (edit != null) {
+            m.postScale(edit.zoom, edit.zoom, w / 2f, h / 2f)
+            m.postTranslate(edit.panX * w, edit.panY * h)
+        }
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val fm = filterMatrix(edit?.filter ?: "")
