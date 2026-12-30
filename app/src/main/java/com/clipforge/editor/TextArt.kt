@@ -2,6 +2,7 @@ package com.clipforge.editor
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -30,9 +31,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.text.BreakIterator
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -216,7 +220,7 @@ private fun artHsl(h: Float, s: Float, l: Float): Int {
 // naye style wala text bitmap se banta hai; purana saada text pehle jaisa hi rehta hai
 fun isFancy(ov: Overlay): Boolean =
     ov.image.isEmpty() && (ov.font.isNotEmpty() || ov.fx > 0 || ov.bold || ov.italic ||
-        ov.align != 1 || ov.opacity < 1f || ov.text.contains('\n'))
+        ov.align != 1 || ov.opacity < 1f || ov.look.isNotEmpty() || ov.text.contains('\n'))
 
 class ArtPiece(
     val bitmap: Bitmap,
@@ -229,12 +233,45 @@ class ArtPiece(
 // width/height = text ka asli naap; bitmap ko k guna karke lagana hai
 class TextArt(val width: Float, val height: Float, val k: Float, val pieces: List<ArtPiece>)
 
+private class Glyph(
+    val text: String,
+    val x: Float,
+    val base: Float,
+    val mx: Float,
+    val my: Float,
+    val w: Float,
+    val rot: Float
+)
+
+// akshar alag karo; Hindi ki matra aur aadha akshar saath rahe
+private fun clusters(line: String): List<IntRange> {
+    val out = ArrayList<IntRange>()
+    val it = BreakIterator.getCharacterInstance()
+    it.setText(line)
+    var from = it.first()
+    var to = it.next()
+    while (to != BreakIterator.DONE) {
+        val last = out.lastOrNull()
+        if (last != null && line[last.last] == '\u094D') {
+            out[out.size - 1] = last.first until to
+        } else {
+            out.add(from until to)
+        }
+        from = to
+        to = it.next()
+    }
+    return out
+}
+
 fun buildTextArt(ov: Overlay, size: Float, letters: Boolean): TextArt {
+    val look = parseLook(ov.look)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     paint.typeface = FontStore.typeface(ov.font) ?: Typeface.DEFAULT
     paint.isFakeBoldText = ov.bold
     paint.textSkewX = if (ov.italic) -0.22f else 0f
-    val lines = ov.text.split("\n")
+    paint.isUnderlineText = look.u
+    paint.letterSpacing = look.letter / 100f
+    val lines = (if (look.caps) ov.text.uppercase() else ov.text).split("\n")
     var px = max(8f, min(size, 400f))
     paint.textSize = px
     var wide = lines.maxOf { paint.measureText(it) }
@@ -245,83 +282,187 @@ fun buildTextArt(ov: Overlay, size: Float, letters: Boolean): TextArt {
     }
     val fm = paint.fontMetrics
     val lineH = fm.descent - fm.ascent
-    val height = lineH * lines.size
+    val step = lineH + px * look.line / 100f
     val k = max(8f, size) / px
-    val pad = px * 0.5f
+    val pad = if (look == TextLook()) px * 0.5f else px
     val pieces = ArrayList<ArtPiece>()
 
-    fun lineX(line: String): Float {
-        val free = wide - paint.measureText(line)
+    fun lineX(width: Float): Float {
+        val free = wide - width
         return if (ov.align == 0) 0f else if (ov.align == 2) free else free / 2f
     }
 
-    // block = jis hisse ka bitmap banana hai; parts = usme likhe jane wale tukde (text, x, baseline)
-    fun piece(block: RectF, parts: List<Triple<String, Float, Float>>, index: Int, count: Int) {
+    // gol (curve) ya akshar-akshar animation mein har akshar ki apni jagah
+    val curved = look.curve != 0
+    val angle = look.curve / 100f * (PI.toFloat() * 1.3f)
+    val glyphs = ArrayList<Glyph>()
+    var lo = 0f
+    var hi = step * (lines.size - 1) + lineH
+    if (letters || curved) {
+        var low = Float.MAX_VALUE
+        var high = -Float.MAX_VALUE
+        lines.forEachIndexed { i, line ->
+            val cuts = clusters(line)
+            val widths = cuts.map { paint.measureText(line.substring(it.first, it.last + 1)) }
+            var x = lineX(if (curved) widths.sum() else paint.measureText(line))
+            val start = x
+            cuts.forEachIndexed { n, cut ->
+                val text = line.substring(cut.first, cut.last + 1)
+                val w = widths[n]
+                if (!curved) x = start + paint.measureText(line.substring(0, cut.first))
+                var mx = x + w / 2f
+                var my = i * step + lineH / 2f
+                var rot = 0f
+                if (curved) {
+                    val radius = wide / angle
+                    val a = (mx - wide / 2f) / radius
+                    mx = wide / 2f + radius * sin(a)
+                    my += radius * (1f - cos(a))
+                    rot = a * 180f / PI.toFloat()
+                }
+                if (text.isNotBlank()) {
+                    val base = my - lineH / 2f - fm.ascent
+                    glyphs.add(Glyph(text, mx - w / 2f, base, mx, my, max(1f, w), rot))
+                    low = min(low, my - lineH / 2f)
+                    high = max(high, my + lineH / 2f)
+                }
+                x += w
+            }
+        }
+        if (curved && glyphs.isNotEmpty()) {
+            lo = low
+            hi = high
+        }
+    }
+    val height = hi - lo
+
+    // block = jis hisse ka bitmap banana hai; parts = usme likhe jane wale tukde
+    fun piece(block: RectF, parts: List<Glyph>, index: Int, count: Int, label: Boolean) {
         val bw = max(1, (block.width() + pad * 2f).roundToInt())
         val bh = max(1, min(4000, (block.height() + pad * 2f).roundToInt()))
         val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         if (ov.flip) c.scale(-1f, 1f, bw / 2f, bh / 2f)
         c.translate(pad - block.left, pad - block.top)
-        drawStyled(c, ov, paint, block, parts, px)
+        if (label) drawLabel(c, look, block, px)
+        if (parts.isNotEmpty()) drawStyled(c, ov, look, paint, block, parts, px)
         val mid = block.centerX()
         val x = if (ov.flip) wide - mid else mid
-        pieces.add(ArtPiece(bmp, x * k, block.centerY() * k, index, count))
+        pieces.add(ArtPiece(bmp, x * k, (block.centerY() - lo) * k, index, count))
     }
 
+    val all = RectF(0f, lo, max(1f, wide), hi)
     if (!letters) {
-        val parts = lines.mapIndexed { i, line -> Triple(line, lineX(line), i * lineH - fm.ascent) }
-        piece(RectF(0f, 0f, max(1f, wide), height), parts, -1, 1)
-    } else {
-        // Hindi ki matra akshar ke saath hi rahe
-        val cuts = ArrayList<Pair<Int, IntRange>>()
-        lines.forEachIndexed { i, line ->
-            val it = BreakIterator.getCharacterInstance()
-            it.setText(line)
-            var from = it.first()
-            var to = it.next()
-            while (to != BreakIterator.DONE) {
-                if (line.substring(from, to).isNotBlank()) cuts.add(i to (from until to))
-                from = to
-                to = it.next()
+        val parts = if (curved) {
+            glyphs
+        } else {
+            lines.mapIndexed { i, line ->
+                val w = paint.measureText(line)
+                val x = lineX(w)
+                val y = i * step
+                Glyph(line, x, y - fm.ascent, x + w / 2f, y + lineH / 2f, w, 0f)
             }
         }
-        cuts.forEachIndexed { n, cut ->
-            val line = lines[cut.first]
-            val text = line.substring(cut.second.first, cut.second.last + 1)
-            val x = lineX(line) + paint.measureText(line.substring(0, cut.second.first))
-            val top = cut.first * lineH
-            val w = max(1f, paint.measureText(text))
-            piece(RectF(x, top, x + w, top + lineH), listOf(Triple(text, x, top - fm.ascent)), n, cuts.size)
+        piece(all, parts, -1, 1, true)
+    } else {
+        if (look.lc != 0 && look.la > 0) piece(all, emptyList(), 0, max(1, glyphs.size), true)
+        glyphs.forEachIndexed { n, g ->
+            val block = RectF(g.mx - g.w / 2f, g.my - lineH / 2f, g.mx + g.w / 2f, g.my + lineH / 2f)
+            piece(block, listOf(g), n, glyphs.size, false)
         }
     }
     return TextArt(wide * k, height * k, k, pieces)
 }
 
+// text ke peeche ka label (dabba)
+private fun drawLabel(c: Canvas, look: TextLook, block: RectF, px: Float) {
+    if (look.lc == 0 || look.la <= 0) return
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    p.color = look.lc
+    p.alpha = (look.la.coerceIn(0, 100) * 255) / 100
+    val r = RectF(block.left - px * 0.17f, block.top - px * 0.07f, block.right + px * 0.17f, block.bottom + px * 0.07f)
+    c.drawRoundRect(r, px * 0.18f, px * 0.18f, p)
+}
+
+private fun putText(c: Canvas, g: Glyph, paint: Paint, dx: Float, dy: Float) {
+    if (g.rot == 0f) {
+        c.drawText(g.text, g.x + dx, g.base + dy, paint)
+    } else {
+        c.save()
+        c.translate(dx, dy)
+        c.rotate(g.rot, g.mx, g.my)
+        c.drawText(g.text, g.x, g.base, paint)
+        c.restore()
+    }
+}
+
+// glow, shadow aur border: asli akshar ke neeche
+private fun drawUnder(c: Canvas, look: TextLook, paint: Paint, parts: List<Glyph>, px: Float) {
+    fun copy(color: Int): Paint {
+        val p = Paint(paint)
+        p.shader = null
+        p.clearShadowLayer()
+        p.style = Paint.Style.FILL
+        p.color = color
+        return p
+    }
+    if (look.gc != 0 && look.gw > 0) {
+        val p = copy(look.gc)
+        p.setShadowLayer(max(1f, look.gw / 100f * px * 0.7f), 0f, 0f, look.gc)
+        for (n in 0 until 3) for (g in parts) putText(c, g, p, 0f, 0f)
+    }
+    if (look.sc != 0) {
+        val p = copy(look.sc)
+        p.alpha = ((100 - look.sa.coerceIn(0, 100)) * 255) / 100
+        val blur = look.sb / 100f * px * 0.2f
+        if (blur > 0.5f) p.maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
+        val dx = (look.sx - 50) / 50f * px * 0.4f
+        val dy = (look.sy - 50) / 50f * px * 0.4f
+        for (g in parts) putText(c, g, p, dx, dy)
+    }
+    if (look.bc != 0 && look.bw > 0) {
+        val p = copy(look.bc)
+        p.style = Paint.Style.STROKE
+        p.strokeJoin = Paint.Join.ROUND
+        p.strokeWidth = look.bw / 100f * px * 0.35f
+        for (g in parts) putText(c, g, p, 0f, 0f)
+    }
+}
+
 private fun drawStyled(
     c: Canvas,
     ov: Overlay,
+    look: TextLook,
     paint: Paint,
     block: RectF,
-    parts: List<Triple<String, Float, Float>>,
+    parts: List<Glyph>,
     px: Float
 ) {
     val a = ov.color
     val b = ov.color2
     val name = textEffects.getOrElse(ov.fx) { "Simple" }
 
+    var underDone = false
+    fun under() {
+        if (underDone) return
+        underDone = true
+        drawUnder(c, look, paint, parts, px)
+    }
+
     fun text(color: Int, dx: Float = 0f, dy: Float = 0f) {
+        under()
         paint.style = Paint.Style.FILL
         paint.color = color
-        for (p in parts) c.drawText(p.first, p.second + dx, p.third + dy, paint)
+        for (p in parts) putText(c, p, paint, dx, dy)
     }
 
     fun stroke(color: Int, width: Float) {
+        under()
         paint.style = Paint.Style.STROKE
         paint.strokeJoin = Paint.Join.ROUND
         paint.strokeWidth = width
         paint.color = color
-        for (p in parts) c.drawText(p.first, p.second, p.third, paint)
+        for (p in parts) putText(c, p, paint, 0f, 0f)
     }
 
     fun box(color: Int, round: Float, line: Float = 0f) {
@@ -478,7 +619,7 @@ fun FancyText(
 
     // flip bitmap mein yahan nahi karte, preview ki layer karti hai
     val plain = ov.copy(flip = false, x = 0f, y = 0f, rot = 0f, sx = 1f, sy = 1f)
-    val art = remember(plain.text, plain.font, plain.fx, plain.color, plain.color2, plain.bold, plain.italic, plain.align, sizePx.roundToInt(), letters, version) {
+    val art = remember(plain.text, plain.font, plain.fx, plain.color, plain.color2, plain.bold, plain.italic, plain.align, plain.look, sizePx.roundToInt(), letters, version) {
         buildTextArt(plain, sizePx, letters)
     }
     val images = remember(art) { art.pieces.map { it.bitmap.asImageBitmap() } }
