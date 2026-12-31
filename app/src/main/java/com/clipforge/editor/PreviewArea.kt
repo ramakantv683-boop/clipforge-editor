@@ -230,6 +230,9 @@ fun PreviewArea(
                             var pip: Overlay? = null
                             var start: Overlay? = null
                             var grabbed = false
+                            // zoom shuru hote waqt PIP ka naap (beech mein dobara nahi padhte)
+                            var w0 = 0f
+                            var h0 = 0f
                             do {
                                 // PIP wala zoom sabse pehle yahin pakadte hain, taaki PIP ka apna
                                 // gesture ruk jaye aur dono ek doosre ka naap na mitayein
@@ -246,23 +249,35 @@ fun PreviewArea(
                                     first.changes.forEach { it.consume() }
                                 } else if (grabbed) {
                                     if (two && chosen != null && size.width > 0 && size.height > 0) {
+                                        if (start == null) {
+                                            start = chosen
+                                            w0 = (frameSz[chosen.id]?.width ?: 0).toFloat()
+                                            h0 = (frameSz[chosen.id]?.height ?: 0).toFloat()
+                                        }
                                         val from = start ?: chosen
-                                        start = from
                                         var g = pip ?: from
                                         val w = size.width.toFloat()
                                         val h = size.height.toFloat()
-                                        val newSize = (g.size * first.calculateZoom()).coerceIn(0.005f, PIP_MAX)
-                                        val f = if (g.size > 0f) newSize / g.size else 1f
-                                        val ratio = if (from.size > 0f) g.size / from.size else 1f
-                                        val wPrev = (frameSz[from.id]?.width ?: 0) * (if (pip == null) 1f else ratio)
-                                        val hPrev = (frameSz[from.id]?.height ?: 0) * (if (pip == null) 1f else ratio)
-                                        val pan = first.calculatePan()
-                                        g = g.copy(
-                                            x = (g.x + pan.x / w - wPrev * (f - 1f) / (2f * w)).coerceIn(-50f, 50f),
-                                            y = (g.y + pan.y / h - hPrev * (f - 1f) / (2f * h)).coerceIn(-50f, 50f),
-                                            size = newSize,
-                                            rot = g.rot + first.calculateRotation()
-                                        )
+                                        val mid = first.calculateCentroid(useCurrent = false)
+                                        if (mid != Offset.Unspecified) {
+                                            val newSize = (g.size * first.calculateZoom()).coerceIn(0.005f, PIP_MAX)
+                                            val f = if (g.size > 0f) newSize / g.size else 1f
+                                            val ratio = if (from.size > 0f) g.size / from.size else 1f
+                                            val wPrev = w0 * ratio
+                                            val hPrev = h0 * ratio
+                                            val pan = first.calculatePan()
+                                            // main bar ki tarah: zoom do ungliyon ke beech wali jagah se
+                                            val cx = g.x * w + wPrev / 2f
+                                            val cy = g.y * h + hPrev / 2f
+                                            val nx = mid.x + (cx - mid.x) * f + pan.x
+                                            val ny = mid.y + (cy - mid.y) * f + pan.y
+                                            g = g.copy(
+                                                x = ((nx - wPrev * f / 2f) / w).coerceIn(-50f, 50f),
+                                                y = ((ny - hPrev * f / 2f) / h).coerceIn(-50f, 50f),
+                                                size = newSize,
+                                                rot = g.rot + first.calculateRotation()
+                                            )
+                                        }
                                         pip = g
                                         live = live + (g.id to g)
                                     }
@@ -360,7 +375,7 @@ fun PreviewArea(
                                 }
                                 MotionImage(
                                     curFile,
-                                    clipAsOverlay(cur, clipStartMs, maxOf(0.05f, cur.zoom * rel)),
+                                    clipAsOverlay(cur, clipStartMs, maxOf(0.05f, cur.zoom * rel)).copy(durMs = cur.photoMs),
                                     wide,
                                     Modifier,
                                     playing,
