@@ -92,7 +92,8 @@ class MotionSpec(
     val ease: Int,
     val strokes: List<MotionStroke>,
     val keys: FloatArray = FloatArray(0),
-    val loop: Boolean = false
+    // box par tick: ek baar chalao; khali: baar-baar
+    val once: Boolean = false
 ) {
     fun text(): String {
         val o = JSONObject()
@@ -113,7 +114,7 @@ class MotionSpec(
         val points = JSONArray()
         for (v in keys) points.put((v * 10000f).roundToInt() / 10000.0)
         o.put("keys", points)
-        o.put("loop", loop)
+        o.put("once", once)
         return o.toString()
     }
 }
@@ -141,7 +142,7 @@ fun parseMotion(text: String): MotionSpec? {
             o.optInt("ease", 1),
             strokes,
             keys,
-            o.optBoolean("loop", false)
+            o.optBoolean("once", false)
         )
     } catch (e: Exception) {
         null
@@ -190,7 +191,7 @@ object MotionEdit {
     var zooming = false
     val keys = mutableStateListOf<Float>()
     var keyMode by mutableStateOf(false)
-    var loop by mutableStateOf(false)
+    var once by mutableStateOf(false)
     var restart by mutableStateOf(0)
     // Key lagane ke liye preview aur photo ki jagah
     var boxPlace: LayoutCoordinates? = null
@@ -227,7 +228,7 @@ object MotionEdit {
         if (spec != null) strokes.addAll(spec.strokes)
         keys.clear()
         spec?.keys?.forEach { keys.add(it) }
-        loop = spec?.loop ?: false
+        once = spec?.once ?: false
         keyMode = false
         restart++
         resetZoom()
@@ -249,7 +250,7 @@ object MotionEdit {
     // "" = koi animation nahi
     fun result(): String =
         if (anim < 0) ""
-        else MotionSpec(anim, speed, range, angle, ease, strokes.toList(), keys.toFloatArray(), loop).text()
+        else MotionSpec(anim, speed, range, angle, ease, strokes.toList(), keys.toFloatArray(), once).text()
 }
 
 // preview par do ungli se zoom aur sarkana; Key mode mein tap se bindu
@@ -322,10 +323,52 @@ class ClipMotionOverlay(image: Bitmap, private val spec: MotionSpec) : BitmapOve
             ?: Bitmap.createBitmap(layer.width, layer.height, Bitmap.Config.ARGB_8888).also { frames[index] = it }
         val info = motionAnims.getOrNull(spec.anim)
         frame.eraseColor(if (info != null && leavesHole(info.kind)) android.graphics.Color.BLACK else 0)
-        clock.fixed(spec.speed, spec.range, spec.angle, spec.ease, (presentationTimeUs - first) / 1_000_000f)
-        painter.draw(Canvas(frame), layer, spec.anim, 1f, clock.phase, spec.loop, spec.keys)
+        motionFrame(
+            Canvas(frame), painter, clock, layer, spec.anim, 1f, (presentationTimeUs - first) / 1_000_000f,
+            spec.speed, spec.range, spec.angle, spec.ease, spec.once, spec.keys
+        )
         return frame
     }
+}
+
+// ---------- ek waqt par animation ka ek frame (preview = export) ----------
+
+fun motionFrame(
+    canvas: Canvas,
+    painter: MotionPainter,
+    clock: MotionClock,
+    layer: MotionLayer,
+    index: Int,
+    opacity: Float,
+    seconds: Float,
+    speed: Float,
+    range: Float,
+    angle: Float,
+    ease: Int,
+    once: Boolean,
+    keys: FloatArray
+) {
+    val info = motionAnims.getOrNull(index) ?: return
+    // udna, gate jaise apne aap ek raaste par chalkar ruk jate hain
+    val toEnd = info.once || (info.kind == KIND_BIRD && keys.size >= 2)
+    var fade = 1f
+    if (once && !toEnd) {
+        // hilne wale: ek chakkar, aakhir mein dheere se ruk jao
+        val length = if (info.kind == KIND_BEAT) 2f * (info.beat?.per ?: 1f) else 6.2831855f
+        val u = seconds * speed * 2f / length
+        if (u >= 1f) {
+            val still = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            still.alpha = (opacity.coerceIn(0f, 1f) * 255f).toInt()
+            canvas.drawBitmap(layer.image, 0f, 0f, still)
+            return
+        }
+        if (u > 0.75f) {
+            val x = (1f - u) / 0.25f
+            fade = x * x * (3f - 2f * x)
+        }
+    }
+    clock.fixed(speed, range * fade, angle * fade, ease, seconds)
+    painter.draw(canvas, layer, index, opacity, clock.phase, !once, keys)
 }
 
 // ---------- preview mein PIP photo ----------
@@ -354,20 +397,11 @@ fun MotionImage(
     val clock = remember(ov.id) { MotionClock() }
     val painter = remember(clock) { MotionPainter(clock) }
     var frame by remember { mutableStateOf(0) }
-    val origin = remember(ov.id) { floatArrayOf(0f) }
-    // video chal raha ho to animation video ke waqt se chale (export jaisa)
+    // kitne second ka frame dikhana hai
+    val clockAt = remember(ov.id) { floatArrayOf(0f) }
+    // bahar: hamesha video ke waqt se; video ruka to animation bhi ruka (export jaisa)
     val syncVideo = !editing && videoPlaying
     val videoSeconds = rememberUpdatedState((playMs - ov.startMs).coerceAtLeast(0L) / 1000f)
-
-    // nayi setting par dheere dheere jao
-    clock.targetSpeed = if (editing) MotionEdit.speed else saved?.speed ?: 0.5f
-    clock.targetRange = if (editing) MotionEdit.range else saved?.range ?: 10f
-    clock.targetAngle = if (editing) MotionEdit.angle else saved?.angle ?: 3.5f
-    clock.targetEase = if (editing) MotionEdit.ease else saved?.ease ?: 1
-
-    LaunchedEffect(anim, syncVideo, if (editing) MotionEdit.restart else 0) {
-        origin[0] = clock.phase
-    }
 
     val keyMode = editing && MotionEdit.keyMode
     val need = show || keyMode
@@ -382,25 +416,32 @@ fun MotionImage(
         }
     }
 
-    // app peeche jaye to Compose ka frame apne aap ruk jata hai
-    LaunchedEffect(show, syncVideo) {
-        var last = 0L
-        var seconds = -1f
-        while (show) {
-            withFrameNanos { now ->
-                val dt = if (last == 0L) 0f else (now - last) / 1_000_000_000f
-                last = now
-                if (syncVideo) {
+    // brush panel mein animation chunte hi shuru se ek baar layer jitni der chalta hai
+    val endSeconds = if (ov.durMs > 0L) ov.durMs / 1000f else 3600f
+    LaunchedEffect(show, editing, syncVideo, anim, if (editing) MotionEdit.restart else 0) {
+        if (!show) return@LaunchedEffect
+        if (editing) {
+            var first = 0L
+            clockAt[0] = 0f
+            while (clockAt[0] < endSeconds) {
+                withFrameNanos { now ->
+                    if (first == 0L) first = now
+                    clockAt[0] = min(endSeconds, (now - first) / 1_000_000_000f)
+                    frame++
+                }
+            }
+        } else if (syncVideo) {
+            var last = 0L
+            var seconds = -1f
+            while (true) {
+                withFrameNanos { now ->
+                    val dt = if (last == 0L) 0f else (now - last) / 1_000_000_000f
+                    last = now
                     val target = videoSeconds.value
                     seconds = if (seconds < 0f || abs(seconds - target) > 0.25f) target else seconds + dt
-                    clock.fixed(
-                        clock.targetSpeed, clock.targetRange, clock.targetAngle,
-                        clock.targetEase, seconds
-                    )
-                } else {
-                    clock.step(dt)
+                    clockAt[0] = seconds
+                    frame++
                 }
-                frame++
             }
         }
     }
@@ -468,15 +509,21 @@ fun MotionImage(
             val alpha = ov.opacity.coerceIn(0f, 1f)
             if (show && layer != null && anim >= 0) {
                 val keys = if (editing) MotionEdit.keys.toFloatArray() else saved?.keys ?: FloatArray(0)
-                val once = if (syncVideo) clock.phase else clock.phase - origin[0]
-                // ruke video mein laga hua animation dohrata rahe, taki dikhe
-                val loop = if (editing) MotionEdit.loop else if (syncVideo) saved?.loop == true else true
+                val once = if (editing) MotionEdit.once else saved?.once == true
+                val seconds = if (editing || syncVideo) clockAt[0] else videoSeconds.value
                 // main photo: hilne wale hisse ke neeche asli photo rahe (kaala chhed na dikhe)
                 if (base && info != null && !leavesHole(info.kind)) {
                     plain.alpha = (alpha * 255f).toInt()
                     c.drawBitmap(bmp, 0f, 0f, plain)
                 }
-                painter.draw(c, layer, anim, alpha, once.coerceAtLeast(0f), loop, keys)
+                motionFrame(
+                    c, painter, clock, layer, anim, alpha, seconds,
+                    if (editing) MotionEdit.speed else saved?.speed ?: 0.5f,
+                    if (editing) MotionEdit.range else saved?.range ?: 10f,
+                    if (editing) MotionEdit.angle else saved?.angle ?: 3.5f,
+                    if (editing) MotionEdit.ease else saved?.ease ?: 1,
+                    once, keys
+                )
             } else {
                 plain.alpha = (alpha * 255f).toInt()
                 c.drawBitmap(bmp, 0f, 0f, plain)
@@ -744,28 +791,45 @@ fun MotionPanel(
         }
 
         val info = motionAnims.getOrNull(MotionEdit.anim)
-        if (info != null && (info.usesKeys || info.once)) {
+        if (info != null && info.usesKeys) {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (info.usesKeys) {
-                    MotionChip(if (MotionEdit.keyMode) "✓ Key ho gayi" else "＋ Key lagao", MotionEdit.keyMode) {
-                        MotionEdit.keyMode = !MotionEdit.keyMode
-                        MotionEdit.previewing = !MotionEdit.keyMode
-                        MotionEdit.restart++
-                    }
-                    MotionChip("Pichli key hatao", false) { MotionEdit.removeKey() }
-                }
-                MotionChip("Ek baar", !MotionEdit.loop) {
-                    MotionEdit.loop = false
+                MotionChip(if (MotionEdit.keyMode) "✓ Key ho gayi" else "＋ Key lagao", MotionEdit.keyMode) {
+                    MotionEdit.keyMode = !MotionEdit.keyMode
+                    MotionEdit.previewing = !MotionEdit.keyMode
                     MotionEdit.restart++
                 }
-                MotionChip("Baar baar", MotionEdit.loop) {
-                    MotionEdit.loop = true
-                    MotionEdit.restart++
-                }
+                MotionChip("Pichli key hatao", false) { MotionEdit.removeKey() }
             }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable {
+                    MotionEdit.once = !MotionEdit.once
+                    MotionEdit.keyMode = false
+                    MotionEdit.previewing = MotionEdit.anim >= 0
+                    MotionEdit.restart++
+                }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            androidx.compose.material3.Checkbox(
+                checked = MotionEdit.once,
+                onCheckedChange = null,
+                colors = androidx.compose.material3.CheckboxDefaults.colors(
+                    checkedColor = motionGreen,
+                    uncheckedColor = Color(0xFFA5A5AB)
+                )
+            )
+            Text(
+                "Ek baar chalao, phir ruk jaye (gate khul kar hat jaye)",
+                color = Color.White,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(start = 8.dp)
+            )
         }
         if (MotionEdit.keyMode) {
             Text("Preview par tap karo: jahan udaake le jaana hai", color = Color(0xFFFFD166), fontSize = 11.sp)
@@ -869,14 +933,16 @@ class MotionOverlay(
             ?: Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888).also { frames[index] = it }
         frame.eraseColor(0)
         if (presentationTimeUs >= startUs && presentationTimeUs < endUs) {
-            clock.fixed(spec.speed, spec.range, spec.angle, spec.ease, (presentationTimeUs - startUs) / 1_000_000f)
             val c = Canvas(frame)
             c.translate(cx, cy)
             c.rotate(ov.rot)
             c.scale(if (ov.flip) -sx else sx, sy)
             c.translate(-w / 2f, -h / 2f)
             c.scale(w / layer.width, h / layer.height)
-            painter.draw(c, layer, spec.anim, ov.opacity, clock.phase, spec.loop, spec.keys)
+            motionFrame(
+                c, painter, clock, layer, spec.anim, ov.opacity, (presentationTimeUs - startUs) / 1_000_000f,
+                spec.speed, spec.range, spec.angle, spec.ease, spec.once, spec.keys
+            )
         }
         return frame
     }
