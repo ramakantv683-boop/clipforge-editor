@@ -47,7 +47,9 @@ data class Clip(
     val zoom: Float = 1f,
     val panX: Float = 0f,
     val panY: Float = 0f,
-    val motion: String = ""
+    val motion: String = "",
+    // is clip ke baad wala transition, "number:millisecond"
+    val transition: String = ""
 )
 
 data class Overlay(
@@ -247,6 +249,7 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("panX", c.panX.toDouble())
         one.put("panY", c.panY.toDouble())
         one.put("motion", c.motion)
+        one.put("transition", c.transition)
         arr.put(one)
     }
     o.put("clips", arr)
@@ -379,7 +382,8 @@ fun readProject(dir: File): Project? {
                                 zoom = item.optDouble("zoom", 1.0).toFloat(),
                                 panX = item.optDouble("panX", 0.0).toFloat(),
                                 panY = item.optDouble("panY", 0.0).toFloat(),
-                                motion = item.optString("motion", "")
+                                motion = item.optString("motion", ""),
+                                transition = item.optString("transition", "")
                             )
                         )
                     } else {
