@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -216,20 +217,36 @@ fun CanvaTimeline(
     // layer: id, mode (0 khiskana, 1 baayan, 2 daayan), kitna badla
     var drag by remember { mutableStateOf<Triple<String, Int, Long>?>(null) }
 
+    // split ke tukde ek hi patti mein (id mein "~" se pehle wala hissa same)
+    fun rowOf(o: Overlay): String = o.id.substringBefore('~')
+
     fun times(o: Overlay, d: Triple<String, Int, Long>?): Pair<Long, Long> {
         val start = o.startMs
         val dur = if (o.durMs > 0) o.durMs else maxOf(500L, latestTotal - start)
         if (d == null || d.first != o.id) return start to dur
+        // usi patti ke padosi tukde par na chadhe
+        var prevEnd = 0L
+        var nextStart = Long.MAX_VALUE
+        for (x in settings.overlays) {
+            if (x.id == o.id || rowOf(x) != rowOf(o)) continue
+            if (x.startMs < start) prevEnd = maxOf(prevEnd, x.startMs + x.durMs)
+            else nextStart = minOf(nextStart, x.startMs)
+        }
+        val least = minOf(200L, dur)
         return when (d.second) {
-            0 -> (start + d.third).coerceIn(0L, maxOf(0L, latestTotal - 500L)) to dur
+            0 -> {
+                val high = minOf(latestTotal - 500L, nextStart - dur)
+                (start + d.third).coerceIn(prevEnd, maxOf(prevEnd, high)) to dur
+            }
             1 -> {
                 val end = start + dur
-                val s = (start + d.third).coerceIn(0L, maxOf(0L, end - 500L))
+                val s = (start + d.third).coerceIn(prevEnd, maxOf(prevEnd, end - least))
                 s to (end - s)
             }
             else -> {
-                val most = latestMax[o.id] ?: (latestTotal - start)
-                start to (dur + d.third).coerceIn(500L, maxOf(500L, most))
+                var most = latestMax[o.id]?.let { it - o.vOff } ?: (latestTotal - start)
+                if (nextStart != Long.MAX_VALUE) most = minOf(most, nextStart - start)
+                start to (dur + d.third).coerceIn(least, maxOf(least, most))
             }
         }
     }
@@ -285,7 +302,8 @@ fun CanvaTimeline(
                             .verticalScroll(rememberScrollState(), reverseScrolling = true)
                     ) {
                         // khali pattiyan, taaki layers ki jagah dikhe
-                        val used = settings.overlays.size + settings.audio.size
+                        val lanes = settings.overlays.asReversed().groupBy { rowOf(it) }
+                        val used = lanes.size + settings.audio.size
                         for (i in used until 3) {
                             Box(Modifier.fillMaxWidth().padding(bottom = 4.dp).height(28.dp)) {
                                 val a = maxOf(0f, xOf(0L))
@@ -303,18 +321,25 @@ fun CanvaTimeline(
                             }
                         }
 
-                        settings.overlays.asReversed().forEach { ov ->
+                        lanes.forEach { (row, group) ->
+                          key(row) {
+                          Box(Modifier.fillMaxWidth().padding(bottom = 4.dp).height(28.dp)) {
+                          // chuna hua tukda sabse upar, taaki uske handle dikhein
+                          group.sortedBy { it.id == selOv }.forEach { ov ->
                             key(ov.id) {
                                 val latestOv by rememberUpdatedState(ov)
+                                // mode 0 (poori layer khiskana): der tak dabakar; 1, 2: handle
                                 fun dragger(mode: Int): Modifier = Modifier.pointerInput(ov.id, mode) {
                                     var moved = 0f
-                                    detectHorizontalDragGestures(
-                                        onDragStart = {
-                                            moved = 0f
-                                            latestSelect(latestOv.id)
-                                        },
-                                        onDragCancel = { drag = null },
-                                        onDragEnd = {
+                                    val begin: () -> Unit = {
+                                        moved = 0f
+                                        latestSelect(latestOv.id)
+                                    }
+                                    val slide: (Float) -> Unit = { dx ->
+                                        moved += dx
+                                        drag = Triple(latestOv.id, mode, (moved / pxPerMs).toLong())
+                                    }
+                                    val finish: () -> Unit = {
                                             val d = drag
                                             if (d != null) {
                                                 val o = latestOv
@@ -331,13 +356,28 @@ fun CanvaTimeline(
                                                 }
                                             }
                                             drag = null
-                                        },
-                                        onHorizontalDrag = { change, dx ->
-                                            change.consume()
-                                            moved += dx
-                                            drag = Triple(latestOv.id, mode, (moved / pxPerMs).toLong())
-                                        }
-                                    )
+                                    }
+                                    if (mode == 0) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { begin() },
+                                            onDragCancel = { drag = null },
+                                            onDragEnd = { finish() },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                slide(amount.x)
+                                            }
+                                        )
+                                    } else {
+                                        detectHorizontalDragGestures(
+                                            onDragStart = { begin() },
+                                            onDragCancel = { drag = null },
+                                            onDragEnd = { finish() },
+                                            onHorizontalDrag = { change, dx ->
+                                                change.consume()
+                                                slide(dx)
+                                            }
+                                        )
+                                    }
                                 }
 
                                 val isVideo = ov.video.isNotEmpty()
@@ -366,13 +406,14 @@ fun CanvaTimeline(
                                     else -> Color(0xFFBFE3C0)
                                 }
 
-                                Box(Modifier.fillMaxWidth().padding(bottom = 4.dp).height(28.dp)) {
+                                Box(Modifier.fillMaxSize()) {
                                     if (right > left) {
                                         Box(
                                             Modifier
                                                 .cvAtX(left)
                                                 .width(wide(right - left))
                                                 .fillMaxHeight()
+                                                .padding(horizontal = 1.5.dp)
                                                 .clip(RoundedCornerShape(7.dp))
                                                 .background(color)
                                                 .border(
@@ -420,6 +461,9 @@ fun CanvaTimeline(
                                     }
                                 }
                             }
+                          }
+                          }
+                          }
                         }
 
                         // awaaz ki pattiyan
