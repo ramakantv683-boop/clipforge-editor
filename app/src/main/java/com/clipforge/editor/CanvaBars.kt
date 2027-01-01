@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -145,6 +146,11 @@ fun CanvaToolBar(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 4.dp)
         ) {
+            if (kind != "clip") {
+                item(key = "size") {
+                    SizeItem(activeTool == "Size") { onTool("Size") }
+                }
+            }
             items(list) { t ->
                 val action = barAction(t.second)
                 ToolItem(t.first, t.second, activeTool == action, light = true) {
@@ -166,6 +172,34 @@ fun CanvaToolBar(
                 Text("✓", color = CanvaUi.ink, fontSize = 22.sp)
             }
         }
+    }
+}
+
+// "Size" ka icon: tircha do-taraf teer
+@Composable
+private fun SizeItem(active: Boolean, onClick: () -> Unit) {
+    val color = if (active) CanvaUi.purple else CanvaUi.sub
+    Column(
+        Modifier
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(24.dp)) {
+                val u = size.width / 24f
+                fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+                    drawLine(color, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), 2f * u, StrokeCap.Round)
+                }
+                line(4f, 20f, 20f, 4f)
+                line(12f, 4f, 20f, 4f)
+                line(20f, 4f, 20f, 12f)
+                line(4f, 12f, 4f, 20f)
+                line(4f, 20f, 12f, 20f)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text("Size", color = color, fontSize = 11.sp, fontStyle = FontStyle.Italic)
     }
 }
 
