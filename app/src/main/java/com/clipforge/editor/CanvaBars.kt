@@ -109,7 +109,7 @@ private fun barAction(label: String): String = when (label) {
 }
 
 private val layerFirst = listOf(
-    "Replace", "Crop", "Duplicate", "Copy", "Delete", "Volume", "Mask", "Opacity", "Rotate",
+    "Split", "Replace", "Crop", "Duplicate", "Copy", "Delete", "Volume", "Mask", "Opacity", "Rotate",
     "Animation", "Animation2"
 )
 
