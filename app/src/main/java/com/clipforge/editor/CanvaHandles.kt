@@ -127,12 +127,13 @@ fun CanvaSizePanel(
             val most = if (image) 400f else 600f
             val percent = layer.size / base * 100f
             Text(
-                "Size: " + Math.round(percent) + "%",
+                "Size: " + Math.round(percent) + "%" + if (layer.locked) "  (tala laga hai)" else "",
                 color = Color.White,
                 fontSize = 13.sp
             )
             Slider(
                 value = percent.coerceIn(5f, most),
+                enabled = !layer.locked,
                 onValueChange = { v ->
                     TextDrag.start()
                     onChange { resized(it, v / 100f * base) }
