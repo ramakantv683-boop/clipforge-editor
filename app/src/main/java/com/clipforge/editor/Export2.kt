@@ -284,6 +284,11 @@ fun startExport2(
 
     val overlayList: List<TextureOverlay> = try {
         val list = ArrayList<TextureOverlay>()
+        // clips ke beech ka transition sabse neeche, taaki text/photo uske upar rahein
+        val projectDir = clips.first().first.parentFile?.parentFile
+        if (projectDir != null) {
+            transitionOverlay(projectDir, width, height)?.let { list.add(it) }
+        }
         for (ov in settings.overlays) {
             if (ov.video.isNotEmpty()) {
                 if (includePip) {
