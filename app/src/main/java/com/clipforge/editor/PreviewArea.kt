@@ -198,6 +198,7 @@ fun PreviewArea(
     val patchNow = rememberUpdatedState(onPatchOverlay)
     // main bar ki photo/video sirf Canvas tool khula ho tab zoom hoti hai
     val clipZoom = rememberUpdatedState(clipZoomOn)
+    val maskNow = rememberUpdatedState(maskEditing)
 
     Box(
         modifier
@@ -237,6 +238,11 @@ fun PreviewArea(
                             var pip: Overlay? = null
                             var start: Overlay? = null
                             var grabbed = false
+                            // ek ungli se chuni layer khiskana
+                            var slideX = 0f
+                            var slideY = 0f
+                            var sliding = false
+                            var slideOff = false
                             // zoom shuru hote waqt PIP ka naap (beech mein dobara nahi padhte)
                             var w0 = 0f
                             var h0 = 0f
@@ -248,7 +254,7 @@ fun PreviewArea(
                                     it.id == selNow.value
                                 }
                                 val two = first.changes.count { it.pressed } >= 2
-                                if (!grabbed && two && zoomAllowed.value && chosen != null && id == null &&
+                                if (!grabbed && two && zoomAllowed.value && chosen != null && !chosen.locked && id == null &&
                                     !playingNow.value && MotionEdit.targetId == null
                                 ) {
                                     // pehli baar sirf rokte hain; naap agli harkat se badlega
@@ -293,6 +299,39 @@ fun PreviewArea(
                                 }
                                 val event = awaitPointerEvent(PointerEventPass.Main)
                                 val clip = clipNow.value
+                                val fingers = event.changes.count { it.pressed }
+                                if (fingers >= 2) slideOff = true
+                                if (!grabbed && !slideOff && fingers == 1 && zoomAllowed.value &&
+                                    chosen != null && !chosen.locked && !playingNow.value &&
+                                    !maskNow.value && MotionEdit.targetId == null &&
+                                    size.width > 0 && size.height > 0
+                                ) {
+                                    if (!sliding && event.changes.any { it.isConsumed }) {
+                                        // layer khud ya koi button pakad chuka hai
+                                        slideOff = true
+                                    } else {
+                                        val pan = event.calculatePan()
+                                        slideX += pan.x
+                                        slideY += pan.y
+                                        var dx = pan.x
+                                        var dy = pan.y
+                                        if (!sliding && hypot(slideX, slideY) > viewConfiguration.touchSlop) {
+                                            sliding = true
+                                            dx = slideX
+                                            dy = slideY
+                                        }
+                                        if (sliding) {
+                                            val g = pip ?: chosen
+                                            val next = g.copy(
+                                                x = (g.x + dx / size.width).coerceIn(-50f, 50f),
+                                                y = (g.y + dy / size.height).coerceIn(-50f, 50f)
+                                            )
+                                            pip = next
+                                            live = live + (next.id to next)
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                    }
+                                }
                                 if (zoomAllowed.value && clipZoom.value && !grabbed && chosen == null && clip != null &&
                                     MotionEdit.targetId == null &&
                                     event.changes.count { it.pressed } >= 2 &&
@@ -428,7 +467,7 @@ fun PreviewArea(
                                 }
                             }
 
-                            val bodyGesture: Modifier = if (editing) {
+                            val bodyGesture: Modifier = if (editing && !ov.locked) {
                                 Modifier.pointerInput(ov.id, boxSize, ov.x, ov.y, ov.size, ov.rot, ov.sx, ov.sy) {
                                     awaitEachGesture {
                                         awaitFirstDown(requireUnconsumed = false)
@@ -691,7 +730,7 @@ fun PreviewArea(
         val held = settings.overlays.firstOrNull { it.id == selOv }
         if (toolsOn && held != null && !playing && !maskEditing && MotionEdit.targetId == null) {
             fun dragger(turning: Boolean): Modifier =
-                Modifier.pointerInput(held.id, held.x, held.y, held.rot, boxSize, turning) {
+                if (held.locked) Modifier else Modifier.pointerInput(held.id, held.x, held.y, held.rot, boxSize, turning) {
                     var g: Overlay = held
                     detectDragGestures(
                         onDragStart = { g = held },
