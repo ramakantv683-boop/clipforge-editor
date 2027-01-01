@@ -84,7 +84,9 @@ data class Overlay(
     val italic: Boolean = false,
     val align: Int = 1,
     val motion: String = "",
-    val look: String = ""
+    val look: String = "",
+    // tala: laga ho to layer apni jagah se nahi hilti
+    val locked: Boolean = false
 )
 
 // timeline ki audio patti: file projectDir/audio ke andar hoti hai
@@ -193,6 +195,7 @@ fun writeProject(dir: File, name: String, clips: List<Clip>, settings: Settings 
         one.put("animSpeed", ov.animSpeed)
         one.put("rot", ov.rot.toDouble())
         one.put("flip", ov.flip)
+        one.put("locked", ov.locked)
         one.put("sx", ov.sx.toDouble())
         one.put("sy", ov.sy.toDouble())
         one.put("video", ov.video)
@@ -295,6 +298,7 @@ fun readProject(dir: File): Project? {
                             animSpeed = one.optInt("animSpeed", 0),
                             rot = one.optDouble("rot", 0.0).toFloat(),
                             flip = one.optBoolean("flip", false),
+                            locked = one.optBoolean("locked", false),
                             sx = one.optDouble("sx", 1.0).toFloat(),
                             sy = one.optDouble("sy", 1.0).toFloat(),
                             video = one.optString("video", ""),
