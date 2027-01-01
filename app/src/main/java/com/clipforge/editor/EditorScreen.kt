@@ -22,6 +22,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -87,6 +88,10 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var fullScreen by remember { mutableStateOf(false) }
     var textTyping by remember { mutableStateOf(false) }
     var exportOpen by remember { mutableStateOf(false) }
+    // kis clip ke baad wala transition panel khula hai
+    var transitionAt by remember { mutableStateOf<String?>(null) }
+    var previewFrom by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    var stopAt by remember { mutableStateOf<Long?>(null) }
     var selOv by remember { mutableStateOf<String?>(null) }
     var newText by remember { mutableStateOf("") }
     var textTab by remember { mutableStateOf("text") }
@@ -546,6 +551,29 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
+    // transition chunte hi preview: thoda pehle se chalao, thoda baad roko
+    val playToggle = rememberUpdatedState<() -> Unit>({ togglePlay() })
+    val scrubNow = rememberUpdatedState<(Long) -> Unit>({ t -> scrubTo(t) })
+    LaunchedEffect(previewFrom) {
+        val range = previewFrom
+        if (range != null) {
+            stopAt = null
+            scrubNow.value(range.first)
+            kotlinx.coroutines.delay(350)
+            if (!playingAll) playToggle.value()
+            stopAt = range.second
+        }
+    }
+    LaunchedEffect(playMs, stopAt) {
+        val end = stopAt
+        if (end != null && playMs >= end) {
+            stopAt = null
+            playingAll = false
+            exo.pause()
+        }
+    }
+    BackHandler(enabled = transitionAt != null) { transitionAt = null }
+
     val musicPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -775,12 +803,12 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                         val newId = UUID.randomUUID().toString()
                         if (item.isVideo) {
                             val at = srcPos(item, playMs)
-                            list[idx] = c.copy(endMs = at)
+                            list[idx] = c.copy(endMs = at, transition = "")
                             list.add(idx + 1, c.copy(id = newId, startMs = at))
                         } else {
                             val a = Math.round(off / 100f) * 100L
                             val b = maxOf(500L, item.lenMs - a)
-                            list[idx] = c.copy(photoMs = a)
+                            list[idx] = c.copy(photoMs = a, transition = "")
                             list.add(idx + 1, c.copy(id = newId, photoMs = b))
                         }
                         commit(list)
@@ -1038,6 +1066,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             zoomOn = !fullScreen,
             clipZoomOn = activeTool == "Canvas",
             clipStartMs = items.getOrNull(sel)?.startAtMs ?: 0L,
+            transitionLayer = {
+                TransitionPreview(Modifier.fillMaxSize(), items, mediaFolder, canvas, playMs)
+            },
             onZoomClip = { id, z, x, y ->
                 updateClip(id) { it.copy(zoom = z, panX = x, panY = y) }
             }
@@ -1067,7 +1098,41 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (!fullScreen && activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && activeTool != "Animation" && activeTool != "Music" && activeTool != "Animation2" && !textTyping) {
+        val transitionIndex = items.indexOfFirst { it.clip.id == transitionAt }
+        if (transitionIndex >= 0 && !fullScreen) {
+            Column(Modifier.pointerInput(Unit) { detectTapGestures { } }) {
+                TransitionPanel(
+                    list = items,
+                    index = transitionIndex,
+                    mediaFolder = mediaFolder,
+                    canvas = canvas,
+                    onPick = { value, ms ->
+                        val id = items[transitionIndex].clip.id
+                        commit(clips.map { if (it.id == id) it.copy(transition = value) else it })
+                        if (value.isNotEmpty()) {
+                            val mid = items[transitionIndex].endAtMs
+                            previewFrom = Pair(
+                                maxOf(0L, mid - ms / 2L - 500L),
+                                minOf(tlTotal - 100L, mid + ms / 2L + 500L)
+                            )
+                        }
+                    },
+                    onAll = {
+                        val value = items[transitionIndex].clip.transition
+                        commit(clips.mapIndexed { i, c ->
+                            if (i < clips.size - 1) c.copy(transition = value) else c
+                        })
+                        toast("Sabhi jodon par lag gaya")
+                    },
+                    onClose = {
+                        transitionAt = null
+                        stopAt = null
+                    }
+                )
+            }
+        }
+
+        if (!fullScreen && transitionIndex < 0 && activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && activeTool != "Animation" && activeTool != "Music" && activeTool != "Animation2" && !textTyping) {
             ToolStrip(activeTool) { name -> onTool(name) }
         }
 
@@ -1246,7 +1311,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (!fullScreen && !animTabOpen && !textTyping && !bigElements && activeTool != "Music" && activeTool != "Animation2") {
+        if (!fullScreen && transitionIndex < 0 && !animTabOpen && !textTyping && !bigElements && activeTool != "Music" && activeTool != "Animation2") {
             TimelineBar(
                 items = items,
                 playMs = playMs,
@@ -1269,6 +1334,15 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 onTrim = { id, front, grow -> trimClip(id, front, grow) },
                 onToggleMute = {
                     commit(clips, settings.copy(muteOriginal = !settings.muteOriginal))
+                },
+                onTransition = { i ->
+                    playingAll = false
+                    exo.pause()
+                    activeTool = null
+                    selOv = null
+                    exportOpen = false
+                    clipPicked = false
+                    transitionAt = items.getOrNull(i)?.clip?.id
                 }
             )
         }
