@@ -431,7 +431,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     fun copySelected() {
         val pip = settings.overlays.firstOrNull { it.id == selOv }
         if (pip != null) {
-            val copy = copyLayer(pip)
+            val copy = copyLayer(pip).copy(locked = false)
             commit(clips, settings.copy(overlays = settings.overlays + copy))
             selOv = copy.id
             toast("Upar copy ho gaya")
@@ -514,16 +514,20 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         if (item.isVideo && item.index == sel) exo.seekTo(seek)
     }
 
-    fun selectClip(i: Int) {
+    fun selectClip(i: Int, at: Long) {
         val item = items.getOrNull(i) ?: return
-        playMs = item.startAtMs
         playingAll = false
         exo.pause()
-        if (i == sel) {
-            if (item.isVideo) exo.seekTo(item.clip.startMs)
-        } else {
-            pendingSeek[0] = -1L
+        val last = item.startAtMs + maxOf(0L, item.lenMs - 1L)
+        // safed line pehle se isi clip par ho to wahin rahe, warna jahan dabaya wahan
+        val t = if (playMs >= item.startAtMs && playMs <= last) playMs
+        else at.coerceIn(item.startAtMs, last)
+        playMs = t
+        if (i != sel) {
+            pendingSeek[0] = if (item.isVideo) srcPos(item, t) else -1L
             selected = i
+        } else if (item.isVideo) {
+            exo.seekTo(srcPos(item, t))
         }
     }
 
@@ -1200,11 +1204,24 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     commit(clips, settings.copy(muteOriginal = !settings.muteOriginal))
                 },
                 onAdd = { onAdd() },
-                onSelectClip = { i ->
+                onToggleLock = { row ->
+                    val group = settings.overlays.filter { it.id.substringBefore('~') == row }
+                    val lockIt = group.none { it.locked }
+                    commit(
+                        clips,
+                        settings.copy(
+                            overlays = settings.overlays.map {
+                                if (it.id.substringBefore('~') == row) it.copy(locked = lockIt) else it
+                            }
+                        )
+                    )
+                    toast(if (lockIt) "Tala lag gaya" else "Tala khul gaya")
+                },
+                onSelectClip = { i, at ->
                     if (clipPicked && selOv == null && i == sel) {
                         clipPicked = false
                     } else {
-                        selectClip(i)
+                        selectClip(i, at)
                         selOv = null
                         clipPicked = true
                     }
