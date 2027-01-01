@@ -171,7 +171,9 @@ fun PreviewArea(
     onZoomClip: (String, Float, Float, Float) -> Unit = { _, _, _, _ -> },
     clipStartMs: Long = 0L,
     clipZoomOn: Boolean = false,
-    transitionLayer: @Composable () -> Unit = {}
+    transitionLayer: @Composable () -> Unit = {},
+    light: Boolean = false,
+    onFull: (() -> Unit)? = null
 ) {
     val density = LocalDensity.current
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -198,7 +200,7 @@ fun PreviewArea(
             .fillMaxWidth()
             .padding(12.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.Black),
+            .background(if (light) Color.Transparent else Color.Black),
         contentAlignment = Alignment.Center) {
       MaskGuideOverlay(Modifier.matchParentSize())
         if (curFile == null) {
@@ -821,6 +823,9 @@ fun PreviewArea(
                     }
                 }
             }
+        }
+        if (onFull != null) {
+            CanvaFullButton(Modifier.align(Alignment.BottomEnd).padding(2.dp)) { onFull.invoke() }
         }
     }
 }
