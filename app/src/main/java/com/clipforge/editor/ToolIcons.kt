@@ -245,8 +245,15 @@ private fun DrawScope.drawInShotIcon(id: String, color: Color) {
 }
 
 @Composable
-fun ToolItem(emoji: String, name: String, active: Boolean, onClick: () -> Unit) {
-    val tint = if (active) Theme.accent else Color.White
+fun ToolItem(
+    emoji: String,
+    name: String,
+    active: Boolean,
+    light: Boolean = false,
+    onClick: () -> Unit
+) {
+    val on = if (light) CanvaUi.purple else Theme.accent
+    val tint = if (active) on else if (light) CanvaUi.sub else Color.White
     Column(
         Modifier
             .clickable { onClick() }
@@ -261,7 +268,7 @@ fun ToolItem(emoji: String, name: String, active: Boolean, onClick: () -> Unit) 
         Spacer(Modifier.height(4.dp))
         Text(
             name,
-            color = if (active) Theme.accent else Color(0xFFD6D6D6),
+            color = if (active) on else if (light) CanvaUi.sub else Color(0xFFD6D6D6),
             fontSize = 11.sp,
             fontStyle = FontStyle.Italic
         )
