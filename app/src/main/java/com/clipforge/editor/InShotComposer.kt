@@ -32,6 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,6 +79,17 @@ fun InShotComposer(
     var oldIds by remember { mutableStateOf<Set<String>?>(null) }
 
     val chosen = settings.overlays.firstOrNull { it.id == boundId }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    // board khulte hi keyboard aa jaye
+    LaunchedEffect(mode) {
+        if (mode == "key") {
+            kotlinx.coroutines.delay(150)
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
 
     LaunchedEffect(Unit) { ctx?.onTextTab?.invoke("text") }
 
@@ -165,7 +179,7 @@ fun InShotComposer(
                     onValueChange = { type(it) },
                     textStyle = TextStyle(color = chosen?.let { Color(it.color) } ?: color, fontSize = 15.sp),
                     cursorBrush = SolidColor(Color(0xFF2ECC71)),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).focusRequester(focus),
                     decorationBox = { inner ->
                         if (text.isEmpty()) {
                             Text("Text", color = Color(0xFF8E8E93), fontSize = 15.sp)
