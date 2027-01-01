@@ -90,6 +90,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     var exportOpen by remember { mutableStateOf(false) }
     // kis clip ke baad wala transition panel khula hai
     var transitionAt by remember { mutableStateOf<String?>(null) }
+    // timeline chhoti (sirf main patti) ya poori
+    var tlSmall by remember { mutableStateOf(false) }
     var previewFrom by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var stopAt by remember { mutableStateOf<Long?>(null) }
     var selOv by remember { mutableStateOf<String?>(null) }
@@ -1010,7 +1012,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Theme.bg)
+            .background(if (fullScreen || textTyping) Theme.bg else CanvaUi.bg)
             .pointerInput(Unit) {
                 detectTapGestures(onTap = {
                     // bahar dabane par khula panel band
@@ -1029,10 +1031,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
 
         if (!textTyping && !fullScreen) {
-            EditorTopBar(
+            CanvaHeader(
                 onBack = { onBack() },
-                onUndo = { doUndo() },
-                onRedo = { doRedo() },
                 onExport = { exportOpen = !exportOpen }
             )
         }
@@ -1071,7 +1071,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             },
             onZoomClip = { id, z, x, y ->
                 updateClip(id) { it.copy(zoom = z, panX = x, panY = y) }
-            }
+            },
+            light = !fullScreen && !textTyping,
+            onFull = if (!fullScreen && !textTyping) ({ openFull() }) else null
         )
 
         if (fullScreen) {
@@ -1085,20 +1087,93 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             )
         }
 
-        if (!textTyping && !fullScreen && activeTool != "Music" && activeTool != "Animation2") {
-            PlayBar(
-                pos = playMs,
-                dur = tlTotal,
+        val transitionIndex = items.indexOfFirst { it.clip.id == transitionAt }
+        val bigElements = activeTool == "Elements" && elementsExpanded
+        val showTimeline = !fullScreen && transitionIndex < 0 && !animTabOpen && !textTyping &&
+            !bigElements && activeTool != "Music" && activeTool != "Animation2"
+
+        if (showTimeline) {
+            if (activeTool == null) {
+                CanvaArrow(tlSmall) { tlSmall = !tlSmall }
+            }
+            CanvaTimeline(
+                height = if (tlSmall) 138 else 200,
+                collapsed = tlSmall,
+                items = items,
+                playMs = playMs,
+                totalMs = tlTotal,
                 isPlaying = playingAll,
-                onSeek = { f -> scrubTo((f * tlTotal).toLong()) },
+                selClip = if (clipPicked && selOv == null) sel else -1,
+                selOv = selOv,
+                mediaFolder = mediaFolder,
+                overlayDir = overlayDir,
+                settings = settings,
+                videoMax = pipLen,
+                onScrub = { t -> scrubTo(t) },
                 onPlayPause = { togglePlay() },
                 onUndo = { doUndo() },
                 onRedo = { doRedo() },
-                onFull = { openFull() }
+                onToggleMute = {
+                    commit(clips, settings.copy(muteOriginal = !settings.muteOriginal))
+                },
+                onAdd = { onAdd() },
+                onSelectClip = { i ->
+                    if (clipPicked && selOv == null && i == sel) {
+                        clipPicked = false
+                    } else {
+                        selectClip(i)
+                        selOv = null
+                        clipPicked = true
+                    }
+                },
+                onTrim = { id, front, grow -> trimClip(id, front, grow) },
+                onTransition = { i ->
+                    playingAll = false
+                    exo.pause()
+                    activeTool = null
+                    selOv = null
+                    exportOpen = false
+                    clipPicked = false
+                    transitionAt = items.getOrNull(i)?.clip?.id
+                },
+                onSelectLayer = { id ->
+                    val o = settings.overlays.firstOrNull { it.id == id }
+                    if (o != null) {
+                        // dusri kism ki layer chuni to purana pannel band
+                        if ((activeTool == "Text" && o.image.isNotEmpty()) ||
+                            ((activeTool == "Overlay" || activeTool == "Elements") && o.image.isEmpty())
+                        ) {
+                            activeTool = null
+                        }
+                        selOv = id
+                        clipPicked = false
+                    }
+                },
+                onChangeTime = { id, s, d -> updateOverlay(id) { it.copy(startMs = s, durMs = d) } },
+                onTrimLeft = { id, s, d -> trimOverlayLeft(id, s, d) },
+                onSelectAudio = { id ->
+                    selOv = null
+                    clipPicked = false
+                    audioSel = id
+                    activeTool = "Music"
+                }
             )
+        } else if (!textTyping && !fullScreen && activeTool != "Music" && activeTool != "Animation2") {
+            // jahan timeline chhupi hai wahan play wali patti rehti hai
+            Column(Modifier.background(Theme.bg)) {
+                PlayBar(
+                    pos = playMs,
+                    dur = tlTotal,
+                    isPlaying = playingAll,
+                    onSeek = { f -> scrubTo((f * tlTotal).toLong()) },
+                    onPlayPause = { togglePlay() },
+                    onUndo = { doUndo() },
+                    onRedo = { doRedo() },
+                    onFull = { openFull() }
+                )
+            }
         }
 
-        val transitionIndex = items.indexOfFirst { it.clip.id == transitionAt }
         if (transitionIndex >= 0 && !fullScreen) {
             Column(Modifier.pointerInput(Unit) { detectTapGestures { } }) {
                 TransitionPanel(
@@ -1133,11 +1208,24 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
 
         if (!fullScreen && transitionIndex < 0 && activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && activeTool != "Animation" && activeTool != "Music" && activeTool != "Animation2" && !textTyping) {
-            ToolStrip(activeTool) { name -> onTool(name) }
+            CanvaToolBar(
+                activeTool = activeTool,
+                kind = if (selOv != null) "layer" else if (clipPicked) "clip" else "",
+                showDone = selOv != null || clipPicked || activeTool != null,
+                onTool = { name -> onTool(name) },
+                onDone = {
+                    activeTool = null
+                    textTab = "text"
+                    selOv = null
+                    clipPicked = false
+                    audioSel = null
+                    exportOpen = false
+                }
+            )
         }
 
         if (exportOpen && !textTyping) {
-            Column(Modifier.pointerInput(Unit) { detectTapGestures { } }) {
+            Column(Modifier.background(Theme.bg).pointerInput(Unit) { detectTapGestures { } }) {
                 if (mixPending) {
                     Text(
                         "Audio taiyar ho raha hai, thoda ruko...",
@@ -1158,7 +1246,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
 
         // panel ke andar dabane par panel band na ho
-        Column(Modifier.pointerInput(Unit) { detectTapGestures { } }) {
+        Column(Modifier.background(Theme.bg).pointerInput(Unit) { detectTapGestures { } }) {
             if (activeTool == "Overlay" && !textTyping) {
                 PipBar(
                     settings = settings,
@@ -1280,70 +1368,6 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 onPickMusic = { musicScreenOpen = true },
                 onPickPhoto = { overlayPicker.launch("image/*") },
                 onAddElement = { e -> addElement(e) }
-            )
-        }
-
-        val showTracks = activeTool == "Text" || activeTool == "Sticker" || activeTool == "Overlay" ||
-            activeTool == "Elements"
-
-        val bigElements = activeTool == "Elements" && elementsExpanded
-
-        if (showTracks && !bigElements && !animTabOpen && !textTyping && settings.overlays.isNotEmpty()) {
-            OverlayTracks(
-                overlays = settings.overlays.filter {
-                    if (activeTool == "Overlay" || activeTool == "Elements") it.image.isNotEmpty()
-                    else if (activeTool == "Sticker") it.image.isEmpty() && it.text in emojiList
-                    else it.image.isEmpty() && it.text !in emojiList
-                },
-                playMs = playMs,
-                totalMs = tlTotal,
-                selOv = selOv,
-                overlayDir = overlayDir,
-                onSelect = { id ->
-                    selOv = id
-                    clipPicked = false
-                },
-                onScrub = { t -> scrubTo(t) },
-                onChangeTime = { id, s, d -> updateOverlay(id) { it.copy(startMs = s, durMs = d) } },
-                onReorder = { m -> commit(clips, settings.copy(overlays = m)) },
-                videoMax = pipLen,
-                onTrimLeft = { id, s, d -> trimOverlayLeft(id, s, d) }
-            )
-        }
-
-        if (!fullScreen && transitionIndex < 0 && !animTabOpen && !textTyping && !bigElements && activeTool != "Music" && activeTool != "Animation2") {
-            TimelineBar(
-                items = items,
-                playMs = playMs,
-                totalMs = tlTotal,
-                sel = if (clipPicked && selOv == null) sel else -1,
-                mediaFolder = mediaFolder,
-                hasMusic = hasMusic,
-                settings = settings,
-                onScrub = { t -> scrubTo(t) },
-                onSelectClip = { i ->
-                    if (clipPicked && selOv == null && i == sel) {
-                        clipPicked = false
-                    } else {
-                        selectClip(i)
-                        selOv = null
-                        clipPicked = true
-                    }
-                },
-                onAdd = { onAdd() },
-                onTrim = { id, front, grow -> trimClip(id, front, grow) },
-                onToggleMute = {
-                    commit(clips, settings.copy(muteOriginal = !settings.muteOriginal))
-                },
-                onTransition = { i ->
-                    playingAll = false
-                    exo.pause()
-                    activeTool = null
-                    selOv = null
-                    exportOpen = false
-                    clipPicked = false
-                    transitionAt = items.getOrNull(i)?.clip?.id
-                }
             )
         }
     }
