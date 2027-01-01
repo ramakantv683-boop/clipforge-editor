@@ -170,7 +170,8 @@ fun PreviewArea(
     zoomOn: Boolean = true,
     onZoomClip: (String, Float, Float, Float) -> Unit = { _, _, _, _ -> },
     clipStartMs: Long = 0L,
-    clipZoomOn: Boolean = false
+    clipZoomOn: Boolean = false,
+    transitionLayer: @Composable () -> Unit = {}
 ) {
     val density = LocalDensity.current
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -388,6 +389,7 @@ fun PreviewArea(
                         }
                     }
                 }
+                transitionLayer()
                 Layout(
                     modifier = Modifier.fillMaxSize(),
                     content = {
