@@ -731,7 +731,27 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun onTool(name: String) {
-        if (name == "Crop") {
+        if (name == "Size") {
+            if (activeTool == "Size") {
+                activeTool = null
+            } else {
+                // chuni layer, warna jo abhi screen par sabse upar hai
+                val target = settings.overlays.firstOrNull { it.id == selOv }
+                    ?: settings.overlays.lastOrNull {
+                        playMs >= it.startMs && (it.durMs <= 0L || playMs < it.startMs + it.durMs)
+                    }
+                if (target == null) {
+                    toast("Pehle koi PNG ya text lagao")
+                } else {
+                    playingAll = false
+                    exo.pause()
+                    exportOpen = false
+                    clipPicked = false
+                    selOv = target.id
+                    activeTool = "Size"
+                }
+            }
+        } else if (name == "Crop") {
             val pip = settings.overlays.firstOrNull { it.id == selOv && it.image.isNotEmpty() }
             val c = cur
             if (pip == null && c == null) {
@@ -1364,6 +1384,27 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 )
             }
 
+            if (activeTool == "Size" && !textTyping) {
+                val layer = settings.overlays.firstOrNull { it.id == selOv }
+                CanvaSizePanel(
+                    layer = layer,
+                    onChange = { change -> if (layer != null) updateOverlay(layer.id, change) },
+                    onFlip = { if (layer != null) updateOverlay(layer.id) { it.copy(flip = !it.flip) } },
+                    onFront = {
+                        if (layer != null) {
+                            val others = settings.overlays.filter { it.id != layer.id }
+                            commit(clips, settings.copy(overlays = others + layer))
+                        }
+                    },
+                    onBack = {
+                        if (layer != null) {
+                            val others = settings.overlays.filter { it.id != layer.id }
+                            commit(clips, settings.copy(overlays = listOf(layer) + others))
+                        }
+                    }
+                )
+            }
+
             if (activeTool == "Animation2") {
                 val mainPhoto = cur?.takeIf { curFile != null && !currentIsVideo }
                 MotionPanel(
@@ -1385,7 +1426,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             }
 
             ToolRouter(
-                activeTool = if (activeTool == "Overlay" || activeTool == "Music" || activeTool == "Animation2") null else activeTool,
+                activeTool = if (activeTool == "Overlay" || activeTool == "Music" || activeTool == "Animation2" ||
+                    activeTool == "Size"
+                ) null else activeTool,
                 cur = cur,
                 sel = sel,
                 clipCount = clips.size,
