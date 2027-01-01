@@ -245,7 +245,7 @@ fun PreviewArea(
                                 // gesture ruk jaye aur dono ek doosre ka naap na mitayein
                                 val first = awaitPointerEvent(PointerEventPass.Initial)
                                 val chosen = overlaysNow.value.firstOrNull {
-                                    it.id == selNow.value && it.image.isNotEmpty()
+                                    it.id == selNow.value
                                 }
                                 val two = first.changes.count { it.pressed } >= 2
                                 if (!grabbed && two && zoomAllowed.value && chosen != null && id == null &&
@@ -267,7 +267,8 @@ fun PreviewArea(
                                         val h = size.height.toFloat()
                                         val mid = first.calculateCentroid(useCurrent = false)
                                         if (mid != Offset.Unspecified) {
-                                            val newSize = (g.size * first.calculateZoom()).coerceIn(0.005f, PIP_MAX)
+                                            val most = if (from.image.isNotEmpty()) PIP_MAX else 3f
+                                            val newSize = (g.size * first.calculateZoom()).coerceIn(0.005f, most)
                                             val f = if (g.size > 0f) newSize / g.size else 1f
                                             val ratio = if (from.size > 0f) g.size / from.size else 1f
                                             val wPrev = w0 * ratio
@@ -409,7 +410,7 @@ fun PreviewArea(
                             val editing = isSel && !playing && !maskEditing && MotionEdit.targetId == null
                             val isImg = ov.image.isNotEmpty()
                             val lo = 0.005f
-                            val hi = if (isImg) PIP_MAX else 1.5f
+                            val hi = if (isImg) PIP_MAX else 3f
                             val bw = boxSize.width.toFloat()
                             val bh = boxSize.height.toFloat()
 
@@ -482,84 +483,6 @@ fun PreviewArea(
                                 Modifier
                             }
 
-                            val cornerGesture: (Int) -> Modifier = { corner ->
-                                Modifier
-                                    .onGloballyPositioned { handleCo[ov.id + ":" + corner] = it }
-                                    .pointerInput(
-                                        ov.id, boxSize, ov.x, ov.y, ov.size, ov.rot, ov.sx, ov.sy, corner
-                                    ) {
-                                        var g = ov
-                                        var cx = 0f
-                                        var cy = 0f
-                                        var d0 = 1f
-                                        var fw0 = 0f
-                                        var fh0 = 0f
-                                        detectDragGestures(
-                                            onDragStart = { start ->
-                                                g = ov
-                                                val hc = handleCo[ov.id + ":" + corner]
-                                                val fc = frameCo[ov.id]
-                                                if (hc != null && fc != null && hc.isAttached && fc.isAttached) {
-                                                    val p = hc.localToRoot(start)
-                                                    val c = fc.localToRoot(
-                                                        Offset(fc.size.width / 2f, fc.size.height / 2f)
-                                                    )
-                                                    cx = c.x
-                                                    cy = c.y
-                                                    d0 = maxOf(1f, hypot(p.x - cx, p.y - cy))
-                                                }
-                                                fw0 = (frameSz[ov.id]?.width ?: 0) * ov.sx
-                                                fh0 = (frameSz[ov.id]?.height ?: 0) * ov.sy
-                                            },
-                                            onDragEnd = { finish(g) },
-                                            onDragCancel = { live = live - ov.id }
-                                        ) { change, _ ->
-                                            change.consume()
-                                            val hc = handleCo[ov.id + ":" + corner]
-                                            if (hc != null && hc.isAttached && bw > 0f && bh > 0f) {
-                                                val p = hc.localToRoot(change.position)
-                                                val d = hypot(p.x - cx, p.y - cy)
-                                                val newS = (ov.size * d / d0).coerceIn(lo, hi)
-                                                val r = if (ov.size > 0f) newS / ov.size else 1f
-                                                g = ov.copy(
-                                                    x = ov.x - (r - 1f) * fw0 / (2f * bw),
-                                                    y = ov.y - (r - 1f) * fh0 / (2f * bh),
-                                                    size = newS
-                                                )
-                                                live = live + (ov.id to g)
-                                            }
-                                        }
-                                    }
-                            }
-
-                            val edgeGesture: (Int) -> Modifier = { side ->
-                                Modifier.pointerInput(
-                                    ov.id, boxSize, ov.x, ov.y, ov.size, ov.rot, ov.sx, ov.sy, side
-                                ) {
-                                    var g = ov
-                                    var w0 = 0f
-                                    var h0 = 0f
-                                    detectDragGestures(
-                                        onDragStart = {
-                                            g = ov
-                                            w0 = (frameSz[ov.id]?.width ?: 0).toFloat()
-                                            h0 = (frameSz[ov.id]?.height ?: 0).toFloat()
-                                        },
-                                        onDragEnd = { finish(g) },
-                                        onDragCancel = { live = live - ov.id }
-                                    ) { change, drag ->
-                                        change.consume()
-                                        if (bw > 0f && bh > 0f) {
-                                            val w = w0 * (g.sx / ov.sx)
-                                            val h = h0 * (g.sy / ov.sy)
-                                            val d = if (side < 2) drag.x else drag.y
-                                            g = edgeStretch(g, side, d, w, h, bw, bh)
-                                            live = live + (ov.id to g)
-                                        }
-                                    }
-                                }
-                            }
-
                             Box(
                                 Modifier
                                     .offset {
@@ -589,9 +512,17 @@ fun PreviewArea(
                                                 }
                                             }
                                         }
-                                        .onSizeChanged { frameSz[ov.id] = it }
+                                        .onSizeChanged {
+                                            frameSz[ov.id] = it
+                                            if (bw > 0f && bh > 0f && o.size > 0f) {
+                                                val big = if (isImg && o.size > 2f) o.size / 2f else 1f
+                                                layerUnit[ov.id] = Pair(
+                                                    it.width * big / bw / o.size,
+                                                    it.height * big / bh / o.size
+                                                )
+                                            }
+                                        }
                                         .onGloballyPositioned { frameCo[ov.id] = it }
-                                        .then(if (editing) Modifier.border(1.dp, CanvaUi.purple) else Modifier)
                                         .then(
                                             if (MotionEdit.targetId != null) {
                                                 // brush karte waqt tap se kuch aur na chune
@@ -744,46 +675,6 @@ fun PreviewArea(
                                         }
                                     }
                                 }
-                                if (editing) {
-                                    val einset: Dp = PAD - 14.dp
-                                    val corners = listOf(
-                                        Alignment.TopStart, Alignment.TopEnd,
-                                        Alignment.BottomStart, Alignment.BottomEnd
-                                    )
-                                    corners.forEachIndexed { n, place ->
-                                        val left = n % 2 == 0
-                                        val top = n < 2
-                                        CanvaCornerDot(
-                                            Modifier
-                                                .align(place)
-                                                .offset(
-                                                    x = if (left) einset else -einset,
-                                                    y = if (top) einset else -einset
-                                                )
-                                                .then(cornerGesture(n))
-                                        )
-                                    }
-                                    CanvaSidePill(
-                                        Modifier.align(Alignment.CenterStart).offset(x = einset)
-                                            .then(edgeGesture(0)),
-                                        true
-                                    )
-                                    CanvaSidePill(
-                                        Modifier.align(Alignment.CenterEnd).offset(x = -einset)
-                                            .then(edgeGesture(1)),
-                                        true
-                                    )
-                                    CanvaSidePill(
-                                        Modifier.align(Alignment.TopCenter).offset(y = einset)
-                                            .then(edgeGesture(2)),
-                                        false
-                                    )
-                                    CanvaSidePill(
-                                        Modifier.align(Alignment.BottomCenter).offset(y = -einset)
-                                            .then(edgeGesture(3)),
-                                        false
-                                    )
-                                }
                             }
                         }
                     }
@@ -792,48 +683,6 @@ fun PreviewArea(
                     layout(constraints.maxWidth, constraints.maxHeight) {
                         for (pl in placeables) {
                             pl.place(0, 0)
-                        }
-                    }
-                }
-                val picked = settings.overlays.firstOrNull { it.id == selOv }
-                if (toolsOn && picked != null && !playing && !maskEditing && MotionEdit.targetId == null) {
-                    val o = live[picked.id] ?: picked
-                    Box(
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .layout { measurable, constraints ->
-                                val p = measurable.measure(
-                                    constraints.copy(minWidth = 0, minHeight = 0)
-                                )
-                                layout(constraints.maxWidth, constraints.maxHeight) {
-                                    val big = if (o.image.isNotEmpty() && o.size > 2f) o.size / 2f else 1f
-                                    val w = (frameSz[o.id]?.width ?: 0) * o.sx * big
-                                    val h = (frameSz[o.id]?.height ?: 0) * o.sy * big
-                                    val turn = Math.toRadians(o.rot.toDouble())
-                                    val half = (kotlin.math.abs(w * sin(turn).toFloat()) +
-                                        kotlin.math.abs(h * cos(turn).toFloat())) / 2f
-                                    val midX = o.x * constraints.maxWidth + w / 2f
-                                    val midY = o.y * constraints.maxHeight + h / 2f
-                                    val gap = 16.dp.toPx()
-                                    var top = midY + half + gap
-                                    if (top + p.height > constraints.maxHeight) {
-                                        top = midY - half - gap - p.height
-                                    }
-                                    val x = (midX - p.width / 2f).toInt()
-                                        .coerceIn(0, maxOf(0, constraints.maxWidth - p.width))
-                                    val y = top.toInt()
-                                        .coerceIn(0, maxOf(0, constraints.maxHeight - p.height))
-                                    p.place(x, y)
-                                }
-                            }
-                    ) {
-                        CanvaLayerTools(picked.id, picked.image.isNotEmpty()) { action ->
-                            if (action == "edit") {
-                                if (picked.image.isEmpty()) textEditRequest = picked.id
-                                onEditOverlay(picked.id)
-                            } else {
-                                onLayerAction(picked.id, action)
-                            }
                         }
                     }
                 }
@@ -871,10 +720,12 @@ fun PreviewArea(
                 }
             Column(
                 Modifier.align(Alignment.TopEnd).padding(2.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 CanvaDragButton("⟳", dragger(true))
                 CanvaDragButton("✥", dragger(false))
+                CanvaRoundTool("copy") { onLayerAction(held.id, "copy") }
+                CanvaRoundTool("delete") { onLayerAction(held.id, "delete") }
             }
         }
         if (onFull != null) {
