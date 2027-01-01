@@ -170,7 +170,7 @@ fun App() {
                 val f = copyToProject(context, target, uri)
                 if (f != null) {
                     val fresh = readProject(target.dir) ?: target
-                    addClip(fresh, f.name)
+                    addClipTimed(context, fresh, f.name)
                     ok++
                 }
             }
@@ -433,6 +433,9 @@ fun StudioMenuScreen(
                 Text("Backup, Restore & App Info", color = Theme.sub, fontSize = 12.sp)
             }
         }
+
+        Spacer(Modifier.height(16.dp))
+        PhotoSecondsCard()
 
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
