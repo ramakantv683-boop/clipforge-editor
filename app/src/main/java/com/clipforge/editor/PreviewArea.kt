@@ -14,6 +14,8 @@ import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -173,7 +175,9 @@ fun PreviewArea(
     clipZoomOn: Boolean = false,
     transitionLayer: @Composable () -> Unit = {},
     light: Boolean = false,
-    onFull: (() -> Unit)? = null
+    onFull: (() -> Unit)? = null,
+    toolsOn: Boolean = false,
+    onLayerAction: (String, String) -> Unit = { _, _ -> }
 ) {
     val density = LocalDensity.current
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -478,54 +482,54 @@ fun PreviewArea(
                                 Modifier
                             }
 
-                            val cornerGesture: Modifier = Modifier.pointerInput(
-                                ov.id, boxSize, ov.x, ov.y, ov.size, ov.rot, ov.sx, ov.sy
-                            ) {
-                                var g = ov
-                                var cx = 0f
-                                var cy = 0f
-                                var a0 = 0f
-                                var d0 = 1f
-                                var fw0 = 0f
-                                var fh0 = 0f
-                                detectDragGestures(
-                                    onDragStart = { start ->
-                                        g = ov
-                                        val hc = handleCo[ov.id]
-                                        val fc = frameCo[ov.id]
-                                        if (hc != null && fc != null && hc.isAttached && fc.isAttached) {
-                                            val p = hc.localToRoot(start)
-                                            val c = fc.localToRoot(
-                                                Offset(fc.size.width / 2f, fc.size.height / 2f)
-                                            )
-                                            cx = c.x
-                                            cy = c.y
-                                            a0 = atan2(p.y - cy, p.x - cx)
-                                            d0 = maxOf(1f, hypot(p.x - cx, p.y - cy))
+                            val cornerGesture: (Int) -> Modifier = { corner ->
+                                Modifier
+                                    .onGloballyPositioned { handleCo[ov.id + ":" + corner] = it }
+                                    .pointerInput(
+                                        ov.id, boxSize, ov.x, ov.y, ov.size, ov.rot, ov.sx, ov.sy, corner
+                                    ) {
+                                        var g = ov
+                                        var cx = 0f
+                                        var cy = 0f
+                                        var d0 = 1f
+                                        var fw0 = 0f
+                                        var fh0 = 0f
+                                        detectDragGestures(
+                                            onDragStart = { start ->
+                                                g = ov
+                                                val hc = handleCo[ov.id + ":" + corner]
+                                                val fc = frameCo[ov.id]
+                                                if (hc != null && fc != null && hc.isAttached && fc.isAttached) {
+                                                    val p = hc.localToRoot(start)
+                                                    val c = fc.localToRoot(
+                                                        Offset(fc.size.width / 2f, fc.size.height / 2f)
+                                                    )
+                                                    cx = c.x
+                                                    cy = c.y
+                                                    d0 = maxOf(1f, hypot(p.x - cx, p.y - cy))
+                                                }
+                                                fw0 = (frameSz[ov.id]?.width ?: 0) * ov.sx
+                                                fh0 = (frameSz[ov.id]?.height ?: 0) * ov.sy
+                                            },
+                                            onDragEnd = { finish(g) },
+                                            onDragCancel = { live = live - ov.id }
+                                        ) { change, _ ->
+                                            change.consume()
+                                            val hc = handleCo[ov.id + ":" + corner]
+                                            if (hc != null && hc.isAttached && bw > 0f && bh > 0f) {
+                                                val p = hc.localToRoot(change.position)
+                                                val d = hypot(p.x - cx, p.y - cy)
+                                                val newS = (ov.size * d / d0).coerceIn(lo, hi)
+                                                val r = if (ov.size > 0f) newS / ov.size else 1f
+                                                g = ov.copy(
+                                                    x = ov.x - (r - 1f) * fw0 / (2f * bw),
+                                                    y = ov.y - (r - 1f) * fh0 / (2f * bh),
+                                                    size = newS
+                                                )
+                                                live = live + (ov.id to g)
+                                            }
                                         }
-                                        fw0 = (frameSz[ov.id]?.width ?: 0).toFloat()
-                                        fh0 = (frameSz[ov.id]?.height ?: 0).toFloat()
-                                    },
-                                    onDragEnd = { finish(g) },
-                                    onDragCancel = { live = live - ov.id }
-                                ) { change, _ ->
-                                    change.consume()
-                                    val hc = handleCo[ov.id]
-                                    if (hc != null && hc.isAttached && bw > 0f && bh > 0f) {
-                                        val p = hc.localToRoot(change.position)
-                                        val a = atan2(p.y - cy, p.x - cx)
-                                        val d = hypot(p.x - cx, p.y - cy)
-                                        val newS = (ov.size * d / d0).coerceIn(lo, hi)
-                                        val r = if (ov.size > 0f) newS / ov.size else 1f
-                                        g = ov.copy(
-                                            x = ov.x - (r - 1f) * fw0 / (2f * bw),
-                                            y = ov.y - (r - 1f) * fh0 / (2f * bh),
-                                            size = newS,
-                                            rot = ov.rot + (a - a0) * 180f / Math.PI.toFloat()
-                                        )
-                                        live = live + (ov.id to g)
                                     }
-                                }
                             }
 
                             val edgeGesture: (Int) -> Modifier = { side ->
@@ -587,7 +591,7 @@ fun PreviewArea(
                                         }
                                         .onSizeChanged { frameSz[ov.id] = it }
                                         .onGloballyPositioned { frameCo[ov.id] = it }
-                                        .then(if (editing) Modifier.border(1.dp, Color.White) else Modifier)
+                                        .then(if (editing) Modifier.border(1.dp, CanvaUi.purple) else Modifier)
                                         .then(
                                             if (MotionEdit.targetId != null) {
                                                 // brush karte waqt tap se kuch aur na chune
@@ -741,75 +745,44 @@ fun PreviewArea(
                                     }
                                 }
                                 if (editing) {
-                                    val inset: Dp = PAD - 15.dp
                                     val einset: Dp = PAD - 14.dp
-                                    FrameBtn(
-                                        Modifier
-                                            .align(Alignment.TopStart)
-                                            .offset(x = inset, y = inset)
-                                            .clickable { onDeleteOverlay(ov.id) },
-                                        Color(0xFFE8484F),
-                                        Color.White,
-                                        "✕"
+                                    val corners = listOf(
+                                        Alignment.TopStart, Alignment.TopEnd,
+                                        Alignment.BottomStart, Alignment.BottomEnd
                                     )
-                                    if (isImg) {
-                                        FrameBtn(
+                                    corners.forEachIndexed { n, place ->
+                                        val left = n % 2 == 0
+                                        val top = n < 2
+                                        CanvaCornerDot(
                                             Modifier
-                                                .align(Alignment.TopEnd)
-                                                .offset(x = -inset, y = inset)
-                                                .clickable { onEditOverlay(ov.id) },
-                                            Color.White,
-                                            Color(0xFF222222),
-                                            "✎"
-                                        )
-                                        FrameBtn(
-                                            Modifier
-                                                .align(Alignment.BottomStart)
-                                                .offset(x = inset, y = -inset)
-                                                .clickable {
-                                                    onPatchOverlay(ov.id) { it.copy(flip = !it.flip) }
-                                                },
-                                            Color.White,
-                                            Color(0xFF222222),
-                                            "⇄"
+                                                .align(place)
+                                                .offset(
+                                                    x = if (left) einset else -einset,
+                                                    y = if (top) einset else -einset
+                                                )
+                                                .then(cornerGesture(n))
                                         )
                                     }
-                                    FrameBtn(
-                                        Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .offset(x = -inset, y = -inset)
-                                            .onGloballyPositioned { handleCo[ov.id] = it }
-                                            .then(cornerGesture),
-                                        Color.White,
-                                        Color(0xFF222222),
-                                        if (isImg) "↘" else "⤡"
+                                    CanvaSidePill(
+                                        Modifier.align(Alignment.CenterStart).offset(x = einset)
+                                            .then(edgeGesture(0)),
+                                        true
                                     )
-                                    EdgeDot(
-                                        Modifier
-                                            .align(Alignment.CenterStart)
-                                            .offset(x = einset)
-                                            .then(edgeGesture(0))
+                                    CanvaSidePill(
+                                        Modifier.align(Alignment.CenterEnd).offset(x = -einset)
+                                            .then(edgeGesture(1)),
+                                        true
                                     )
-                                    EdgeDot(
-                                        Modifier
-                                            .align(Alignment.CenterEnd)
-                                            .offset(x = -einset)
-                                            .then(edgeGesture(1))
+                                    CanvaSidePill(
+                                        Modifier.align(Alignment.TopCenter).offset(y = einset)
+                                            .then(edgeGesture(2)),
+                                        false
                                     )
-                                    if (isImg) {
-                                        EdgeDot(
-                                            Modifier
-                                                .align(Alignment.TopCenter)
-                                                .offset(y = einset)
-                                                .then(edgeGesture(2))
-                                        )
-                                        EdgeDot(
-                                            Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .offset(y = -einset)
-                                                .then(edgeGesture(3))
-                                        )
-                                    }
+                                    CanvaSidePill(
+                                        Modifier.align(Alignment.BottomCenter).offset(y = -einset)
+                                            .then(edgeGesture(3)),
+                                        false
+                                    )
                                 }
                             }
                         }
@@ -822,6 +795,86 @@ fun PreviewArea(
                         }
                     }
                 }
+                val picked = settings.overlays.firstOrNull { it.id == selOv }
+                if (toolsOn && picked != null && !playing && !maskEditing && MotionEdit.targetId == null) {
+                    val o = live[picked.id] ?: picked
+                    Box(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .layout { measurable, constraints ->
+                                val p = measurable.measure(
+                                    constraints.copy(minWidth = 0, minHeight = 0)
+                                )
+                                layout(constraints.maxWidth, constraints.maxHeight) {
+                                    val big = if (o.image.isNotEmpty() && o.size > 2f) o.size / 2f else 1f
+                                    val w = (frameSz[o.id]?.width ?: 0) * o.sx * big
+                                    val h = (frameSz[o.id]?.height ?: 0) * o.sy * big
+                                    val turn = Math.toRadians(o.rot.toDouble())
+                                    val half = (kotlin.math.abs(w * sin(turn).toFloat()) +
+                                        kotlin.math.abs(h * cos(turn).toFloat())) / 2f
+                                    val midX = o.x * constraints.maxWidth + w / 2f
+                                    val midY = o.y * constraints.maxHeight + h / 2f
+                                    val gap = 16.dp.toPx()
+                                    var top = midY + half + gap
+                                    if (top + p.height > constraints.maxHeight) {
+                                        top = midY - half - gap - p.height
+                                    }
+                                    val x = (midX - p.width / 2f).toInt()
+                                        .coerceIn(0, maxOf(0, constraints.maxWidth - p.width))
+                                    val y = top.toInt()
+                                        .coerceIn(0, maxOf(0, constraints.maxHeight - p.height))
+                                    p.place(x, y)
+                                }
+                            }
+                    ) {
+                        CanvaLayerTools(picked.id, picked.image.isNotEmpty()) { action ->
+                            if (action == "edit") {
+                                if (picked.image.isEmpty()) textEditRequest = picked.id
+                                onEditOverlay(picked.id)
+                            } else {
+                                onLayerAction(picked.id, action)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val held = settings.overlays.firstOrNull { it.id == selOv }
+        if (toolsOn && held != null && !playing && !maskEditing && MotionEdit.targetId == null) {
+            fun dragger(turning: Boolean): Modifier =
+                Modifier.pointerInput(held.id, held.x, held.y, held.rot, boxSize, turning) {
+                    var g = held
+                    detectDragGestures(
+                        onDragStart = { g = held },
+                        onDragEnd = {
+                            val done = g
+                            live = live - held.id
+                            onPatchOverlay(held.id) {
+                                it.copy(x = done.x, y = done.y, rot = normRot(done.rot))
+                            }
+                        },
+                        onDragCancel = { live = live - held.id }
+                    ) { change, amount ->
+                        change.consume()
+                        if (boxSize.width > 0 && boxSize.height > 0) {
+                            g = if (turning) {
+                                g.copy(rot = g.rot + amount.x / 3f)
+                            } else {
+                                g.copy(
+                                    x = g.x + amount.x / boxSize.width,
+                                    y = g.y + amount.y / boxSize.height
+                                )
+                            }
+                            live = live + (held.id to g)
+                        }
+                    }
+                }
+            Column(
+                Modifier.align(Alignment.TopEnd).padding(2.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CanvaDragButton("⟳", dragger(true))
+                CanvaDragButton("✥", dragger(false))
             }
         }
         if (onFull != null) {
