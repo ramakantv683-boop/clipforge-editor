@@ -155,7 +155,8 @@ fun TimelineBar(
     onSelectClip: (Int) -> Unit,
     onAdd: () -> Unit,
     onTrim: (String, Boolean, Long) -> Unit = { _, _, _ -> },
-    onToggleMute: () -> Unit = {}
+    onToggleMute: () -> Unit = {},
+    onTransition: (Int) -> Unit = {}
 ) {
     val density = LocalDensity.current
     val secPx = with(density) { 56.dp.toPx() }
@@ -275,6 +276,33 @@ fun TimelineBar(
                         }
                     }
                 }
+            }
+        }
+
+        // do clip ke beech "+" : transition
+        for (i in 1 until items.size) {
+            // chuni hui clip ke kinaron par handle rehte hain, wahan "+" nahi
+            if (sel == i || sel == i - 1) continue
+            val x = xOf(items[i].startAtMs)
+            if (x < 0f || x > widthPx) continue
+            val has = parseTransition(items[i - 1].clip.transition) != null
+            val half = with(density) { 13.dp.toPx() }
+            Box(
+                Modifier
+                    .padding(top = 21.dp)
+                    .atX(x - half)
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (has) Theme.accent else Color.White)
+                    .clickable { onTransition(i - 1) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (has) "⋈" else "+",
+                    color = if (has) Color.White else Color.Black,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
 
