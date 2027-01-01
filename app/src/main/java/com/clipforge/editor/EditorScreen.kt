@@ -787,6 +787,36 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 updateClip(c.id) { it.copy(rotation = newRot) }
                 toast("Rotated to " + newRot + " degrees")
             }
+        } else if (name == "Split" && settings.overlays.any { it.id == selOv }) {
+            // sirf chuni hui layer kate; kaali line wahin rahe
+            val layer = settings.overlays.first { it.id == selOv }
+            val full = if (layer.durMs > 0L) layer.durMs else maxOf(500L, tlTotal - layer.startMs)
+            val off = playMs - layer.startMs
+            if (off < 200L || off > full - 200L) {
+                toast("Kaali line ko layer ke beech mein laayein, phir Split dabayein")
+            } else {
+                playingAll = false
+                exo.pause()
+                // "~" se pehle wala hissa same = timeline par ek hi patti
+                val newId = layer.id.substringBefore('~') + "~" + UUID.randomUUID().toString()
+                val isVideo = layer.video.isNotEmpty()
+                val first = layer.copy(durMs = off, animOut = "")
+                val second = layer.copy(
+                    id = newId,
+                    startMs = playMs,
+                    durMs = if (layer.durMs <= 0L && !isVideo) 0L else full - off,
+                    animIn = "",
+                    vOff = if (isVideo) layer.vOff + off else layer.vOff
+                )
+                val list = ArrayList<Overlay>(settings.overlays)
+                val at = list.indexOfFirst { it.id == layer.id }
+                list[at] = first
+                list.add(at + 1, second)
+                commit(clips, settings.copy(overlays = list))
+                selOv = newId
+                clipPicked = false
+                toast("Layer kat gayi")
+            }
         } else if (name == "Split") {
             val item = items.getOrNull(tlIndexAt(items, playMs))
             if (item == null) {
@@ -803,17 +833,25 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                         playingAll = false
                         exo.pause()
                         val newId = UUID.randomUUID().toString()
+                        var firstLen = off
+                        var seek = -1L
                         if (item.isVideo) {
                             val at = srcPos(item, playMs)
+                            seek = at
+                            firstLen = ((at - c.startMs) / c.speed.coerceIn(0.25f, 4f)).toLong()
                             list[idx] = c.copy(endMs = at, transition = "")
                             list.add(idx + 1, c.copy(id = newId, startMs = at))
                         } else {
-                            val a = Math.round(off / 100f) * 100L
+                            val a = off
                             val b = maxOf(500L, item.lenMs - a)
                             list[idx] = c.copy(photoMs = a, transition = "")
                             list.add(idx + 1, c.copy(id = newId, photoMs = b))
                         }
                         commit(list)
+                        // kaali line cut par hi ruki rahe, agla tukda chuna rahe
+                        playMs = item.startAtMs + firstLen
+                        pendingSeek[0] = seek
+                        selected = idx + 1
                         toast("Split at " + fmtTime(playMs))
                     }
                 }
@@ -1073,7 +1111,32 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 updateClip(id) { it.copy(zoom = z, panX = x, panY = y) }
             },
             light = !fullScreen && !textTyping,
-            onFull = if (!fullScreen && !textTyping) ({ openFull() }) else null
+            onFull = if (!fullScreen && !textTyping) ({ openFull() }) else null,
+            toolsOn = !fullScreen && !textTyping && activeTool != "Animation2",
+            onLayerAction = { id, action ->
+                val o = settings.overlays.firstOrNull { it.id == id }
+                if (o != null) {
+                    val others = settings.overlays.filter { it.id != id }
+                    when (action) {
+                        "delete" -> deleteOverlay(id)
+                        "flip" -> updateOverlay(id) { it.copy(flip = !it.flip) }
+                        "copy" -> {
+                            selOv = id
+                            copySelected()
+                        }
+                        "front" -> commit(clips, settings.copy(overlays = others + o))
+                        "back" -> commit(clips, settings.copy(overlays = listOf(o) + others))
+                        "full" -> updateOverlay(id) {
+                            it.copy(startMs = 0L, durMs = if (it.video.isEmpty()) 0L else it.durMs)
+                        }
+                        "replace" -> {
+                            replaceId = id
+                            if (o.video.isNotEmpty()) videoPicker.launch("video/*")
+                            else overlayPicker.launch("image/*")
+                        }
+                    }
+                }
+            }
         )
 
         if (fullScreen) {
