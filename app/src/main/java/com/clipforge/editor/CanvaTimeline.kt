@@ -5,6 +5,12 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -155,6 +161,44 @@ private fun CvTrimHandle(
     )
 }
 
+// tala: band ho to layer hilegi nahi
+@Composable
+private fun CvLock(x: Float, locked: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .cvAtX(x)
+            .size(26.dp)
+            .shadow(2.dp, CircleShape)
+            .clip(CircleShape)
+            .background(if (locked) CanvaUi.purple else Color.White)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.size(15.dp)) {
+            val u = size.width / 24f
+            val color = if (locked) Color.White else CanvaUi.ink
+            fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+                drawLine(color, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), 2.4f * u, StrokeCap.Round)
+            }
+            drawRoundRect(
+                color,
+                topLeft = Offset(5f * u, 11f * u),
+                size = Size(14f * u, 11f * u),
+                cornerRadius = CornerRadius(2.5f * u, 2.5f * u)
+            )
+            line(8f, 11f, 8f, 6f)
+            line(8f, 6f, 11f, 3f)
+            line(11f, 3f, 14f, 3f)
+            if (locked) {
+                line(14f, 3f, 16f, 6f)
+                line(16f, 6f, 16f, 11f)
+            } else {
+                line(14f, 3f, 17f, 5f)
+            }
+        }
+    }
+}
+
 @Composable
 private fun CvRound(size: Int, text: String, textSize: Int, onClick: () -> Unit) {
     Box(
@@ -191,7 +235,8 @@ fun CanvaTimeline(
     onRedo: () -> Unit,
     onToggleMute: () -> Unit,
     onAdd: () -> Unit,
-    onSelectClip: (Int) -> Unit,
+    onSelectClip: (Int, Long) -> Unit,
+    onToggleLock: (String) -> Unit,
     onTrim: (String, Boolean, Long) -> Unit,
     onTransition: (Int) -> Unit,
     onSelectLayer: (String) -> Unit,
@@ -211,6 +256,8 @@ fun CanvaTimeline(
     val latestChange by rememberUpdatedState(onChangeTime)
     val latestTrimLeft by rememberUpdatedState(onTrimLeft)
     val latestMax by rememberUpdatedState(videoMax)
+    val latestClip by rememberUpdatedState(onSelectClip)
+    val latestLock by rememberUpdatedState(onToggleLock)
     val thumbs = remember { mutableStateMapOf<String, ImageBitmap>() }
     // main clip: kaun si, aage wali taraf?, kitni lambi hui
     var resize by remember { mutableStateOf<Triple<Int, Boolean, Long>?>(null) }
@@ -329,7 +376,7 @@ fun CanvaTimeline(
                             key(ov.id) {
                                 val latestOv by rememberUpdatedState(ov)
                                 // mode 0 (poori layer khiskana): der tak dabakar; 1, 2: handle
-                                fun dragger(mode: Int): Modifier = Modifier.pointerInput(ov.id, mode) {
+                                fun dragger(mode: Int): Modifier = if (ov.locked) Modifier else Modifier.pointerInput(ov.id, mode) {
                                     var moved = 0f
                                     val begin: () -> Unit = {
                                         moved = 0f
@@ -454,7 +501,7 @@ fun CanvaTimeline(
                                             }
                                         }
                                     }
-                                    if (isSel) {
+                                    if (isSel && !ov.locked) {
                                         val handle = with(density) { 18.dp.toPx() }
                                         CvHandle(x0 - handle, "‹", 28, dragger(1))
                                         CvHandle(x1, "›", 28, dragger(2))
@@ -462,6 +509,15 @@ fun CanvaTimeline(
                                 }
                             }
                           }
+                          // har layer ke theek saamne tala
+                          val locked = group.any { it.locked }
+                          val begin = xOf(group.minOf { it.startMs })
+                          val gap = if (!locked && group.any { it.id == selOv }) 46.dp else 28.dp
+                          val lockX = maxOf(
+                              with(density) { 74.dp.toPx() },
+                              begin - with(density) { gap.toPx() }
+                          )
+                          CvLock(lockX, locked) { latestLock(row) }
                           }
                           }
                         }
@@ -532,6 +588,7 @@ fun CanvaTimeline(
 
                     if (right > left) {
                         val isSel = idx == selClip
+                        val clipLeft by rememberUpdatedState(left)
                         Box(
                             Modifier
                                 .cvAtX(left)
@@ -544,7 +601,12 @@ fun CanvaTimeline(
                                     if (isSel) CanvaUi.purple else Color.White,
                                     RoundedCornerShape(7.dp)
                                 )
-                                .clickable { onSelectClip(idx) }
+                                .pointerInput(idx, center, pxPerMs) {
+                                    detectTapGestures { p ->
+                                        // jahan ungli lagi, wahi samay
+                                        latestClip(idx, latestPlay + ((clipLeft + p.x - center) / pxPerMs).toLong())
+                                    }
+                                }
                         ) {
                             val first = ((left - x0) / secPx).toInt()
                             val last = ((right - x0) / secPx).toInt()
