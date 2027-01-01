@@ -843,7 +843,7 @@ fun PreviewArea(
         if (toolsOn && held != null && !playing && !maskEditing && MotionEdit.targetId == null) {
             fun dragger(turning: Boolean): Modifier =
                 Modifier.pointerInput(held.id, held.x, held.y, held.rot, boxSize, turning) {
-                    var g = held
+                    var g: Overlay = held
                     detectDragGestures(
                         onDragStart = { g = held },
                         onDragEnd = {
