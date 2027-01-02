@@ -171,44 +171,6 @@ private fun CvTrimHandle(
     )
 }
 
-// tala: band ho to layer hilegi nahi
-@Composable
-fun CvLock(x: Float, locked: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .cvAtX(x)
-            .size(26.dp)
-            .shadow(2.dp, CircleShape)
-            .clip(CircleShape)
-            .background(if (locked) CanvaUi.purple else Color.White)
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(Modifier.size(15.dp)) {
-            val u = size.width / 24f
-            val color = if (locked) Color.White else CanvaUi.ink
-            fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
-                drawLine(color, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), 2.4f * u, StrokeCap.Round)
-            }
-            drawRoundRect(
-                color,
-                topLeft = Offset(5f * u, 11f * u),
-                size = Size(14f * u, 11f * u),
-                cornerRadius = CornerRadius(2.5f * u, 2.5f * u)
-            )
-            line(8f, 11f, 8f, 6f)
-            line(8f, 6f, 11f, 3f)
-            line(11f, 3f, 14f, 3f)
-            if (locked) {
-                line(14f, 3f, 16f, 6f)
-                line(16f, 6f, 16f, 11f)
-            } else {
-                line(14f, 3f, 17f, 5f)
-            }
-        }
-    }
-}
-
 @Composable
 private fun CvRound(size: Int, text: String, textSize: Int, onClick: () -> Unit) {
     Box(
@@ -613,15 +575,6 @@ fun CanvaTimeline(
                                 }
                             }
                           }
-                          // har layer ke theek saamne tala
-                          val locked = group.any { it.locked }
-                          val begin = xOf(group.minOf { it.startMs })
-                          val gap = if (!locked && group.any { it.id == selOv }) 46.dp else 28.dp
-                          val lockX = maxOf(
-                              with(density) { 74.dp.toPx() },
-                              begin - with(density) { gap.toPx() }
-                          )
-                          CvLock(lockX, locked) { latestLock(row) }
                           }
                           }
                         }
