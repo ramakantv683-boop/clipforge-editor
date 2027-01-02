@@ -29,6 +29,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -183,7 +185,9 @@ fun PreviewArea(
     val density = LocalDensity.current
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
     var live by remember { mutableStateOf<Map<String, Overlay>>(emptyMap()) }
-    val frameSz = remember { HashMap<String, IntSize>() }
+    val frameSz = remember { mutableStateMapOf<String, IntSize>() }
+    // canvas preview ke andar kahan hai (blue line ke liye)
+    var canvasAt by remember { mutableStateOf(Offset.Zero) }
     val frameCo = remember { HashMap<String, LayoutCoordinates>() }
     val handleCo = remember { HashMap<String, LayoutCoordinates>() }
     val padPx = with(density) { PAD.roundToPx() }
@@ -229,6 +233,7 @@ fun PreviewArea(
                     .clipToBounds()
                     .background(bgBrush(settings.bg))
                     .onSizeChanged { boxSize = it }
+                    .onGloballyPositioned { canvasAt = it.positionInParent() }
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false)
@@ -237,72 +242,20 @@ fun PreviewArea(
                             var off = Offset.Zero
                             // PIP photo/video chuni ho to do ungli kahin bhi rakho, wahi badi-chhoti hogi
                             var pip: Overlay? = null
-                            var start: Overlay? = null
-                            var grabbed = false
                             // ek ungli se chuni layer khiskana
                             var slideX = 0f
                             var slideY = 0f
                             var sliding = false
                             var slideOff = false
-                            // zoom shuru hote waqt PIP ka naap (beech mein dobara nahi padhte)
-                            var w0 = 0f
-                            var h0 = 0f
                             do {
-                                // PIP wala zoom sabse pehle yahin pakadte hain, taaki PIP ka apna
-                                // gesture ruk jaye aur dono ek doosre ka naap na mitayein
-                                val first = awaitPointerEvent(PointerEventPass.Initial)
                                 val chosen = overlaysNow.value.firstOrNull {
                                     it.id == selNow.value
-                                }
-                                val two = first.changes.count { it.pressed } >= 2
-                                if (!grabbed && two && zoomAllowed.value && chosen != null && !chosen.locked && id == null &&
-                                    !playingNow.value && MotionEdit.targetId == null
-                                ) {
-                                    // pehli baar sirf rokte hain; naap agli harkat se badlega
-                                    grabbed = true
-                                    first.changes.forEach { it.consume() }
-                                } else if (grabbed) {
-                                    if (two && chosen != null && size.width > 0 && size.height > 0) {
-                                        if (start == null) {
-                                            start = chosen
-                                            w0 = (frameSz[chosen.id]?.width ?: 0).toFloat()
-                                            h0 = (frameSz[chosen.id]?.height ?: 0).toFloat()
-                                        }
-                                        val from = start ?: chosen
-                                        var g = pip ?: from
-                                        val w = size.width.toFloat()
-                                        val h = size.height.toFloat()
-                                        val mid = first.calculateCentroid(useCurrent = false)
-                                        if (mid != Offset.Unspecified) {
-                                            val most = if (from.image.isNotEmpty()) PIP_MAX else 3f
-                                            val newSize = (g.size * first.calculateZoom()).coerceIn(0.005f, most)
-                                            val f = if (g.size > 0f) newSize / g.size else 1f
-                                            val ratio = if (from.size > 0f) g.size / from.size else 1f
-                                            val wPrev = w0 * ratio
-                                            val hPrev = h0 * ratio
-                                            val pan = first.calculatePan()
-                                            // main bar ki tarah: zoom do ungliyon ke beech wali jagah se
-                                            val cx = g.x * w + wPrev / 2f
-                                            val cy = g.y * h + hPrev / 2f
-                                            val nx = mid.x + (cx - mid.x) * f + pan.x
-                                            val ny = mid.y + (cy - mid.y) * f + pan.y
-                                            g = g.copy(
-                                                x = ((nx - wPrev * f / 2f) / w).coerceIn(-50f, 50f),
-                                                y = ((ny - hPrev * f / 2f) / h).coerceIn(-50f, 50f),
-                                                size = newSize,
-                                                rot = g.rot + first.calculateRotation()
-                                            )
-                                        }
-                                        pip = g
-                                        live = live + (g.id to g)
-                                    }
-                                    first.changes.forEach { it.consume() }
                                 }
                                 val event = awaitPointerEvent(PointerEventPass.Main)
                                 val clip = clipNow.value
                                 val fingers = event.changes.count { it.pressed }
                                 if (fingers >= 2) slideOff = true
-                                if (!grabbed && !slideOff && fingers == 1 && zoomAllowed.value &&
+                                if (!slideOff && fingers == 1 && zoomAllowed.value &&
                                     chosen != null && !chosen.locked && !playingNow.value &&
                                     !maskNow.value && MotionEdit.targetId == null &&
                                     size.width > 0 && size.height > 0
@@ -333,7 +286,7 @@ fun PreviewArea(
                                         }
                                     }
                                 }
-                                if (zoomAllowed.value && clipZoom.value && !grabbed && chosen == null && clip != null &&
+                                if (zoomAllowed.value && clipZoom.value && chosen == null && clip != null &&
                                     MotionEdit.targetId == null &&
                                     event.changes.count { it.pressed } >= 2 &&
                                     event.changes.none { it.isConsumed }
@@ -451,8 +404,6 @@ fun PreviewArea(
                             val isSel = selOv == ov.id
                             val editing = isSel && !playing && !maskEditing && MotionEdit.targetId == null
                             val isImg = ov.image.isNotEmpty()
-                            val lo = 0.005f
-                            val hi = if (isImg) PIP_MAX else 3f
                             val bw = boxSize.width.toFloat()
                             val bh = boxSize.height.toFloat()
 
@@ -475,8 +426,6 @@ fun PreviewArea(
                                     awaitEachGesture {
                                         awaitFirstDown(requireUnconsumed = false)
                                         var g = ov
-                                        val fw0 = (frameSz[ov.id]?.width ?: 0).toFloat()
-                                        val fh0 = (frameSz[ov.id]?.height ?: 0).toFloat()
                                         var accX = 0f
                                         var accY = 0f
                                         var active = false
@@ -484,30 +433,19 @@ fun PreviewArea(
                                             val event = awaitPointerEvent()
                                             val cancelled = event.changes.any { it.isConsumed }
                                             if (!cancelled) {
-                                                val zoom = event.calculateZoom()
-                                                val rotation = event.calculateRotation()
                                                 val pan = event.calculatePan()
                                                 accX += pan.x
                                                 accY += pan.y
                                                 if (!active) {
                                                     val dist = hypot(accX, accY)
-                                                    if (event.changes.size >= 2 || dist > viewConfiguration.touchSlop) {
+                                                    if (dist > viewConfiguration.touchSlop) {
                                                         active = true
                                                     }
                                                 }
                                                 if (active && bw > 0f && bh > 0f) {
-                                                    val newS = (g.size * zoom).coerceIn(lo, hi)
-                                                    val f = if (g.size > 0f) newS / g.size else 1f
-                                                    val ratio = if (ov.size > 0f) g.size / ov.size else 1f
-                                                    val wPrev = fw0 * ratio
-                                                    val hPrev = fh0 * ratio
                                                     g = g.copy(
-                                                        x = (g.x + pan.x / bw - wPrev * (f - 1f) / (2f * bw))
-                                                            .coerceIn(-50f, 50f),
-                                                        y = (g.y + pan.y / bh - hPrev * (f - 1f) / (2f * bh))
-                                                            .coerceIn(-50f, 50f),
-                                                        size = newS,
-                                                        rot = g.rot + rotation
+                                                        x = (g.x + pan.x / bw).coerceIn(-50f, 50f),
+                                                        y = (g.y + pan.y / bh).coerceIn(-50f, 50f)
                                                     )
                                                     live = live + (ov.id to g)
                                                     event.changes.forEach {
@@ -733,40 +671,45 @@ fun PreviewArea(
         }
         val held = settings.overlays.firstOrNull { it.id == selOv }
         if (toolsOn && held != null && !playing && !maskEditing && MotionEdit.targetId == null) {
-            fun dragger(turning: Boolean): Modifier =
-                if (held.locked) Modifier else Modifier.pointerInput(held.id, held.x, held.y, held.rot, boxSize, turning) {
-                    var g: Overlay = held
-                    detectDragGestures(
-                        onDragStart = { g = held },
-                        onDragEnd = {
-                            val done = g
-                            live = live - held.id
-                            onPatchOverlay(held.id) {
-                                it.copy(x = done.x, y = done.y, rot = normRot(done.rot))
-                            }
-                        },
-                        onDragCancel = { live = live - held.id }
-                    ) { change, amount ->
-                        change.consume()
-                        if (boxSize.width > 0 && boxSize.height > 0) {
-                            g = if (turning) {
-                                g.copy(rot = g.rot + amount.x / 3f)
-                            } else {
-                                g.copy(
-                                    x = g.x + amount.x / boxSize.width,
-                                    y = g.y + amount.y / boxSize.height
+            val shown = live[held.id] ?: held
+            val unscaled = frameSz[held.id]
+            if (unscaled != null && boxSize.width > 0 && boxSize.height > 0) {
+                val big = if (held.image.isNotEmpty() && shown.size > 2f) shown.size / 2f else 1f
+                val w = unscaled.width * shown.sx * big
+                val h = unscaled.height * shown.sy * big
+                Box(Modifier.matchParentSize()) {
+                    CanvaSelectFrame(
+                        layer = shown,
+                        center = Offset(
+                            canvasAt.x + shown.x * boxSize.width + w / 2f,
+                            canvasAt.y + shown.y * boxSize.height + h / 2f
+                        ),
+                        w = w,
+                        h = h,
+                        bw = boxSize.width.toFloat(),
+                        bh = boxSize.height.toFloat(),
+                        onLive = { live = live + (it.id to it) },
+                        onDone = { fin ->
+                            live = live - fin.id
+                            onPatchOverlay(fin.id) {
+                                it.copy(
+                                    x = fin.x,
+                                    y = fin.y,
+                                    size = fin.size,
+                                    rot = normRot(fin.rot),
+                                    sx = fin.sx,
+                                    sy = fin.sy
                                 )
                             }
-                            live = live + (held.id to g)
-                        }
-                    }
+                        },
+                        onCancel = { live = live - held.id }
+                    )
                 }
+            }
             Column(
                 Modifier.align(Alignment.TopEnd).padding(2.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                CanvaDragButton("⟳", dragger(true))
-                CanvaDragButton("✥", dragger(false))
                 CanvaRoundTool("copy") { onLayerAction(held.id, "copy") }
                 CanvaRoundTool("delete") { onLayerAction(held.id, "delete") }
             }
