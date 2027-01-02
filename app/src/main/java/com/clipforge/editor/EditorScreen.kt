@@ -366,6 +366,28 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
 
+    fun toggleLock(row: String) {
+        val group = settings.overlays.filter { layerRow(it) == row }
+        val lockIt = group.none { it.locked }
+        commit(
+            clips,
+            settings.copy(
+                overlays = settings.overlays.map {
+                    if (layerRow(it) == row) it.copy(locked = lockIt) else it
+                }
+            )
+        )
+        toast(if (lockIt) "Tala lag gaya" else "Tala khul gaya")
+    }
+
+    // layers ka naya kram (upar se neeche); undo mein ek hi kadam
+    fun reorderLayers(topFirst: List<String>) {
+        val list = orderLayers(settings.overlays, topFirst)
+        if (list.size == settings.overlays.size && list != settings.overlays) {
+            commit(clips, settings.copy(overlays = list))
+        }
+    }
+
     fun deleteOverlay(id: String) {
         commit(clips, settings.copy(overlays = settings.overlays.filter { it.id != id }))
         selOv = null
@@ -579,6 +601,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
     }
     BackHandler(enabled = transitionAt != null) { transitionAt = null }
+    BackHandler(enabled = activeTool == "Layers") { activeTool = null }
 
     val musicPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
@@ -735,7 +758,17 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
     }
 
     fun onTool(name: String) {
-        if (name == "Size") {
+        if (name == "Layers") {
+            if (activeTool == "Layers") {
+                activeTool = null
+            } else {
+                playingAll = false
+                exo.pause()
+                exportOpen = false
+                clipPicked = false
+                activeTool = "Layers"
+            }
+        } else if (name == "Size") {
             if (activeTool == "Size") {
                 activeTool = null
             } else {
@@ -1177,7 +1210,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         val transitionIndex = items.indexOfFirst { it.clip.id == transitionAt }
         val bigElements = activeTool == "Elements" && elementsExpanded
         val showTimeline = !fullScreen && transitionIndex < 0 && !animTabOpen && !textTyping &&
-            !bigElements && activeTool != "Music" && activeTool != "Animation2"
+            !bigElements && activeTool != "Music" && activeTool != "Animation2" && activeTool != "Layers"
 
         if (showTimeline) {
             if (activeTool == null) {
@@ -1204,19 +1237,8 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     commit(clips, settings.copy(muteOriginal = !settings.muteOriginal))
                 },
                 onAdd = { onAdd() },
-                onToggleLock = { row ->
-                    val group = settings.overlays.filter { it.id.substringBefore('~') == row }
-                    val lockIt = group.none { it.locked }
-                    commit(
-                        clips,
-                        settings.copy(
-                            overlays = settings.overlays.map {
-                                if (it.id.substringBefore('~') == row) it.copy(locked = lockIt) else it
-                            }
-                        )
-                    )
-                    toast(if (lockIt) "Tala lag gaya" else "Tala khul gaya")
-                },
+                onToggleLock = { row -> toggleLock(row) },
+                onReorder = { topFirst -> reorderLayers(topFirst) },
                 onSelectClip = { i, at ->
                     if (clipPicked && selOv == null && i == sel) {
                         clipPicked = false
@@ -1258,7 +1280,9 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                     activeTool = "Music"
                 }
             )
-        } else if (!textTyping && !fullScreen && activeTool != "Music" && activeTool != "Animation2") {
+        } else if (!textTyping && !fullScreen && activeTool != "Music" && activeTool != "Animation2" &&
+            activeTool != "Layers"
+        ) {
             // jahan timeline chhupi hai wahan play wali patti rehti hai
             Column(Modifier.background(Theme.bg)) {
                 PlayBar(
@@ -1307,7 +1331,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
             }
         }
 
-        if (!fullScreen && transitionIndex < 0 && activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && activeTool != "Animation" && activeTool != "Music" && activeTool != "Animation2" && !textTyping) {
+        if (!fullScreen && transitionIndex < 0 && activeTool != "Text" && activeTool != "Elements" && activeTool != "Overlay" && activeTool != "Animation" && activeTool != "Music" && activeTool != "Animation2" && activeTool != "Layers" && !textTyping) {
             CanvaToolBar(
                 activeTool = activeTool,
                 kind = if (selOv != null) "layer" else if (clipPicked) "clip" else "",
@@ -1401,6 +1425,22 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
                 )
             }
 
+            if (activeTool == "Layers" && !textTyping) {
+                CanvaLayersSheet(
+                    overlays = settings.overlays,
+                    selOv = selOv,
+                    overlayDir = overlayDir,
+                    onSelect = { id ->
+                        selOv = id
+                        clipPicked = false
+                        transitionAt = null
+                    },
+                    onToggleLock = { row -> toggleLock(row) },
+                    onReorder = { topFirst -> reorderLayers(topFirst) },
+                    onClose = { activeTool = null }
+                )
+            }
+
             if (activeTool == "Size" && !textTyping) {
                 val layer = settings.overlays.firstOrNull { it.id == selOv }
                 CanvaSizePanel(
@@ -1444,7 +1484,7 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
 
             ToolRouter(
                 activeTool = if (activeTool == "Overlay" || activeTool == "Music" || activeTool == "Animation2" ||
-                    activeTool == "Size"
+                    activeTool == "Size" || activeTool == "Layers"
                 ) null else activeTool,
                 cur = cur,
                 sel = sel,
