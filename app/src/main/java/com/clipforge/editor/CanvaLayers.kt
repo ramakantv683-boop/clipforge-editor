@@ -197,7 +197,6 @@ fun CanvaLayersSheet(
                                     label = "layer"
                                 )
                                 val chosen = group.any { it.id == selOv }
-                                val locked = group.any { it.locked }
                                 val name = if (first.video.isNotEmpty()) first.video else first.image
 
                                 if (overlayDir != null && name.isNotEmpty()) {
@@ -273,8 +272,7 @@ fun CanvaLayersSheet(
                                             )
                                         }
                                     }
-                                    CvLock(0f, locked) { onToggleLock(row) }
-                                    Box(Modifier.width(10.dp))
+                                    Box(Modifier.width(48.dp))
                                 }
                             }
                         }
