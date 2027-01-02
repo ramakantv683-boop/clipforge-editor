@@ -5,6 +5,16 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import kotlin.math.abs
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
@@ -163,7 +173,7 @@ private fun CvTrimHandle(
 
 // tala: band ho to layer hilegi nahi
 @Composable
-private fun CvLock(x: Float, locked: Boolean, onClick: () -> Unit) {
+fun CvLock(x: Float, locked: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .cvAtX(x)
@@ -237,6 +247,7 @@ fun CanvaTimeline(
     onAdd: () -> Unit,
     onSelectClip: (Int, Long) -> Unit,
     onToggleLock: (String) -> Unit,
+    onReorder: (List<String>) -> Unit,
     onTrim: (String, Boolean, Long) -> Unit,
     onTransition: (Int) -> Unit,
     onSelectLayer: (String) -> Unit,
@@ -258,6 +269,11 @@ fun CanvaTimeline(
     val latestMax by rememberUpdatedState(videoMax)
     val latestClip by rememberUpdatedState(onSelectClip)
     val latestLock by rememberUpdatedState(onToggleLock)
+    val latestOrder by rememberUpdatedState(onReorder)
+    val haptic = LocalHapticFeedback.current
+    // layer ko upar-neeche khiskana: kaun si patti, kitni
+    var laneDrag by remember { mutableStateOf<String?>(null) }
+    var laneY by remember { mutableFloatStateOf(0f) }
     val thumbs = remember { mutableStateMapOf<String, ImageBitmap>() }
     // main clip: kaun si, aage wali taraf?, kitni lambi hui
     var resize by remember { mutableStateOf<Triple<Int, Boolean, Long>?>(null) }
@@ -368,15 +384,51 @@ fun CanvaTimeline(
                             }
                         }
 
+                        val rows = lanes.keys.toList()
+                        val laneStep = with(density) { 32.dp.toPx() }
+                        val laneStart = rows.indexOf(laneDrag)
+                        val laneTarget by remember(laneStart, rows.size) {
+                            derivedStateOf {
+                                if (laneStart < 0) -1
+                                else (laneStart + (laneY / laneStep).roundToInt()).coerceIn(0, rows.size - 1)
+                            }
+                        }
+                        // kram badalte hi khiskav wapas zero se shuru ho
+                        key(rows.joinToString(",")) {
                         lanes.forEach { (row, group) ->
                           key(row) {
-                          Box(Modifier.fillMaxWidth().padding(bottom = 4.dp).height(28.dp)) {
+                          val laneAt = rows.indexOf(row)
+                          val lifted = laneDrag == row
+                          val shift = if (laneTarget < 0 || lifted) {
+                              0f
+                          } else if (laneStart < laneTarget && laneAt > laneStart && laneAt <= laneTarget) {
+                              -laneStep
+                          } else if (laneTarget < laneStart && laneAt >= laneTarget && laneAt < laneStart) {
+                              laneStep
+                          } else {
+                              0f
+                          }
+                          val moveAnim = animateFloatAsState(
+                              targetValue = shift,
+                              animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                              label = "lane"
+                          )
+                          Box(
+                              Modifier
+                                  .zIndex(if (lifted) 1f else 0f)
+                                  .graphicsLayer {
+                                      translationY = if (laneDrag == row) laneY else moveAnim.value
+                                  }
+                                  .fillMaxWidth()
+                                  .padding(bottom = 4.dp)
+                                  .height(28.dp)
+                          ) {
                           // chuna hua tukda sabse upar, taaki uske handle dikhein
                           group.sortedBy { it.id == selOv }.forEach { ov ->
                             key(ov.id) {
                                 val latestOv by rememberUpdatedState(ov)
                                 // mode 0 (poori layer khiskana): der tak dabakar; 1, 2: handle
-                                fun dragger(mode: Int): Modifier = if (ov.locked) Modifier else Modifier.pointerInput(ov.id, mode) {
+                                fun dragger(mode: Int): Modifier = if (ov.locked && mode != 0) Modifier else Modifier.pointerInput(ov.id, mode) {
                                     var moved = 0f
                                     val begin: () -> Unit = {
                                         moved = 0f
@@ -405,13 +457,65 @@ fun CanvaTimeline(
                                             drag = null
                                     }
                                     if (mode == 0) {
+                                        // 0 tay nahi, 1 aage-peeche (samay), 2 upar-neeche (kram)
+                                        var axis = 0
+                                        var sumX = 0f
+                                        var sumY = 0f
                                         detectDragGesturesAfterLongPress(
-                                            onDragStart = { begin() },
-                                            onDragCancel = { drag = null },
-                                            onDragEnd = { finish() },
+                                            onDragStart = {
+                                                axis = 0
+                                                sumX = 0f
+                                                sumY = 0f
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                begin()
+                                            },
+                                            onDragCancel = {
+                                                drag = null
+                                                laneDrag = null
+                                                laneY = 0f
+                                            },
+                                            onDragEnd = {
+                                                if (axis == 1) {
+                                                    finish()
+                                                } else if (axis == 2) {
+                                                    val from = rows.indexOf(row)
+                                                    if (from >= 0) {
+                                                        val to = (from + (laneY / laneStep).roundToInt())
+                                                            .coerceIn(0, rows.size - 1)
+                                                        if (to != from) {
+                                                            val next = rows.toMutableList()
+                                                            next.add(to, next.removeAt(from))
+                                                            latestOrder(next)
+                                                        }
+                                                    }
+                                                }
+                                                drag = null
+                                                laneDrag = null
+                                                laneY = 0f
+                                            },
                                             onDrag = { change, amount ->
                                                 change.consume()
-                                                slide(amount.x)
+                                                val at = rows.indexOf(row)
+                                                val low = -at * laneStep
+                                                val high = (rows.size - 1 - at) * laneStep
+                                                if (axis == 0) {
+                                                    sumX += amount.x
+                                                    sumY += amount.y
+                                                    if (maxOf(abs(sumX), abs(sumY)) > viewConfiguration.touchSlop) {
+                                                        if (abs(sumY) > abs(sumX)) {
+                                                            axis = 2
+                                                            laneY = sumY.coerceIn(low, high)
+                                                            laneDrag = row
+                                                        } else if (!latestOv.locked) {
+                                                            axis = 1
+                                                            slide(sumX)
+                                                        }
+                                                    }
+                                                } else if (axis == 1) {
+                                                    slide(amount.x)
+                                                } else {
+                                                    laneY = (laneY + amount.y).coerceIn(low, high)
+                                                }
                                             }
                                         )
                                     } else {
@@ -520,6 +624,7 @@ fun CanvaTimeline(
                           CvLock(lockX, locked) { latestLock(row) }
                           }
                           }
+                        }
                         }
 
                         // awaaz ki pattiyan
