@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -444,6 +445,8 @@ fun PreviewArea(
                                 (ov.durMs <= 0L || playMs < ov.startMs + ov.durMs)
                             val keepForEdit = (selOv == ov.id && !playing) || MotionEdit.targetId == ov.id
                             if (!inWindow && !keepForEdit) continue
+                            // kram badle to har layer apni pehchan ke saath rahe
+                            key(ov.id) {
                             val o = live[ov.id] ?: ov
                             val isSel = selOv == ov.id
                             val editing = isSel && !playing && !maskEditing && MotionEdit.targetId == null
@@ -714,6 +717,7 @@ fun PreviewArea(
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                     }
