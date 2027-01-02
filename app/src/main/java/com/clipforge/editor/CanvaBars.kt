@@ -146,6 +146,9 @@ fun CanvaToolBar(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 4.dp)
         ) {
+            item(key = "layers") {
+                LayersItem(activeTool == "Layers") { onTool("Layers") }
+            }
             if (kind != "clip") {
                 item(key = "size") {
                     SizeItem(activeTool == "Size") { onTool("Size") }
@@ -172,6 +175,37 @@ fun CanvaToolBar(
                 Text("✓", color = CanvaUi.ink, fontSize = 22.sp)
             }
         }
+    }
+}
+
+// "Layers" ka icon: ek ke upar ek teen patti
+@Composable
+private fun LayersItem(active: Boolean, onClick: () -> Unit) {
+    val color = if (active) CanvaUi.purple else CanvaUi.sub
+    Column(
+        Modifier
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(24.dp)) {
+                val u = size.width / 24f
+                fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+                    drawLine(color, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), 2f * u, StrokeCap.Round)
+                }
+                line(12f, 3f, 21f, 8f)
+                line(21f, 8f, 12f, 13f)
+                line(12f, 13f, 3f, 8f)
+                line(3f, 8f, 12f, 3f)
+                line(3f, 13f, 12f, 18f)
+                line(12f, 18f, 21f, 13f)
+                line(3f, 17f, 12f, 22f)
+                line(12f, 22f, 21f, 17f)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text("Layers", color = color, fontSize = 11.sp, fontStyle = FontStyle.Italic)
     }
 }
 
