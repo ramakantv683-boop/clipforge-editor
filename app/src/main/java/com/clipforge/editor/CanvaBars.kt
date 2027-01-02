@@ -2,6 +2,7 @@ package com.clipforge.editor
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,13 @@ object CanvaUi {
 
 // upar neeli patti: wapas aur Export
 @Composable
-fun CanvaHeader(onBack: () -> Unit, onExport: () -> Unit) {
+fun CanvaHeader(
+    onBack: () -> Unit,
+    onExport: () -> Unit,
+    // null = koi layer chuni nahi, tala mat dikhao
+    locked: Boolean? = null,
+    onLock: () -> Unit = {}
+) {
     Column(Modifier.fillMaxWidth().background(CanvaUi.header)) {
         Spacer(Modifier.height(36.dp))
         Row(
@@ -67,6 +74,10 @@ fun CanvaHeader(onBack: () -> Unit, onExport: () -> Unit) {
                 Text("←", color = Color.White, fontSize = 22.sp)
             }
             Spacer(Modifier.weight(1f))
+            if (locked != null) {
+                CanvaLockButton(locked, onLock)
+                Spacer(Modifier.width(14.dp))
+            }
             Box(
                 Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -75,6 +86,42 @@ fun CanvaHeader(onBack: () -> Unit, onExport: () -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 7.dp)
             ) {
                 Text("Export", color = CanvaUi.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+// chuni hui layer ka tala: jamuni = laga hua
+@Composable
+private fun CanvaLockButton(locked: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(if (locked) CanvaUi.purple else Color.White)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.size(19.dp)) {
+            val u = size.width / 24f
+            val color = if (locked) Color.White else CanvaUi.ink
+            fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+                drawLine(color, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), 2.4f * u, StrokeCap.Round)
+            }
+            // tale ka dhaancha
+            line(5f, 11f, 19f, 11f)
+            line(19f, 11f, 19f, 21f)
+            line(19f, 21f, 5f, 21f)
+            line(5f, 21f, 5f, 11f)
+            line(12f, 15f, 12f, 17f)
+            line(8f, 11f, 8f, 6f)
+            line(8f, 6f, 11f, 3f)
+            line(11f, 3f, 14f, 3f)
+            if (locked) {
+                line(14f, 3f, 16f, 6f)
+                line(16f, 6f, 16f, 11f)
+            } else {
+                line(14f, 3f, 17f, 5f)
             }
         }
     }
