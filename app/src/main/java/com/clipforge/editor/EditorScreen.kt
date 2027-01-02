@@ -1126,9 +1126,14 @@ fun EditorScreen(files: List<File>, onBack: () -> Unit, onAdd: () -> Unit) {
         }
 
         if (!textTyping && !fullScreen) {
+            val chosenLayer = settings.overlays.firstOrNull { it.id == selOv }
             CanvaHeader(
                 onBack = { onBack() },
-                onExport = { exportOpen = !exportOpen }
+                onExport = { exportOpen = !exportOpen },
+                locked = chosenLayer?.let { sel ->
+                    settings.overlays.any { layerRow(it) == layerRow(sel) && it.locked }
+                },
+                onLock = { chosenLayer?.let { toggleLock(layerRow(it)) } }
             )
         }
 
